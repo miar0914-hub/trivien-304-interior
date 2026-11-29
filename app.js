@@ -357,6 +357,16 @@
       }
     });
 
+    // Remove default consultation-date items (tl-1, tl-2) if untouched, and clean tl-3 title
+    const mergedTimeline = (Array.isArray(loaded.timeline) ? deepClone(loaded.timeline) : deepClone(def.timeline))
+      .filter((t) => !((t.id === "tl-1" || t.id === "tl-2") && !t.date && !t.done))
+      .map((t) => {
+        if (t.id === "tl-3" && (t.title || "").includes("견적 비교")) {
+          return { ...t, title: "인테리어 계약 및 공정 확정" };
+        }
+        return t;
+      });
+
     return {
       ...def,
       ...loaded,
@@ -364,6 +374,7 @@
       requirements: mergedReqs,
       meetingQuestions: mergedQs,
       processChecklists: mergedProcess,
+      timeline: mergedTimeline,
       meta: { ...def.meta, ...(loaded.meta || {}) },
       companies: {
         A: { ...def.companies.A, ...((loaded.companies && loaded.companies.A) || {}) },

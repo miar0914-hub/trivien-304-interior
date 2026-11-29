@@ -457,9 +457,7 @@ window.DEFAULT_PROJECT_DATA = {
 
   // 일정 타임라인
   timeline: [
-    { id: "tl-1", title: "인테리어 업체 A 방문 상담", date: "", done: false, note: "수요일 방문 예정" },
-    { id: "tl-2", title: "인테리어 업체 B 방문 상담", date: "", done: false, note: "목요일 방문 예정" },
-    { id: "tl-3", title: "견적 비교 및 최종 업체 계약", date: "", done: false, note: "공정표·자재 스펙 계약서 명시" },
+    { id: "tl-3", title: "인테리어 계약 및 공정 확정", date: "", done: false, note: "공정표·자재 스펙 계약서 명시" },
     { id: "tl-4", title: "기존 입주자 퇴거 & 현장 정밀 실측", date: "", done: false, note: "퇴거일 확정 시 날짜 입력" },
     { id: "tl-5", title: "관리사무소 공사 신고 & 주민 동의서", date: "", done: false, note: "보양비·소음 시간 확인" },
     { id: "tl-6", title: "철거 및 인테리어 착공", date: "", done: false, note: "" },
