@@ -6,7 +6,7 @@
   const ROLE_KEY = "trivien304_role_v1";
   const PIN_SESSION_KEY = "trivien304_pin_ok_v1";
   const PRIVATE_SESSION_KEY = "trivien304_private_ok_v1";
-  const PRIVATE_PASSWORD = "대감이";
+  const PRIVATE_PASSWORDS = ["대감이", "eorkadl"];
   const CLIENT_ID = "cli_" + Math.random().toString(36).slice(2, 10);
 
   const ROOMS = [
@@ -1376,7 +1376,8 @@
   }
 
   function unlockPrivate(pass) {
-    if ((pass || "").trim() === PRIVATE_PASSWORD) {
+    const cleaned = (pass || "").trim().toLowerCase();
+    if (PRIVATE_PASSWORDS.includes(cleaned)) {
       privateUnlocked = true;
       sessionStorage.setItem(PRIVATE_SESSION_KEY, "1");
       renderPrivateMode();
