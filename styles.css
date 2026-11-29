@@ -651,38 +651,38 @@ button {
 }
 
 .note-box {
-  border-radius: 10px;
-  padding: 9px 10px;
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
 }
 
 .note-box.husband {
   background: var(--husband-bg);
-}
-
-.note-box.wife {
-  background: var(--wife-bg);
+  border-color: transparent;
 }
 
 .note-label {
   font-size: 11px;
   font-weight: 700;
-  margin-bottom: 4px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
   display: flex;
   justify-content: space-between;
 }
 
 .note-box.husband .note-label { color: var(--husband); }
-.note-box.wife .note-label { color: var(--wife); }
 
 .note-input {
   width: 100%;
   border: none;
-  background: rgba(255, 255, 255, 0.72);
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 13px;
+  background: #FFFFFF;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 13.5px;
+  line-height: 1.55;
   resize: vertical;
-  min-height: 46px;
+  min-height: 76px;
 }
 
 .note-input:focus {

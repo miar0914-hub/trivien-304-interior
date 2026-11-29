@@ -65,8 +65,8 @@
       x: 435, y: 373, w: 182, h: 113,
       pinX: 486, pinY: 468,
       color: "#8A5430",
-      spec: "일자형 싱크대 · 우측 냉장고 자리 · 보조 발코니",
-      expertTip: "IES 주방 조리대 권장 300~750 lux → 상부장 하부 LED 간접등(4000K) 필수! 냉장고장 깊이(키친핏 700mm vs 프리스탠딩 850~900mm) · 식세기 600mm · 인덕션 전용 배선 확인."
+      spec: "주방 베란다 확장(냉장고 배치) · 싱크대 기존 벽 유지 · 식세기 3안(카운터탑/밀레 단올림/하부) 고민",
+      expertTip: "IES 주방 조리대 권장 300~750 lux → 상부장 하부 LED 간접등(4000K) 필수! 베란다 확장 시 기존 가스보일러실 독립 단열 도어 구획 필수. 밀레 단올림 식세기는 싱크볼과 급배수 거리(1.5~2m 내)·600×600 가구 프레임·단독 220V 콘센트 확인."
     },
     {
       id: "north",
@@ -188,34 +188,69 @@
     label.textContent = text;
   }
 
+  function getUnifiedNote(req) {
+    if (typeof req.note === "string") return req.note;
+    const h = (req.husbandNote || "").trim();
+    const w = (req.wifeNote || "").trim();
+    if (h && w) return `${h}\n${w}`;
+    return h || w || "";
+  }
+
   function mergeWithDefaults(loaded) {
     const def = deepClone(window.DEFAULT_PROJECT_DATA);
+    def.requirements.forEach((r) => {
+      r.note = getUnifiedNote(r);
+      if (!Array.isArray(r.images)) r.images = r.image ? [r.image] : [];
+    });
     if (!loaded || typeof loaded !== "object") return def;
 
-    const mergedReqs = Array.isArray(loaded.requirements) ? deepClone(loaded.requirements) : def.requirements;
-    // Migrate legacy "현관·복도" room labels & ensure new bundled reference assets are visible
+    const mergedReqs = Array.isArray(loaded.requirements) ? deepClone(loaded.requirements) : deepClone(def.requirements);
     mergedReqs.forEach((req) => {
       if (req.room === "현관·복도") {
         req.room = (req.title || "").includes("복도") && !(req.title || "").includes("전실") ? "복도" : "전실·현관";
       }
+      req.note = getUnifiedNote(req);
       if (!Array.isArray(req.images)) {
         req.images = req.image ? [req.image] : [];
       }
     });
-    // Ensure newly added default reqs & bundled reference images exist if missing
+
+    // Keep user-edited cards intact, auto-refresh unedited default cards & add new default cards/photos
     def.requirements.forEach((defReq) => {
-      const existing = mergedReqs.find((x) => x.id === defReq.id);
-      if (!existing && (defReq.id === "req-1b" || defReq.id === "req-1c" || defReq.id === "req-living-tv")) {
-        mergedReqs.unshift(deepClone(defReq));
-      } else if (existing && Array.isArray(defReq.images) && defReq.images.length > 0 && (!existing.images || existing.images.length === 0)) {
-        existing.images = deepClone(defReq.images);
+      const idx = mergedReqs.findIndex((x) => x.id === defReq.id);
+      if (idx === -1) {
+        mergedReqs.push(deepClone(defReq));
+      } else {
+        const existing = mergedReqs[idx];
+        if (!existing._userEdited) {
+          existing.room = defReq.room;
+          existing.title = defReq.title;
+          existing.priority = defReq.priority;
+          existing.status = defReq.status;
+          existing.note = defReq.note;
+        }
+        if (Array.isArray(defReq.images) && defReq.images.length > 0) {
+          const cur = Array.isArray(existing.images) ? existing.images : [];
+          defReq.images.forEach((imgPath) => {
+            if (!cur.includes(imgPath)) cur.push(imgPath);
+          });
+          existing.images = cur;
+        }
       }
+    });
+
+    // Also add new default meeting questions if missing
+    const mergedQs = Array.isArray(loaded.meetingQuestions) ? deepClone(loaded.meetingQuestions) : deepClone(def.meetingQuestions);
+    def.meetingQuestions.forEach((dq) => {
+      const ex = mergedQs.find((x) => x.id === dq.id);
+      if (!ex) mergedQs.push(deepClone(dq));
     });
 
     return {
       ...def,
       ...loaded,
       requirements: mergedReqs,
+      meetingQuestions: mergedQs,
       meta: { ...def.meta, ...(loaded.meta || {}) },
       companies: {
         A: { ...def.companies.A, ...((loaded.companies && loaded.companies.A) || {}) },
@@ -226,7 +261,7 @@
         ...(loaded.budget || {}),
         items: Array.isArray(loaded.budget && loaded.budget.items) ? loaded.budget.items : def.budget.items
       },
-      floorplans: def.floorplans // 도면 파일 목록은 최신 정적 자산 기준 유지
+      floorplans: def.floorplans
     };
   }
 
@@ -468,11 +503,6 @@
   // ============================================================
   // RENDERERS
   // ============================================================
-
-  function renderRoleButtons() {
-    $("#roleHusband").classList.toggle("active", currentRole === "husband");
-    $("#roleWife").classList.toggle("active", currentRole === "wife");
-  }
 
   // TAB 1: Briefing
   function renderBriefing() {
@@ -738,6 +768,8 @@
     const pr = prioMap[req.priority] || prioMap.nice;
     const st = statusMap[req.status] || statusMap.discussing;
     const imgs = Array.isArray(req.images) ? req.images : (req.image ? [req.image] : []);
+    const noteText = getUnifiedNote(req);
+    const lineCount = Math.max(3, Math.min(10, noteText.split("\n").length + 1));
 
     return `
       <article class="req-card status-${esc(req.status)}" data-req-id="${esc(req.id)}">
@@ -755,15 +787,9 @@
 
         <h3 class="req-title">${esc(req.title)}</h3>
 
-        <div class="notes-split">
-          <div class="note-box husband">
-            <div class="note-label"><span>💙 남편 의견</span></div>
-            <textarea class="note-input" data-req-note="husbandNote" data-id="${esc(req.id)}" placeholder="남편 메모 입력...">${esc(req.husbandNote || "")}</textarea>
-          </div>
-          <div class="note-box wife">
-            <div class="note-label"><span>🩷 아내 의견</span></div>
-            <textarea class="note-input" data-req-note="wifeNote" data-id="${esc(req.id)}" placeholder="아내 메모 입력...">${esc(req.wifeNote || "")}</textarea>
-          </div>
+        <div class="note-box">
+          <div class="note-label"><span>📝 메모</span></div>
+          <textarea class="note-input" rows="${lineCount}" data-req-note="note" data-id="${esc(req.id)}" placeholder="아이디어, 치수, 고민 사항을 자유롭게 적어주세요...">${esc(noteText)}</textarea>
         </div>
 
         ${
@@ -876,12 +902,8 @@
             <textarea class="textarea" rows="3" data-comp="${key}" data-field="memo" placeholder="소통 스타일, 제안 아이디어, 자재 퀄리티 등 자유 메모">${esc(c.memo || "")}</textarea>
           </div>
           <div class="star-row">
-            <span>💙 남편 체감 별점</span>
+            <span>⭐ 종합 만족도 별점</span>
             ${renderStarRating(key, "husbandScore", c.husbandScore || 0)}
-          </div>
-          <div class="star-row">
-            <span>🩷 아내 체감 별점</span>
-            ${renderStarRating(key, "wifeScore", c.wifeScore || 0)}
           </div>
           <div style="margin-top:10px;">
             <label class="btn btn-soft btn-sm" style="cursor:pointer;">
@@ -1119,8 +1141,9 @@
       .join("");
   }
 
+  function renderRoleButtons() {}
+
   function renderAll() {
-    renderRoleButtons();
     renderBriefing();
     renderRooms();
     renderCompare();
@@ -1133,20 +1156,6 @@
   // ============================================================
 
   function bindEvents() {
-    // Role Switch
-    $("#roleHusband").addEventListener("click", () => {
-      currentRole = "husband";
-      localStorage.setItem(ROLE_KEY, currentRole);
-      renderRoleButtons();
-      showToast("💙 남편 프로필로 전환됨");
-    });
-    $("#roleWife").addEventListener("click", () => {
-      currentRole = "wife";
-      localStorage.setItem(ROLE_KEY, currentRole);
-      renderRoleButtons();
-      showToast("🩷 아내 프로필로 전환됨");
-    });
-
     // Bottom Navigation
     $$(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1364,12 +1373,8 @@
           <input id="rUrl" class="input" value="${esc(item ? item.refUrl : "")}" placeholder="https://..." />
         </div>
         <div class="field-row">
-          <label class="field-label">💙 남편 의견</label>
-          <textarea id="rHusband" class="textarea" rows="2">${esc(item ? item.husbandNote : "")}</textarea>
-        </div>
-        <div class="field-row">
-          <label class="field-label">🩷 아내 의견</label>
-          <textarea id="rWife" class="textarea" rows="2">${esc(item ? item.wifeNote : "")}</textarea>
+          <label class="field-label">📝 메모</label>
+          <textarea id="rNote" class="textarea" rows="4" placeholder="치수, 배치, 고민 사항을 자유롭게 적어주세요.">${esc(item ? getUnifiedNote(item) : "")}</textarea>
         </div>
         <button id="rSave" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">저장</button>
       `,
@@ -1382,8 +1387,8 @@
               priority: box.querySelector("#rPrio").value,
               title,
               refUrl: box.querySelector("#rUrl").value.trim(),
-              husbandNote: box.querySelector("#rHusband").value.trim(),
-              wifeNote: box.querySelector("#rWife").value.trim()
+              note: box.querySelector("#rNote").value.trim(),
+              _userEdited: true
             };
             if (item) {
               Object.assign(item, data);
@@ -1480,7 +1485,8 @@
         if (!ta) return;
         const req = state.requirements.find((x) => x.id === ta.dataset.id);
         if (!req) return;
-        req[ta.dataset.reqNote] = ta.value;
+        req.note = ta.value;
+        req._userEdited = true;
         saveState(false);
       });
 
