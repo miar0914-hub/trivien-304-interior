@@ -45,65 +45,68 @@ window.DEFAULT_PROJECT_DATA = {
 
   floorplans: [
     {
-      id: "smart",
-      label: "304호 구상안 배치도",
-      src: "assets/smart-plan-304.png?v=2",
-      desc: "원본 평면도 기반 · 확장 구역·전실/복도·북측방 실측 배치·캣존 통합"
+      id: "interactive",
+      label: "🗺️ 인터랙티브 도면 (원본)",
+      src: "assets/clean-orig-304.png?v=4",
+      interactive: true,
+      mirrored: false,
+      desc: "각 공간을 탭/클릭하면 해당 공간의 메모와 레퍼런스 사진이 바로 열립니다."
     },
     {
-      id: "basic",
-      label: "원본 평면도",
-      src: "assets/basic-plan-304.png?v=2",
-      desc: "트리비앙 25평 순수 원본 평면도 (총 13,380 × 10,140mm)"
-    },
-    {
-      id: "mirror",
-      label: "좌우대칭 구상안",
-      src: "assets/smart-plan-304-mirror.png?v=2",
-      desc: "좌우반전 구조 + 치수 정방향 복원 구상안 배치도"
+      id: "interactive-mirror",
+      label: "🔄 인터랙티브 (좌우대칭)",
+      src: "assets/clean-mirror-304.png?v=4",
+      interactive: true,
+      mirrored: true,
+      desc: "304호 좌우대칭 구조 + 정확한 정방향 치수 · 각 공간 클릭 가능"
     },
     {
       id: "north",
-      label: "북측방 실측 배치도",
-      src: "assets/north-room-304.png?v=2",
-      desc: "북측방(294×287cm) 책상 2개 + 슈퍼싱글 침대 실측 배치"
+      label: "📏 북측방 실측 확대",
+      src: "assets/north-room-304.png?v=4",
+      interactive: false,
+      mirrored: false,
+      desc: "북측방(294×287cm) 책상 2개 + 슈퍼싱글 침대 실측 배치도"
     }
   ],
 
-  // 공간별 부부 합의 보드 (동일 평형 레퍼런스 아이디어 + 기존 구상안 반영)
+  // 공간별 부부 합의 보드 (도면 클릭 시 실시간 연동)
   requirements: [
     {
       id: "req-1",
-      room: "현관·복도",
+      room: "전실·현관",
       title: "넓은 전실 · 슬라이드 중문 (위치: 현관 쪽 / 패브릭 유리 선호 vs 간살)",
       priority: "must",
       status: "discussing",
       husbandNote: "중문 위치는 거실 쪽이 아닌 '현관 쪽(복도 앞)'으로 구상 중. 슬라이드 중문으로 패브릭 유리 vs 간살 고민 중 (현재 패브릭 선호). 고양이 고려해 상부 레일(하부 무레일) 여부 및 샘플 확인 필요.",
       wifeNote: "",
       refUrl: "https://m.blog.naver.com/tterya/223659121990",
-      image: ""
+      images: []
     },
     {
       id: "req-1b",
-      room: "현관·복도",
+      room: "전실·현관",
       title: "전실 맞춤 수납장 (띄움시공·분리수거함·우산함·높이조절 선반) + 현관 벤치",
       priority: "must",
       status: "agreed",
       husbandNote: "1) 신발장 하부 띄움시공 (+ 하부 간접센서등 검토)\n2) 분리수거함 외부 노출 없이 수납장 내부 매립\n3) 장우산 보관함 공간 확보\n4) 수납장 내부 높이 조절 가능한 이동식 선반(다보)\n5) 앉아서 신발 신을 수 있는 벤치형 구성 필수",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: []
     },
     {
       id: "req-1c",
-      room: "현관·복도",
-      title: "복도 구성 · 천장형 외투 키큰장(매립선반 X) + 반대쪽 풀하이트 매립 거울",
+      room: "복도",
+      title: "복도 구성 · 한쪽 풀하이트 붙박이(외투장) + 반대쪽 벽 거울",
       priority: "must",
       status: "agreed",
-      husbandNote: "중문이 현관 쪽에 있어 복도를 실내처럼 활용 가능.\n- 복도 한쪽 수납장: 반장 X, 매립선반 X → 외투 보관 가능하게 천장까지 길게 빠지는 키큰 수납장으로! (깊이 45cm 미만이면 인출식 세로 옷봉 적용)\n- 스타일러는 깊이(약 65cm 필요) 때문에 복도 배치 어려울 가능성 높음 → 실측 시 깊이만 확인하고, 안 되면 드레스룸/작은방 배치\n- 복도 반대쪽 벽면: 프레임리스 천장~바닥 풀하이트 벽면 매립 거울 (+ 상부 슬림 조명 검토)",
+      husbandNote: "중문이 현관 쪽에 있어 복도를 실내처럼 활용 가능.\n- 복도 한쪽 수납장: 기존 구조대로 천장까지 꽉 차는 풀하이트 붙박이장 (반장 X, 매립선반 X, 외투 보관 가능하게 길게!)\n- 복도 반대쪽 벽면: 벽부착 거울 (레퍼런스 2종: 타원형 대형 거울 vs 프레임리스 매립 풀하이트 거울)\n- 스타일러는 깊이(약 65cm) 때문에 복도 불가 가능성 높음 → 실측 후 안 되면 드레스룸/작은방 배치",
       wifeNote: "",
       refUrl: "",
-      image: "assets/ref-hallway-mirror.jpg"
+      images: [
+        "assets/ref-hallway-overall.jpg",
+        "assets/ref-hallway-mirror.jpg"
+      ]
     },
     {
       id: "req-2",

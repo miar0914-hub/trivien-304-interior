@@ -9,7 +9,8 @@
 
   const ROOMS = [
     "전체",
-    "현관·복도",
+    "전실·현관",
+    "복도",
     "거실",
     "주방·보조주방",
     "안방",
@@ -19,11 +20,108 @@
     "발코니(캣존)"
   ];
 
+  // 304호 인터랙티브 도면 클릭 구역 (원본 923x676 좌표 기준; 좌우대칭 시 X 자동 반전)
+  const PLAN_ZONES = [
+    {
+      id: "entryway",
+      label: "넓은 전실",
+      room: "전실·현관",
+      x: 531, y: 276, w: 87, h: 92,
+      color: "#B67B52",
+      spec: "넓은 전실 · 띄움 신발장 · 현관 벤치 · 분리수거·우산함·이동식 선반"
+    },
+    {
+      id: "middledoor",
+      label: "현관·중문",
+      room: "전실·현관",
+      x: 428, y: 312, w: 73, h: 56,
+      color: "#C84B31",
+      spec: "현관 쪽 슬라이드 중문 (패브릭 유리 선호 vs 간살 · 상부 레일 체크)"
+    },
+    {
+      id: "hallway",
+      label: "복도",
+      room: "복도",
+      x: 379, y: 246, w: 47, h: 122,
+      color: "#335C67",
+      spec: "한쪽 풀하이트 외투 붙박이장 + 반대쪽 벽면 거울"
+    },
+    {
+      id: "north",
+      label: "북측방 (확장)",
+      room: "북측방",
+      x: 207, y: 179, w: 168, h: 112,
+      color: "#2563AF",
+      spec: "가로 294 × 세로 287cm · 120×70 책상 2개 + 슈퍼싱글 침대 배치",
+      type: "north"
+    },
+    {
+      id: "living",
+      label: "거실 (확장)",
+      room: "거실",
+      x: 187, y: 297, w: 239, h: 147,
+      color: "#2563AF",
+      spec: "세로 377cm 확장 완료 · 3무 인테리어 / 시스템에어컨 / 실링팬"
+    },
+    {
+      id: "kitchen",
+      label: "주방·식당",
+      room: "주방·보조주방",
+      x: 435, y: 373, w: 182, h: 113,
+      color: "#8A5430",
+      spec: "일자형 싱크대 · 식세기 빌트인 · 냉장고 매립 · 보조 발코니",
+      type: "kitchen"
+    },
+    {
+      id: "master",
+      label: "안방",
+      room: "안방",
+      x: 257, y: 450, w: 128, h: 142,
+      color: "#8A5430",
+      spec: "가로 321 × 세로 350cm · 붙박이장 고려 ㄱ자 간접등박스"
+    },
+    {
+      id: "room2",
+      label: "침실2 (확장)",
+      room: "확장방(드레스룸)",
+      x: 452, y: 486, w: 165, h: 106,
+      color: "#2563AF",
+      spec: "가로 294cm + 발코니 확장 · 드레스룸 / 건조기·스타일러 검토"
+    },
+    {
+      id: "bath-main",
+      label: "공용욕실",
+      room: "욕실",
+      x: 428, y: 237, w: 97, h: 69,
+      color: "#4B6E82",
+      spec: "600각 타일·졸리컷 · 욕조 · 창문 매립선반(니치) 검토"
+    },
+    {
+      id: "bath-master",
+      label: "부부욕실",
+      room: "욕실",
+      x: 391, y: 503, w: 55, h: 89,
+      color: "#4B6E82",
+      spec: "안방 욕실 · 600각 타일 · 원형 LED 거울 · 우드 상부장"
+    },
+    {
+      id: "balcony-cat",
+      label: "캣존·세탁",
+      room: "발코니(캣존)",
+      x: 207, y: 450, w: 45, h: 142,
+      color: "#D27823",
+      spec: "폭 127cm · 터닝도어 캣도어 타공 + 고양이 존 + 통돌이/건조기",
+      type: "cat"
+    }
+  ];
+
   let state = null;
   let currentRole = localStorage.getItem(ROLE_KEY) || "husband";
   let currentRoomFilter = "전체";
   let currentPlanIndex = 0;
   let planZoom = 100;
+  let showZones = true;
+  let selectedZoneId = "hallway"; // 처음 열었을 때 복도 레퍼런스까지 바로 체감되도록 선택 가능 (또는 클릭 시 전환)
 
   // Firebase runtime
   let fbApp = null;
@@ -70,9 +168,31 @@
   function mergeWithDefaults(loaded) {
     const def = deepClone(window.DEFAULT_PROJECT_DATA);
     if (!loaded || typeof loaded !== "object") return def;
+
+    const mergedReqs = Array.isArray(loaded.requirements) ? deepClone(loaded.requirements) : def.requirements;
+    // Migrate legacy "현관·복도" room labels & ensure new bundled reference assets are visible
+    mergedReqs.forEach((req) => {
+      if (req.room === "현관·복도") {
+        req.room = (req.title || "").includes("복도") && !(req.title || "").includes("전실") ? "복도" : "전실·현관";
+      }
+      if (!Array.isArray(req.images)) {
+        req.images = req.image ? [req.image] : [];
+      }
+    });
+    // Ensure newly added default reqs (like req-1b, req-1c with reference images) exist if user hasn't added them yet
+    def.requirements.forEach((defReq) => {
+      const existing = mergedReqs.find((x) => x.id === defReq.id);
+      if (!existing && (defReq.id === "req-1b" || defReq.id === "req-1c")) {
+        mergedReqs.unshift(deepClone(defReq));
+      } else if (existing && defReq.id === "req-1c" && (!existing.images || existing.images.length === 0)) {
+        existing.images = deepClone(defReq.images || []);
+      }
+    });
+
     return {
       ...def,
       ...loaded,
+      requirements: mergedReqs,
       meta: { ...def.meta, ...(loaded.meta || {}) },
       companies: {
         A: { ...def.companies.A, ...((loaded.companies && loaded.companies.A) || {}) },
@@ -358,7 +478,7 @@
       </div>
     `;
 
-    // Floorplans
+    // Floorplans (Interactive SVG + Base Plan)
     const plans = state.floorplans || [];
     $("#planTabs").innerHTML = plans
       .map(
@@ -370,10 +490,25 @@
     const activePlan = plans[currentPlanIndex] || plans[0];
     if (activePlan) {
       const img = $("#planImage");
+      const wrap = $("#planCanvasWrap");
+      const svg = $("#planSvgOverlay");
       img.src = activePlan.src;
-      img.style.width = planZoom + "%";
+      wrap.style.width = planZoom + "%";
       $("#planDesc").textContent = activePlan.desc;
       $("#zoomResetBtn").textContent = planZoom + "%";
+
+      if (activePlan.interactive) {
+        svg.style.display = "block";
+        svg.classList.toggle("hidden-zones", !showZones);
+        $("#toggleZonesBtn").style.display = "";
+        $("#toggleZonesBtn").textContent = showZones ? "✨ 영역 ON" : "✨ 영역 OFF";
+        renderInteractiveSvg(!!activePlan.mirrored);
+        renderPlanInspector();
+      } else {
+        svg.style.display = "none";
+        $("#toggleZonesBtn").style.display = "none";
+        $("#planInspector").style.display = "none";
+      }
     }
 
     // Briefing Cards
@@ -393,6 +528,191 @@
     `
       )
       .join("");
+  }
+
+  function getZoneRequirements(zone) {
+    return state.requirements.filter((r) => r.room === zone.room);
+  }
+
+  function renderInteractiveSvg(mirrored) {
+    const svg = $("#planSvgOverlay");
+    const mx = (x, w = 0) => (mirrored ? 923 - (x + w) : x);
+
+    const html = PLAN_ZONES.map((z) => {
+      const zx = mx(z.x, z.w);
+      const zy = z.y;
+      const cx = zx + z.w / 2;
+      const cy = zy + z.h / 2;
+      const isSel = selectedZoneId === z.id;
+      const reqs = getZoneRequirements(z);
+      const photoCount = reqs.reduce((acc, r) => acc + (Array.isArray(r.images) ? r.images.length : r.image ? 1 : 0), 0);
+
+      let extraSvg = "";
+      if (z.type === "north") {
+        // True-to-scale desks & super-single bed inside north room
+        const d1x = mx(269, 48);
+        const d2x = mx(319, 48);
+        const bedx = mx(258, 80);
+        extraSvg = `
+          <rect x="${d1x}" y="182" width="48" height="27" rx="3" fill="#B67B52" fill-opacity="0.72" stroke="#6E4426" stroke-width="1.5" pointer-events="none"/>
+          <text x="${d1x + 24}" y="199" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">책상1</text>
+          <rect x="${d2x}" y="182" width="48" height="27" rx="3" fill="#B67B52" fill-opacity="0.72" stroke="#6E4426" stroke-width="1.5" pointer-events="none"/>
+          <text x="${d2x + 24}" y="199" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">책상2</text>
+          <rect x="${bedx}" y="246" width="80" height="43" rx="5" fill="#56866C" fill-opacity="0.75" stroke="#2A4E3A" stroke-width="1.5" pointer-events="none"/>
+          <text x="${bedx + 40}" y="271" text-anchor="middle" font-size="10" font-weight="700" fill="#FFF" pointer-events="none">SS 침대</text>
+        `;
+      } else if (z.type === "kitchen") {
+        const fx = mx(573, 44);
+        extraSvg = `
+          <rect x="${fx}" y="373" width="44" height="29" rx="3" fill="#3A9458" fill-opacity="0.82" stroke="#1A6030" stroke-width="1.5" pointer-events="none"/>
+          <text x="${fx + 22}" y="391" text-anchor="middle" font-size="10" font-weight="700" fill="#FFF" pointer-events="none">냉장고</text>
+        `;
+      } else if (z.type === "cat") {
+        const cdx = mx(210, 39);
+        const wx = mx(209, 40);
+        extraSvg = `
+          <rect x="${cdx}" y="445" width="39" height="10" rx="2" fill="#D76923" stroke="#78320A" stroke-width="1.2" pointer-events="none"/>
+          <rect x="${wx}" y="544" width="40" height="44" rx="3" fill="#3A9458" fill-opacity="0.82" stroke="#1A6030" stroke-width="1.5" pointer-events="none"/>
+          <text x="${wx + 20}" y="564" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">세탁</text>
+          <text x="${wx + 20}" y="576" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">건조</text>
+        `;
+      } else if (z.id === "middledoor") {
+        const lineX = mirrored ? 923 - 430 : 430;
+        extraSvg = `<line x1="${lineX}" y1="314" x2="${lineX}" y2="366" stroke="#C84B31" stroke-width="5" pointer-events="none"/>`;
+      }
+
+      // Badge text & pill size
+      const badgeText = photoCount > 0 ? `💬${reqs.length} 📷${photoCount}` : `💬${reqs.length}`;
+      const pillW = Math.max(58, z.label.length * 10 + 18);
+      const pillH = reqs.length > 0 ? 31 : 21;
+      const pillY = z.type === "north" ? zy + 45 : z.type === "cat" ? zy + 46 : cy;
+
+      return `
+        <g class="plan-zone ${isSel ? "selected" : ""}" data-zone-id="${esc(z.id)}" role="button" tabindex="0">
+          <rect class="zone-rect" x="${zx}" y="${zy}" width="${z.w}" height="${z.h}" rx="5"
+            fill="${z.color}" fill-opacity="${isSel ? 0.34 : 0.16}"
+            stroke="${z.color}" stroke-width="${isSel ? 4 : 2.2}" />
+          ${extraSvg}
+          <g class="zone-pill" pointer-events="none">
+            <rect x="${cx - pillW / 2}" y="${pillY - pillH / 2}" width="${pillW}" height="${pillH}" rx="8"
+              fill="${isSel ? "#2F2A24" : z.color}" fill-opacity="0.92"
+              stroke="#FFFFFF" stroke-width="${isSel ? 2 : 1}" />
+            <text x="${cx}" y="${pillY - (reqs.length > 0 ? 3 : -4)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">${esc(z.label)}</text>
+            ${
+              reqs.length > 0
+                ? `<text x="${cx}" y="${pillY + 10}" text-anchor="middle" font-size="9" font-weight="700" fill="#F8E2C8">${badgeText}</text>`
+                : ""
+            }
+          </g>
+        </g>
+      `;
+    }).join("");
+
+    svg.innerHTML = html;
+  }
+
+  function renderPlanInspector() {
+    const box = $("#planInspector");
+    const zone = PLAN_ZONES.find((z) => z.id === selectedZoneId);
+    if (!zone) {
+      box.style.display = "none";
+      return;
+    }
+
+    const reqs = getZoneRequirements(zone);
+    box.style.display = "block";
+    box.innerHTML = `
+      <div class="inspector-head">
+        <div>
+          <h3 class="inspector-title">📍 ${esc(zone.label)} <span class="badge badge-room" style="vertical-align:middle;margin-left:4px;">${esc(zone.room)}</span></h3>
+          <div class="inspector-spec">${esc(zone.spec)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-primary btn-sm" data-add-req-room="${esc(zone.room)}" type="button">+ 메모 추가</button>
+          <button class="btn btn-soft btn-sm" id="closeInspectorBtn" type="button">닫기</button>
+        </div>
+      </div>
+      ${
+        reqs.length
+          ? reqs.map(renderRequirementCardHtml).join("")
+          : `<div class="empty-state" style="padding:18px 10px;">아직 이 공간에 등록된 메모가 없습니다.<br/>우측 상단 <strong>+ 메모 추가</strong>를 눌러 의견이나 레퍼런스 사진을 넣어보세요!</div>`
+      }
+    `;
+  }
+
+  function renderRequirementCardHtml(req) {
+    const prioMap = {
+      must: { label: "필수 Must", cls: "badge-must" },
+      nice: { label: "선택 Nice", cls: "badge-nice" },
+      hold: { label: "보류 Hold", cls: "badge-hold" }
+    };
+    const statusMap = {
+      discussing: { label: "💬 논의중", cls: "badge-discussing" },
+      agreed: { label: "✅ 합의완료", cls: "badge-agreed" },
+      excluded: { label: "제외", cls: "badge-excluded" }
+    };
+    const pr = prioMap[req.priority] || prioMap.nice;
+    const st = statusMap[req.status] || statusMap.discussing;
+    const imgs = Array.isArray(req.images) ? req.images : (req.image ? [req.image] : []);
+
+    return `
+      <article class="req-card status-${esc(req.status)}" data-req-id="${esc(req.id)}">
+        <div class="req-top">
+          <div class="req-badges">
+            <span class="badge badge-room">${esc(req.room)}</span>
+            <button class="badge ${pr.cls}" data-cycle-prio="${esc(req.id)}" title="클릭해서 우선순위 변경" type="button">${pr.label}</button>
+            <button class="badge ${st.cls}" data-cycle-status="${esc(req.id)}" title="클릭해서 합의 상태 변경" type="button">${st.label}</button>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-soft btn-sm" data-edit-req="${esc(req.id)}" type="button">수정</button>
+            <button class="btn btn-danger btn-sm" data-del-req="${esc(req.id)}" type="button">삭제</button>
+          </div>
+        </div>
+
+        <h3 class="req-title">${esc(req.title)}</h3>
+
+        <div class="notes-split">
+          <div class="note-box husband">
+            <div class="note-label"><span>💙 남편 의견</span></div>
+            <textarea class="note-input" data-req-note="husbandNote" data-id="${esc(req.id)}" placeholder="남편 메모 입력...">${esc(req.husbandNote || "")}</textarea>
+          </div>
+          <div class="note-box wife">
+            <div class="note-label"><span>🩷 아내 의견</span></div>
+            <textarea class="note-input" data-req-note="wifeNote" data-id="${esc(req.id)}" placeholder="아내 메모 입력...">${esc(req.wifeNote || "")}</textarea>
+          </div>
+        </div>
+
+        ${
+          imgs.length
+            ? `<div class="photo-strip" style="margin-top:10px;">
+                ${imgs
+                  .map(
+                    (src, idx) => `
+                  <div class="photo-chip" style="width:96px;height:96px;">
+                    <img src="${src}" data-lightbox="1" alt="레퍼런스 사진 ${idx + 1}" />
+                    <button class="photo-del" data-req-photo-del="${esc(req.id)}" data-idx="${idx}" type="button">×</button>
+                  </div>`
+                  )
+                  .join("")}
+               </div>`
+            : ""
+        }
+
+        <div class="req-footer">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${
+              req.refUrl
+                ? `<a href="${esc(req.refUrl)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="text-decoration:none;">🔗 레퍼런스 링크</a>`
+                : ""
+            }
+            <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+              📷 레퍼런스 사진 추가 (${imgs.length})
+              <input type="file" accept="image/*" multiple data-req-photo="${esc(req.id)}" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </article>
+    `;
   }
 
   // TAB 2: Room Consensus Board
@@ -419,72 +739,7 @@
       return;
     }
 
-    const prioMap = {
-      must: { label: "필수 Must", cls: "badge-must" },
-      nice: { label: "선택 Nice", cls: "badge-nice" },
-      hold: { label: "보류 Hold", cls: "badge-hold" }
-    };
-    const statusMap = {
-      discussing: { label: "💬 논의중", cls: "badge-discussing" },
-      agreed: { label: "✅ 합의완료", cls: "badge-agreed" },
-      excluded: { label: "제외", cls: "badge-excluded" }
-    };
-
-    $("#requirementsList").innerHTML = filtered
-      .map((req) => {
-        const pr = prioMap[req.priority] || prioMap.nice;
-        const st = statusMap[req.status] || statusMap.discussing;
-        return `
-        <article class="req-card status-${esc(req.status)}" data-req-id="${esc(req.id)}">
-          <div class="req-top">
-            <div class="req-badges">
-              <span class="badge badge-room">${esc(req.room)}</span>
-              <button class="badge ${pr.cls}" data-cycle-prio="${esc(req.id)}" title="클릭해서 우선순위 변경" type="button">${pr.label}</button>
-              <button class="badge ${st.cls}" data-cycle-status="${esc(req.id)}" title="클릭해서 합의 상태 변경" type="button">${st.label}</button>
-            </div>
-            <div style="display:flex;gap:4px;">
-              <button class="btn btn-soft btn-sm" data-edit-req="${esc(req.id)}" type="button">수정</button>
-              <button class="btn btn-danger btn-sm" data-del-req="${esc(req.id)}" type="button">삭제</button>
-            </div>
-          </div>
-
-          <h3 class="req-title">${esc(req.title)}</h3>
-
-          <div class="notes-split">
-            <div class="note-box husband">
-              <div class="note-label"><span>💙 남편 의견</span></div>
-              <textarea class="note-input" data-req-note="husbandNote" data-id="${esc(req.id)}" placeholder="남편 메모 입력...">${esc(req.husbandNote || "")}</textarea>
-            </div>
-            <div class="note-box wife">
-              <div class="note-label"><span>🩷 아내 의견</span></div>
-              <textarea class="note-input" data-req-note="wifeNote" data-id="${esc(req.id)}" placeholder="아내 메모 입력...">${esc(req.wifeNote || "")}</textarea>
-            </div>
-          </div>
-
-          ${req.image ? `<img class="thumb-preview" src="${req.image}" data-lightbox="1" alt="레퍼런스 사진" />` : ""}
-
-          <div class="req-footer">
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              ${
-                req.refUrl
-                  ? `<a href="${esc(req.refUrl)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="text-decoration:none;">🔗 레퍼런스 링크</a>`
-                  : ""
-              }
-              <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-                📷 ${req.image ? "사진 변경" : "사진 첨부"}
-                <input type="file" accept="image/*" data-req-photo="${esc(req.id)}" style="display:none;" />
-              </label>
-              ${
-                req.image
-                  ? `<button class="btn btn-soft btn-sm" data-req-photo-del="${esc(req.id)}" type="button">사진삭제</button>`
-                  : ""
-              }
-            </div>
-          </div>
-        </article>
-      `;
-      })
-      .join("");
+    $("#requirementsList").innerHTML = filtered.map(renderRequirementCardHtml).join("");
   }
 
   // TAB 3: Company Compare
@@ -832,7 +1087,7 @@
       $$(".budget-sub").forEach((el) => (el.style.display = el.id === `budget-sub-${btn.dataset.sub}` ? "" : "none"));
     });
 
-    // Plan Tabs & Zoom
+    // Plan Tabs, Interactive Zones & Zoom
     $("#planTabs").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-plan-idx]");
       if (!btn) return;
@@ -840,23 +1095,36 @@
       planZoom = 100;
       renderBriefing();
     });
+    $("#toggleZonesBtn").addEventListener("click", () => {
+      showZones = !showZones;
+      renderBriefing();
+    });
+    $("#planSvgOverlay").addEventListener("click", (e) => {
+      const zoneEl = e.target.closest("[data-zone-id]");
+      if (!zoneEl) return;
+      selectedZoneId = zoneEl.dataset.zoneId;
+      renderBriefing();
+      const insp = $("#planInspector");
+      if (insp && insp.style.display !== "none") {
+        insp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
     $("#zoomInBtn").addEventListener("click", () => {
-      planZoom = Math.min(260, planZoom + 30);
-      $("#planImage").style.width = planZoom + "%";
+      planZoom = Math.min(240, planZoom + 30);
+      $("#planCanvasWrap").style.width = planZoom + "%";
       $("#zoomResetBtn").textContent = planZoom + "%";
     });
     $("#zoomOutBtn").addEventListener("click", () => {
       planZoom = Math.max(100, planZoom - 30);
-      $("#planImage").style.width = planZoom + "%";
+      $("#planCanvasWrap").style.width = planZoom + "%";
       $("#zoomResetBtn").textContent = planZoom + "%";
     });
     $("#zoomResetBtn").addEventListener("click", () => {
       planZoom = 100;
-      $("#planImage").style.width = "100%";
+      $("#planCanvasWrap").style.width = "100%";
       $("#zoomResetBtn").textContent = "100%";
     });
     $("#planFullscreenBtn").addEventListener("click", () => openLightbox($("#planImage").src));
-    $("#planImage").addEventListener("click", () => openLightbox($("#planImage").src));
 
     // Edit D-Day Dates Modal
     $("#editDatesBtn").addEventListener("click", () => {
@@ -970,11 +1238,12 @@
       renderRooms();
     });
 
-    $("#addReqBtn").addEventListener("click", () => openReqModal(null));
+    $("#addReqBtn").addEventListener("click", () => openReqModal(null, currentRoomFilter === "전체" ? "전실·현관" : currentRoomFilter));
 
-    function openReqModal(item) {
+    function openReqModal(item, defaultRoom) {
+      const initRoom = item ? item.room : (defaultRoom && defaultRoom !== "전체" ? defaultRoom : "전실·현관");
       const roomOpts = ROOMS.filter((r) => r !== "전체")
-        .map((r) => `<option value="${esc(r)}" ${(item ? item.room : currentRoomFilter) === r ? "selected" : ""}>${esc(r)}</option>`)
+        .map((r) => `<option value="${esc(r)}" ${initRoom === r ? "selected" : ""}>${esc(r)}</option>`)
         .join("");
 
       openFormModal(
@@ -1030,11 +1299,12 @@
               state.requirements.unshift({
                 id: uid("req"),
                 status: "discussing",
-                image: "",
+                images: [],
                 ...data
               });
             }
             renderRooms();
+            renderBriefing();
             saveState(true);
             closeFormModal();
             showToast("요구사항이 저장되었습니다.");
@@ -1043,79 +1313,109 @@
       );
     }
 
-    $("#requirementsList").addEventListener("click", (e) => {
-      const prioBtn = e.target.closest("[data-cycle-prio]");
-      if (prioBtn) {
-        const req = state.requirements.find((x) => x.id === prioBtn.dataset.cyclePrio);
-        if (!req) return;
-        const order = ["must", "nice", "hold"];
-        req.priority = order[(order.indexOf(req.priority) + 1) % order.length];
-        renderRooms();
-        saveState(true);
-        return;
-      }
-
-      const stBtn = e.target.closest("[data-cycle-status]");
-      if (stBtn) {
-        const req = state.requirements.find((x) => x.id === stBtn.dataset.cycleStatus);
-        if (!req) return;
-        const order = ["discussing", "agreed", "excluded"];
-        req.status = order[(order.indexOf(req.status) + 1) % order.length];
-        renderRooms();
-        saveState(true);
-        return;
-      }
-
-      const editBtn = e.target.closest("[data-edit-req]");
-      if (editBtn) {
-        const req = state.requirements.find((x) => x.id === editBtn.dataset.editReq);
-        if (req) openReqModal(req);
-        return;
-      }
-
-      const delBtn = e.target.closest("[data-del-req]");
-      if (delBtn) {
-        if (!confirm("이 요구사항을 삭제할까요?")) return;
-        state.requirements = state.requirements.filter((x) => x.id !== delBtn.dataset.delReq);
-        renderRooms();
-        saveState(true);
-        return;
-      }
-
-      const delPhotoBtn = e.target.closest("[data-req-photo-del]");
-      if (delPhotoBtn) {
-        const req = state.requirements.find((x) => x.id === delPhotoBtn.dataset.reqPhotoDel);
-        if (req) {
-          req.image = "";
-          renderRooms();
-          saveState(true);
+    function bindRequirementContainer(container) {
+      container.addEventListener("click", (e) => {
+        if (e.target.closest("#closeInspectorBtn")) {
+          selectedZoneId = null;
+          renderBriefing();
+          return;
         }
-      }
-    });
+        const addRoomBtn = e.target.closest("[data-add-req-room]");
+        if (addRoomBtn) {
+          openReqModal(null, addRoomBtn.dataset.addReqRoom);
+          return;
+        }
 
-    $("#requirementsList").addEventListener("input", (e) => {
-      const ta = e.target.closest("[data-req-note]");
-      if (!ta) return;
-      const req = state.requirements.find((x) => x.id === ta.dataset.id);
-      if (!req) return;
-      req[ta.dataset.reqNote] = ta.value;
-      saveState(false);
-    });
+        const prioBtn = e.target.closest("[data-cycle-prio]");
+        if (prioBtn) {
+          const req = state.requirements.find((x) => x.id === prioBtn.dataset.cyclePrio);
+          if (!req) return;
+          const order = ["must", "nice", "hold"];
+          req.priority = order[(order.indexOf(req.priority) + 1) % order.length];
+          renderRooms();
+          renderBriefing();
+          saveState(true);
+          return;
+        }
 
-    $("#requirementsList").addEventListener("change", async (e) => {
-      const input = e.target.closest("[data-req-photo]");
-      if (!input || !input.files[0]) return;
-      const req = state.requirements.find((x) => x.id === input.dataset.reqPhoto);
-      if (!req) return;
-      try {
-        req.image = await compressImageFile(input.files[0]);
-        renderRooms();
-        saveState(true);
-        showToast("📷 사진이 첨부되었습니다.");
-      } catch (_) {
-        showToast("사진 처리에 실패했습니다.");
-      }
-    });
+        const stBtn = e.target.closest("[data-cycle-status]");
+        if (stBtn) {
+          const req = state.requirements.find((x) => x.id === stBtn.dataset.cycleStatus);
+          if (!req) return;
+          const order = ["discussing", "agreed", "excluded"];
+          req.status = order[(order.indexOf(req.status) + 1) % order.length];
+          renderRooms();
+          renderBriefing();
+          saveState(true);
+          return;
+        }
+
+        const editBtn = e.target.closest("[data-edit-req]");
+        if (editBtn) {
+          const req = state.requirements.find((x) => x.id === editBtn.dataset.editReq);
+          if (req) openReqModal(req);
+          return;
+        }
+
+        const delBtn = e.target.closest("[data-del-req]");
+        if (delBtn) {
+          if (!confirm("이 요구사항을 삭제할까요?")) return;
+          state.requirements = state.requirements.filter((x) => x.id !== delBtn.dataset.delReq);
+          renderRooms();
+          renderBriefing();
+          saveState(true);
+          return;
+        }
+
+        const delPhotoBtn = e.target.closest("[data-req-photo-del]");
+        if (delPhotoBtn) {
+          const req = state.requirements.find((x) => x.id === delPhotoBtn.dataset.reqPhotoDel);
+          if (req) {
+            const imgs = Array.isArray(req.images) ? req.images : (req.image ? [req.image] : []);
+            const idx = Number(delPhotoBtn.dataset.idx);
+            imgs.splice(idx, 1);
+            req.images = imgs;
+            delete req.image;
+            renderRooms();
+            renderBriefing();
+            saveState(true);
+          }
+        }
+      });
+
+      container.addEventListener("input", (e) => {
+        const ta = e.target.closest("[data-req-note]");
+        if (!ta) return;
+        const req = state.requirements.find((x) => x.id === ta.dataset.id);
+        if (!req) return;
+        req[ta.dataset.reqNote] = ta.value;
+        saveState(false);
+      });
+
+      container.addEventListener("change", async (e) => {
+        const input = e.target.closest("[data-req-photo]");
+        if (!input || !input.files.length) return;
+        const req = state.requirements.find((x) => x.id === input.dataset.reqPhoto);
+        if (!req) return;
+        try {
+          const imgs = Array.isArray(req.images) ? req.images : (req.image ? [req.image] : []);
+          for (const file of Array.from(input.files)) {
+            imgs.push(await compressImageFile(file, 820, 0.7));
+          }
+          req.images = imgs;
+          delete req.image;
+          renderRooms();
+          renderBriefing();
+          saveState(true);
+          showToast(`📷 레퍼런스 사진 ${input.files.length}장이 추가되었습니다.`);
+        } catch (_) {
+          showToast("사진 처리에 실패했습니다.");
+        }
+      });
+    }
+
+    bindRequirementContainer($("#requirementsList"));
+    bindRequirementContainer($("#planInspector"));
 
     // Compare: Companies Profile
     $("#companyCards").addEventListener("input", (e) => {
