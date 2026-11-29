@@ -46,33 +46,27 @@ window.DEFAULT_PROJECT_DATA = {
   floorplans: [
     {
       id: "smart",
-      label: "스마트 배치도 (추천)",
-      src: "assets/smart-plan-304.png",
-      desc: "304호 좌우 대칭 구조 + 확장 구역·가전 위치·캣존 통합 요약"
-    },
-    {
-      id: "clear",
-      label: "선명한 배치도",
-      src: "assets/clear-plan-304.png",
-      desc: "상담 브리핑용 고해상도 배치 도면"
-    },
-    {
-      id: "expand",
-      label: "확장·가전 배치도",
-      src: "assets/expand-plan-304.png",
-      desc: "304호 좌우반전 확장 및 가전 배치 참고"
-    },
-    {
-      id: "north",
-      label: "북측방 치수도면",
-      src: "assets/north-room-304.png",
-      desc: "북측방 가로 294cm × 세로 287cm 상세 치수"
+      label: "304호 구상안 배치도",
+      src: "assets/smart-plan-304.png?v=2",
+      desc: "원본 평면도 기반 · 확장 구역·전실/복도·북측방 실측 배치·캣존 통합"
     },
     {
       id: "basic",
-      label: "기본 평면도",
-      src: "assets/basic-plan-304.png",
-      desc: "304호 좌우반전 기본 원형 평면도"
+      label: "원본 평면도",
+      src: "assets/basic-plan-304.png?v=2",
+      desc: "트리비앙 25평 순수 원본 평면도 (총 13,380 × 10,140mm)"
+    },
+    {
+      id: "mirror",
+      label: "좌우대칭 구상안",
+      src: "assets/smart-plan-304-mirror.png?v=2",
+      desc: "좌우반전 구조 + 치수 정방향 복원 구상안 배치도"
+    },
+    {
+      id: "north",
+      label: "북측방 실측 배치도",
+      src: "assets/north-room-304.png?v=2",
+      desc: "북측방(294×287cm) 책상 2개 + 슈퍼싱글 침대 실측 배치"
     }
   ],
 
@@ -92,10 +86,10 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "req-1b",
       room: "현관·복도",
-      title: "전실 맞춤 수납장 (분리수거함·우산함·높이조절 선반) + 현관 벤치",
+      title: "전실 맞춤 수납장 (띄움시공·분리수거함·우산함·높이조절 선반) + 현관 벤치",
       priority: "must",
       status: "agreed",
-      husbandNote: "1) 분리수거함 외부 노출 없이 수납장 내부 매립\n2) 장우산 보관함 공간 확보\n3) 수납장 내부 높이 조절 가능한 이동식 선반(다보)\n4) 앉아서 신발 신을 수 있는 벤치형 구성 필수",
+      husbandNote: "1) 신발장 하부 띄움시공 (+ 하부 간접센서등 검토)\n2) 분리수거함 외부 노출 없이 수납장 내부 매립\n3) 장우산 보관함 공간 확보\n4) 수납장 내부 높이 조절 가능한 이동식 선반(다보)\n5) 앉아서 신발 신을 수 있는 벤치형 구성 필수",
       wifeNote: "",
       refUrl: "",
       image: ""
@@ -103,13 +97,13 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "req-1c",
       room: "현관·복도",
-      title: "복도 수납공간 · 거울 배치 + 스타일러 & 매립선반 고민",
-      priority: "nice",
-      status: "discussing",
-      husbandNote: "중문이 현관 쪽에 있어 복도를 실내처럼 활용 가능.\n- 거울(전신거울 등) 배치 희망\n- 복도 수납장 내 스타일러 배치 고민 중 (깊이 600mm+ 및 내부 콘센트 가능 여부 상담 필요)\n- 매립 선반(간접등 포인트) 추가 고민 중",
+      title: "복도 구성 · 천장형 외투 키큰장(매립선반 X) + 반대쪽 풀하이트 매립 거울",
+      priority: "must",
+      status: "agreed",
+      husbandNote: "중문이 현관 쪽에 있어 복도를 실내처럼 활용 가능.\n- 복도 한쪽 수납장: 반장 X, 매립선반 X → 외투 보관 가능하게 천장까지 길게 빠지는 키큰 수납장으로! (깊이 45cm 미만이면 인출식 세로 옷봉 적용)\n- 스타일러는 깊이(약 65cm 필요) 때문에 복도 배치 어려울 가능성 높음 → 실측 시 깊이만 확인하고, 안 되면 드레스룸/작은방 배치\n- 복도 반대쪽 벽면: 프레임리스 천장~바닥 풀하이트 벽면 매립 거울 (+ 상부 슬림 조명 검토)",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      image: "assets/ref-hallway-mirror.jpg"
     },
     {
       id: "req-2",
