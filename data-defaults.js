@@ -2,7 +2,7 @@
 window.DEFAULT_PROJECT_DATA = {
   meta: {
     homeTitle: "창원 트리비앙 221동 304호",
-    homeSpec: "전용 59㎡ (25평) · 좌우 대칭 구조",
+    homeSpec: "전용 59㎡ (25평)",
     moveOutDate: "",
     wedMeetingDate: "",
     thuMeetingDate: "",
@@ -55,12 +55,12 @@ window.DEFAULT_PROJECT_DATA = {
     },
     {
       id: "interactive-mirror",
-      label: "↔️ 좌우대칭",
+      label: "↔️ 좌우반전",
       src: "assets/clean-mirror-304.png?v=12",
       interactive: true,
       mirrored: true,
       flipY: false,
-      desc: "좌우반전 구조 + 정방향 치수 · 모든 공간 및 특수 포인트 클릭 가능"
+      desc: "좌우반전 도면 + 정방향 치수 · 모든 공간 및 특수 포인트 클릭 가능"
     },
     {
       id: "interactive-flip-v",

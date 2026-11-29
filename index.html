@@ -36,9 +36,9 @@
       <div class="card hero-card">
         <div class="hero-top">
           <div>
-            <span class="hero-badge">221동 304호 · 25평 좌우대칭</span>
+            <span class="hero-badge">221동 304호 · 25평</span>
             <h1 class="hero-title" id="heroTitle">창원 트리비앙 221동 304호</h1>
-            <p class="hero-spec" id="heroSpec">전용 59㎡ (25평) · 부부 공동 인테리어 노트</p>
+            <p class="hero-spec" id="heroSpec">전용 59㎡ (25평)</p>
           </div>
           <button class="btn btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;" id="editDatesBtn" type="button">📅 일정설정</button>
         </div>
@@ -90,14 +90,13 @@
       </div>
     </section>
 
-    <!-- TAB 2: 공간별 부부 합의 보드 -->
+    <!-- TAB 2: 공간별 메모 -->
     <section id="tab-rooms" class="tab-panel">
       <div class="card" style="padding:13px 14px;">
         <div class="card-header" style="margin-bottom:8px;">
-          <h2 class="card-title">💬 공간별 부부 합의 보드</h2>
+          <h2 class="card-title">💬 공간별 메모</h2>
           <button id="addReqBtn" class="btn btn-primary btn-sm" type="button">+ 요구사항</button>
         </div>
-        <p class="section-desc" style="margin-bottom:8px;">공간마다 남편/아내 의견을 적고 합의 상태를 맞춰가세요. 사진이나 링크도 첨부됩니다.</p>
         <div class="chip-row" id="roomFilterChips" style="margin-bottom:0;"></div>
       </div>
       <div id="reqStatsBar" style="font-size:12px;color:var(--text-muted);margin:0 4px 10px;display:flex;justify-content:space-between;"></div>
@@ -238,7 +237,7 @@
       </button>
       <button class="nav-btn" data-tab="rooms" type="button">
         <span class="nav-icon">💬</span>
-        <span>공간합의</span>
+        <span>공간메모</span>
       </button>
       <button class="nav-btn private-nav-btn" data-tab="compare" type="button" style="display:none;">
         <span class="nav-icon">🏢</span>
@@ -290,7 +289,7 @@
       <div class="field-row">
         <label class="field-label">🔥 Firebase 웹 앱 설정 (firebaseConfig 붙여넣기)</label>
         <textarea id="firebaseConfigInput" class="textarea" rows="7" placeholder='Firebase Console > 프로젝트 설정 > 내 앱(웹)의 firebaseConfig 전체를 그대로 붙여넣으세요.&#10;예: { apiKey: "...", projectId: "...", ... }'></textarea>
-        <span style="font-size:12px;color:var(--text-muted);">연결되면 남편·아내 폰의 변경 내용이 1초 만에 실시간 동기화됩니다.</span>
+        <span style="font-size:12px;color:var(--text-muted);">연결되면 기기 간 변경 내용이 실시간으로 동기화됩니다.</span>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
         <button id="saveFirebaseBtn" class="btn btn-accent" type="button">Firebase 연결 & 동기화</button>
@@ -345,8 +344,8 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=14"></script>
-  <script src="data-defaults.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="firebase-config.js?v=15"></script>
+  <script src="data-defaults.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

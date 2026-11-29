@@ -418,7 +418,7 @@
       const { collection, docId } = window.FIREBASE_DOC_PATH;
       fbDb.collection(collection).doc(docId).set(payload)
         .then(() => {
-          setSyncStatus("online", `실시간 동기화됨 · ${state.meta.updatedBy}`);
+          setSyncStatus("online", "실시간 동기화됨");
         })
         .catch((err) => {
           console.error("Firestore 저장 오류:", err);
@@ -512,7 +512,7 @@
 
           const remote = snap.data();
           if (remote._clientId === CLIENT_ID && remote._writeId === lastLocalWriteId) {
-            setSyncStatus("online", `실시간 동기화 중 (${remote.meta?.updatedBy || "동기화"})`);
+            setSyncStatus("online", "실시간 동기화 중");
             return;
           }
 
@@ -524,8 +524,7 @@
           checkPinOverlay();
           isApplyingRemote = false;
 
-          const who = state.meta.updatedBy || "가족";
-          setSyncStatus("online", `실시간 동기화 · 최근 수정: ${who}`);
+          setSyncStatus("online", "실시간 동기화 중");
         },
         (err) => {
           console.error("Firestore 구독 실패:", err);
@@ -620,7 +619,8 @@
   // TAB 1: Briefing
   function renderBriefing() {
     $("#heroTitle").textContent = state.meta.homeTitle || "창원 트리비앙 221동 304호";
-    $("#heroSpec").textContent = state.meta.homeSpec || "전용 59㎡ (25평)";
+    const cleanSpec = (state.meta.homeSpec || "전용 59㎡ (25평)").replace(/\s*·\s*좌우\s*대칭\s*구조/g, "").trim();
+    $("#heroSpec").textContent = cleanSpec || "전용 59㎡ (25평)";
 
     const dMoveOut = calcDday(state.meta.moveOutDate);
     const dMoveIn = calcDday(state.meta.moveInDate);
