@@ -599,15 +599,9 @@
     $("#heroSpec").textContent = state.meta.homeSpec || "전용 59㎡ (25평)";
 
     const dMoveOut = calcDday(state.meta.moveOutDate);
-    const dWed = calcDday(state.meta.wedMeetingDate);
     const dMoveIn = calcDday(state.meta.moveInDate);
 
     $("#ddayGrid").innerHTML = `
-      <div class="dday-box">
-        <div class="dday-label">수·목 상담</div>
-        <div class="dday-value">${esc(dWed.text)}</div>
-        <div class="dday-date">${esc(dWed.sub)}</div>
-      </div>
       <div class="dday-box">
         <div class="dday-label">기존 세입자 퇴거</div>
         <div class="dday-value">${esc(dMoveOut.text)}</div>
@@ -1431,10 +1425,6 @@
         "📅 핵심 일정(D-Day) 설정",
         `
         <div class="field-row">
-          <label class="field-label">수요일 업체 상담일</label>
-          <input id="mWedDate" class="input" type="date" value="${esc(state.meta.wedMeetingDate || "")}" />
-        </div>
-        <div class="field-row">
           <label class="field-label">기존 세입자 퇴거일</label>
           <input id="mMoveOutDate" class="input" type="date" value="${esc(state.meta.moveOutDate || "")}" />
         </div>
@@ -1446,7 +1436,6 @@
       `,
         (box) => {
           box.querySelector("#mSaveDates").addEventListener("click", () => {
-            state.meta.wedMeetingDate = box.querySelector("#mWedDate").value;
             state.meta.moveOutDate = box.querySelector("#mMoveOutDate").value;
             state.meta.moveInDate = box.querySelector("#mMoveInDate").value;
             renderBriefing();
