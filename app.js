@@ -336,16 +336,14 @@
       if (!ex) mergedQs.push(deepClone(dq));
     });
 
-    // Replace outdated briefing cards if untouched
-    const mergedBriefs = Array.isArray(loaded.briefingCards) ? deepClone(loaded.briefingCards) : deepClone(def.briefingCards);
-    mergedBriefs.forEach((b, i) => {
-      if (b.id === "brief-1" && (b.title || "").includes("북측 방")) {
-        mergedBriefs[i] = deepClone(def.briefingCards[0]);
-      }
-      if (b.id === "brief-2" && (b.summary || "").includes("통돌이")) {
-        mergedBriefs[i] = deepClone(def.briefingCards[1]);
-      }
-    });
+    // Upgrade legacy 4 default briefing cards (brief-1..4) to the latest 6 first-meeting cards while preserving custom/edited cards
+    let mergedBriefs = Array.isArray(loaded.briefingCards) ? deepClone(loaded.briefingCards) : deepClone(def.briefingCards);
+    const hasOnlyLegacyBriefs =
+      mergedBriefs.length > 0 &&
+      mergedBriefs.every((b) => ["brief-1", "brief-2", "brief-3", "brief-4"].includes(b.id) && !b._userEdited);
+    if (hasOnlyLegacyBriefs) {
+      mergedBriefs = deepClone(def.briefingCards);
+    }
 
     // Merge 0-11 process checklists (keep checked state, add newly bundled items)
     const mergedProcess = Array.isArray(loaded.processChecklists)
@@ -1585,7 +1583,8 @@
               icon: box.querySelector("#bIcon").value.trim() || "📌",
               tag: box.querySelector("#bTag").value.trim() || "핵심",
               title,
-              summary: box.querySelector("#bSummary").value.trim()
+              summary: box.querySelector("#bSummary").value.trim(),
+              _userEdited: true
             };
             if (item) {
               Object.assign(item, payload);
