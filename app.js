@@ -950,7 +950,7 @@
         <div class="req-footer">
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             ${
-              req.refUrl
+              privateUnlocked && req.refUrl
                 ? `<a href="${esc(req.refUrl)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="text-decoration:none;">🔗 레퍼런스 링크</a>`
                 : ""
             }
@@ -1309,7 +1309,9 @@
       privateUnlocked = true;
       sessionStorage.setItem(PRIVATE_SESSION_KEY, "1");
       renderPrivateMode();
-      showToast("🔓 업체비교 · 예산·자재 메뉴가 열렸습니다.");
+      renderBriefing();
+      renderRooms();
+      showToast("🔓 비공개 메뉴와 레퍼런스 링크가 열렸습니다.");
       return true;
     }
     showToast("❌ 비밀번호가 올바르지 않습니다.");
@@ -1320,7 +1322,9 @@
     privateUnlocked = false;
     sessionStorage.removeItem(PRIVATE_SESSION_KEY);
     renderPrivateMode();
-    showToast("🔒 상담 모드: 업체비교·예산 메뉴를 숨겼습니다.");
+    renderBriefing();
+    renderRooms();
+    showToast("🔒 상담 모드: 비공개 메뉴와 링크를 숨겼습니다.");
   }
 
   function renderAll() {
