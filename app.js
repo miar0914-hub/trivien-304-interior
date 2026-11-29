@@ -1,0 +1,1632 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "trivien304_data_v1";
+  const FB_CONFIG_KEY = "trivien304_fb_config_v1";
+  const ROLE_KEY = "trivien304_role_v1";
+  const PIN_SESSION_KEY = "trivien304_pin_ok_v1";
+  const CLIENT_ID = "cli_" + Math.random().toString(36).slice(2, 10);
+
+  const ROOMS = [
+    "전체",
+    "현관·복도",
+    "거실",
+    "주방·보조주방",
+    "안방",
+    "북측방",
+    "확장방(드레스룸)",
+    "욕실",
+    "발코니(캣존)"
+  ];
+
+  let state = null;
+  let currentRole = localStorage.getItem(ROLE_KEY) || "husband";
+  let currentRoomFilter = "전체";
+  let currentPlanIndex = 0;
+  let planZoom = 100;
+
+  // Firebase runtime
+  let fbApp = null;
+  let fbDb = null;
+  let fbUnsub = null;
+  let isApplyingRemote = false;
+  let saveTimer = null;
+  let lastLocalWriteId = "";
+
+  // Helpers
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function esc(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showToast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  function setSyncStatus(mode, text) {
+    const dot = $("#syncDot");
+    const label = $("#syncText");
+    dot.className = "sync-dot" + (mode === "online" ? " online" : mode === "error" ? " error" : "");
+    label.textContent = text;
+  }
+
+  function mergeWithDefaults(loaded) {
+    const def = deepClone(window.DEFAULT_PROJECT_DATA);
+    if (!loaded || typeof loaded !== "object") return def;
+    return {
+      ...def,
+      ...loaded,
+      meta: { ...def.meta, ...(loaded.meta || {}) },
+      companies: {
+        A: { ...def.companies.A, ...((loaded.companies && loaded.companies.A) || {}) },
+        B: { ...def.companies.B, ...((loaded.companies && loaded.companies.B) || {}) }
+      },
+      budget: {
+        ...def.budget,
+        ...(loaded.budget || {}),
+        items: Array.isArray(loaded.budget && loaded.budget.items) ? loaded.budget.items : def.budget.items
+      },
+      floorplans: def.floorplans // 도면 파일 목록은 최신 정적 자산 기준 유지
+    };
+  }
+
+  function loadLocalState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return mergeWithDefaults(JSON.parse(raw));
+    } catch (e) {
+      console.warn("로컬 데이터 파싱 실패:", e);
+    }
+    return deepClone(window.DEFAULT_PROJECT_DATA);
+  }
+
+  function saveState(immediate = false) {
+    if (isApplyingRemote) return;
+    state.meta.updatedAt = new Date().toISOString();
+    state.meta.updatedBy = currentRole === "husband" ? "남편" : "아내";
+
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      showToast("⚠️ 저장 공간이 부족합니다. 사진을 일부 정리해 주세요.");
+      return;
+    }
+
+    if (!fbDb) return;
+
+    const pushToCloud = () => {
+      const payload = deepClone(state);
+      const writeId = uid("w");
+      lastLocalWriteId = writeId;
+      payload._clientId = CLIENT_ID;
+      payload._writeId = writeId;
+
+      const sizeBytes = new Blob([JSON.stringify(payload)]).size;
+      if (sizeBytes > 950000) {
+        showToast("⚠️ 데이터 용량이 1MB에 근접했습니다. 일부 사진을 삭제해 주세요.");
+        return;
+      }
+
+      const { collection, docId } = window.FIREBASE_DOC_PATH;
+      fbDb.collection(collection).doc(docId).set(payload)
+        .then(() => {
+          setSyncStatus("online", `실시간 동기화됨 · ${state.meta.updatedBy}`);
+        })
+        .catch((err) => {
+          console.error("Firestore 저장 오류:", err);
+          setSyncStatus("error", "동기화 오류 (규칙/네트워크 확인)");
+        });
+    };
+
+    clearTimeout(saveTimer);
+    if (immediate) {
+      pushToCloud();
+    } else {
+      saveTimer = setTimeout(pushToCloud, 650);
+    }
+  }
+
+  // Firebase Config Parsing (accepts JSON or JS object snippet from Firebase Console)
+  function parseFirebaseConfigInput(rawText) {
+    if (!rawText || !rawText.trim()) return null;
+    let text = rawText.trim();
+    const match = text.match(/\{[\s\S]*\}/);
+    if (match) text = match[0];
+
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      // Convert JS object literal keys to valid JSON
+      const jsonish = text
+        .replace(/\/\/.*$/gm, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+        .replace(/'/g, '"')
+        .replace(/,\s*}/g, "}");
+      return JSON.parse(jsonish);
+    }
+  }
+
+  function getActiveFirebaseConfig() {
+    const defCfg = window.DEFAULT_FIREBASE_CONFIG;
+    if (defCfg && defCfg.apiKey && defCfg.projectId) {
+      return defCfg;
+    }
+    try {
+      const saved = localStorage.getItem(FB_CONFIG_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function disconnectFirebase() {
+    if (fbUnsub) {
+      fbUnsub();
+      fbUnsub = null;
+    }
+    fbDb = null;
+    setSyncStatus("local", "로컬 저장 모드");
+  }
+
+  function initFirebase(cfg, showFeedback = false) {
+    disconnectFirebase();
+    if (!cfg || !cfg.apiKey || !cfg.projectId) {
+      setSyncStatus("local", "로컬 저장 모드");
+      return;
+    }
+    if (typeof firebase === "undefined") {
+      setSyncStatus("error", "Firebase SDK 로드 실패");
+      return;
+    }
+
+    try {
+      const appName = "trivien-" + cfg.projectId;
+      const existing = firebase.apps.find((a) => a.name === appName);
+      fbApp = existing || firebase.initializeApp(cfg, appName);
+      fbDb = fbApp.firestore();
+      setSyncStatus("online", "Firebase 연결 중...");
+
+      const { collection, docId } = window.FIREBASE_DOC_PATH;
+      const docRef = fbDb.collection(collection).doc(docId);
+
+      fbUnsub = docRef.onSnapshot(
+        (snap) => {
+          if (!snap.exists) {
+            // Seed initial document
+            saveState(true);
+            setSyncStatus("online", "실시간 동기화 시작됨");
+            if (showFeedback) showToast("🔥 Firebase 연결 완료! 초기 데이터를 업로드했습니다.");
+            return;
+          }
+
+          const remote = snap.data();
+          if (remote._clientId === CLIENT_ID && remote._writeId === lastLocalWriteId) {
+            setSyncStatus("online", `실시간 동기화 중 (${remote.meta?.updatedBy || "동기화"})`);
+            return;
+          }
+
+          // Skip replacing while user actively typing in an input/textarea if remote came from self
+          isApplyingRemote = true;
+          state = mergeWithDefaults(remote);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          checkPinOverlay();
+          isApplyingRemote = false;
+
+          const who = state.meta.updatedBy || "가족";
+          setSyncStatus("online", `실시간 동기화 · 최근 수정: ${who}`);
+        },
+        (err) => {
+          console.error("Firestore 구독 실패:", err);
+          setSyncStatus("error", "연결 실패 (Firestore 규칙 확인)");
+          if (showFeedback) showToast("❌ Firestore 권한 또는 설정을 확인해 주세요.");
+        }
+      );
+    } catch (e) {
+      console.error("Firebase 초기화 실패:", e);
+      setSyncStatus("error", "Firebase 설정 오류");
+      if (showFeedback) showToast("❌ Firebase 설정 형식이 올바르지 않습니다.");
+    }
+  }
+
+  // Image Compressor (free-tier friendly Data URL)
+  function compressImageFile(file, maxDim = 880, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // D-Day helper
+  function calcDday(dateStr) {
+    if (!dateStr) return { text: "미정", sub: "날짜 입력" };
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(dateStr + "T00:00:00");
+    const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+    const text = diff === 0 ? "D-Day" : diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
+    return { text, sub: dateStr.slice(5).replace("-", "/") };
+  }
+
+  // Lightbox
+  function openLightbox(src) {
+    if (!src) return;
+    $("#lightboxImg").src = src;
+    $("#lightbox").classList.add("open");
+  }
+
+  // Generic Modal
+  function openFormModal(title, bodyHtml, onMount) {
+    $("#formModalTitle").textContent = title;
+    $("#formModalBody").innerHTML = bodyHtml;
+    $("#formModal").classList.add("open");
+    if (onMount) onMount($("#formModalBody"));
+  }
+
+  function closeFormModal() {
+    $("#formModal").classList.remove("open");
+  }
+
+  // PIN Lock
+  function checkPinOverlay() {
+    const pin = (state.meta.pinCode || "").trim();
+    const unlocked = sessionStorage.getItem(PIN_SESSION_KEY) === pin;
+    if (pin && !unlocked) {
+      $("#pinOverlay").classList.add("open");
+    } else {
+      $("#pinOverlay").classList.remove("open");
+    }
+  }
+
+  // ============================================================
+  // RENDERERS
+  // ============================================================
+
+  function renderRoleButtons() {
+    $("#roleHusband").classList.toggle("active", currentRole === "husband");
+    $("#roleWife").classList.toggle("active", currentRole === "wife");
+  }
+
+  // TAB 1: Briefing
+  function renderBriefing() {
+    $("#heroTitle").textContent = state.meta.homeTitle || "창원 트리비앙 221동 304호";
+    $("#heroSpec").textContent = state.meta.homeSpec || "전용 59㎡ (25평)";
+
+    const dMoveOut = calcDday(state.meta.moveOutDate);
+    const dWed = calcDday(state.meta.wedMeetingDate);
+    const dMoveIn = calcDday(state.meta.moveInDate);
+
+    $("#ddayGrid").innerHTML = `
+      <div class="dday-box">
+        <div class="dday-label">수·목 상담</div>
+        <div class="dday-value">${esc(dWed.text)}</div>
+        <div class="dday-date">${esc(dWed.sub)}</div>
+      </div>
+      <div class="dday-box">
+        <div class="dday-label">기존 세입자 퇴거</div>
+        <div class="dday-value">${esc(dMoveOut.text)}</div>
+        <div class="dday-date">${esc(dMoveOut.sub)}</div>
+      </div>
+      <div class="dday-box">
+        <div class="dday-label">304호 입주 목표</div>
+        <div class="dday-value">${esc(dMoveIn.text)}</div>
+        <div class="dday-date">${esc(dMoveIn.sub)}</div>
+      </div>
+    `;
+
+    // Floorplans
+    const plans = state.floorplans || [];
+    $("#planTabs").innerHTML = plans
+      .map(
+        (p, idx) =>
+          `<button class="chip ${idx === currentPlanIndex ? "active" : ""}" data-plan-idx="${idx}" type="button">${esc(p.label)}</button>`
+      )
+      .join("");
+
+    const activePlan = plans[currentPlanIndex] || plans[0];
+    if (activePlan) {
+      const img = $("#planImage");
+      img.src = activePlan.src;
+      img.style.width = planZoom + "%";
+      $("#planDesc").textContent = activePlan.desc;
+      $("#zoomResetBtn").textContent = planZoom + "%";
+    }
+
+    // Briefing Cards
+    $("#briefingList").innerHTML = state.briefingCards
+      .map(
+        (c) => `
+      <div class="brief-item">
+        <div class="brief-item-top">
+          <div class="brief-item-title">${esc(c.icon || "📌")} ${esc(c.title)}</div>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <span class="badge badge-room">${esc(c.tag || "핵심")}</span>
+            <button class="btn btn-sm" style="padding:2px 6px;color:var(--text-muted);" data-edit-brief="${esc(c.id)}" type="button">✏️</button>
+          </div>
+        </div>
+        <p class="brief-item-body">${esc(c.summary)}</p>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  // TAB 2: Room Consensus Board
+  function renderRooms() {
+    $("#roomFilterChips").innerHTML = ROOMS.map((r) => {
+      const count = r === "전체" ? state.requirements.length : state.requirements.filter((x) => x.room === r).length;
+      return `<button class="chip ${currentRoomFilter === r ? "active" : ""}" data-room="${esc(r)}" type="button">${esc(r)} (${count})</button>`;
+    }).join("");
+
+    const filtered =
+      currentRoomFilter === "전체"
+        ? state.requirements
+        : state.requirements.filter((x) => x.room === currentRoomFilter);
+
+    const agreedCount = filtered.filter((x) => x.status === "agreed").length;
+    const mustCount = filtered.filter((x) => x.priority === "must").length;
+    $("#reqStatsBar").innerHTML = `
+      <span>표시 항목 <strong>${filtered.length}개</strong> (필수 ${mustCount}개)</span>
+      <span>합의 완료 <strong style="color:var(--success);">${agreedCount}/${filtered.length}</strong></span>
+    `;
+
+    if (!filtered.length) {
+      $("#requirementsList").innerHTML = `<div class="empty-state">이 공간에 등록된 요구사항이 없습니다. 우측 상단 <strong>+ 요구사항</strong>으로 추가해 보세요!</div>`;
+      return;
+    }
+
+    const prioMap = {
+      must: { label: "필수 Must", cls: "badge-must" },
+      nice: { label: "선택 Nice", cls: "badge-nice" },
+      hold: { label: "보류 Hold", cls: "badge-hold" }
+    };
+    const statusMap = {
+      discussing: { label: "💬 논의중", cls: "badge-discussing" },
+      agreed: { label: "✅ 합의완료", cls: "badge-agreed" },
+      excluded: { label: "제외", cls: "badge-excluded" }
+    };
+
+    $("#requirementsList").innerHTML = filtered
+      .map((req) => {
+        const pr = prioMap[req.priority] || prioMap.nice;
+        const st = statusMap[req.status] || statusMap.discussing;
+        return `
+        <article class="req-card status-${esc(req.status)}" data-req-id="${esc(req.id)}">
+          <div class="req-top">
+            <div class="req-badges">
+              <span class="badge badge-room">${esc(req.room)}</span>
+              <button class="badge ${pr.cls}" data-cycle-prio="${esc(req.id)}" title="클릭해서 우선순위 변경" type="button">${pr.label}</button>
+              <button class="badge ${st.cls}" data-cycle-status="${esc(req.id)}" title="클릭해서 합의 상태 변경" type="button">${st.label}</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-soft btn-sm" data-edit-req="${esc(req.id)}" type="button">수정</button>
+              <button class="btn btn-danger btn-sm" data-del-req="${esc(req.id)}" type="button">삭제</button>
+            </div>
+          </div>
+
+          <h3 class="req-title">${esc(req.title)}</h3>
+
+          <div class="notes-split">
+            <div class="note-box husband">
+              <div class="note-label"><span>💙 남편 의견</span></div>
+              <textarea class="note-input" data-req-note="husbandNote" data-id="${esc(req.id)}" placeholder="남편 메모 입력...">${esc(req.husbandNote || "")}</textarea>
+            </div>
+            <div class="note-box wife">
+              <div class="note-label"><span>🩷 아내 의견</span></div>
+              <textarea class="note-input" data-req-note="wifeNote" data-id="${esc(req.id)}" placeholder="아내 메모 입력...">${esc(req.wifeNote || "")}</textarea>
+            </div>
+          </div>
+
+          ${req.image ? `<img class="thumb-preview" src="${req.image}" data-lightbox="1" alt="레퍼런스 사진" />` : ""}
+
+          <div class="req-footer">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              ${
+                req.refUrl
+                  ? `<a href="${esc(req.refUrl)}" target="_blank" rel="noopener" class="btn btn-soft btn-sm" style="text-decoration:none;">🔗 레퍼런스 링크</a>`
+                  : ""
+              }
+              <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+                📷 ${req.image ? "사진 변경" : "사진 첨부"}
+                <input type="file" accept="image/*" data-req-photo="${esc(req.id)}" style="display:none;" />
+              </label>
+              ${
+                req.image
+                  ? `<button class="btn btn-soft btn-sm" data-req-photo-del="${esc(req.id)}" type="button">사진삭제</button>`
+                  : ""
+              }
+            </div>
+          </div>
+        </article>
+      `;
+      })
+      .join("");
+  }
+
+  // TAB 3: Company Compare
+  function renderStarRating(compKey, who, score) {
+    let html = `<div class="stars">`;
+    for (let i = 1; i <= 5; i++) {
+      html += `<button class="star-btn ${i <= score ? "filled" : ""}" data-star-comp="${compKey}" data-star-who="${who}" data-star-val="${i}" type="button">★</button>`;
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function renderCompare() {
+    const cA = state.companies.A;
+    const cB = state.companies.B;
+    const nameA = cA.name ? cA.name : cA.label;
+    const nameB = cB.name ? cB.name : cB.label;
+
+    // 1) Company Profile Cards
+    $("#companyCards").innerHTML = ["A", "B"]
+      .map((key) => {
+        const c = state.companies[key];
+        const photos = c.photos || [];
+        return `
+        <div class="company-card comp-${key.toLowerCase()}">
+          <div class="card-header" style="margin-bottom:10px;">
+            <h3 class="card-title">${key === "A" ? "🟦" : "🟧"} ${esc(c.label)}</h3>
+            <span class="badge badge-room">${esc(c.visitTime || "")}</span>
+          </div>
+          <div class="field-row">
+            <label class="field-label">업체명 (직접 입력)</label>
+            <input class="input" data-comp="${key}" data-field="name" value="${esc(c.name)}" placeholder="상담 업체명 입력" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field-row">
+              <label class="field-label">담당 실장님</label>
+              <input class="input" data-comp="${key}" data-field="manager" value="${esc(c.manager)}" placeholder="이름" />
+            </div>
+            <div class="field-row">
+              <label class="field-label">연락처</label>
+              <input class="input" data-comp="${key}" data-field="phone" value="${esc(c.phone)}" placeholder="010-..." />
+            </div>
+          </div>
+          <div class="field-row">
+            <label class="field-label">방문 일시 / 위치</label>
+            <input class="input" data-comp="${key}" data-field="visitTime" value="${esc(c.visitTime)}" placeholder="예: 수요일 오후 2시" />
+          </div>
+          <div class="field-row">
+            <label class="field-label">상담 총평 / 장단점 메모</label>
+            <textarea class="textarea" rows="3" data-comp="${key}" data-field="memo" placeholder="소통 스타일, 제안 아이디어, 자재 퀄리티 등 자유 메모">${esc(c.memo || "")}</textarea>
+          </div>
+          <div class="star-row">
+            <span>💙 남편 체감 별점</span>
+            ${renderStarRating(key, "husbandScore", c.husbandScore || 0)}
+          </div>
+          <div class="star-row">
+            <span>🩷 아내 체감 별점</span>
+            ${renderStarRating(key, "wifeScore", c.wifeScore || 0)}
+          </div>
+          <div style="margin-top:10px;">
+            <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+              📷 현장/샘플 사진 추가
+              <input type="file" accept="image/*" data-comp-photo="${key}" style="display:none;" />
+            </label>
+            ${
+              photos.length
+                ? `<div class="photo-strip">${photos
+                    .map(
+                      (src, idx) => `
+                  <div class="photo-chip">
+                    <img src="${src}" data-lightbox="1" alt="업체 사진" />
+                    <button class="photo-del" data-comp-photo-del="${key}" data-idx="${idx}" type="button">×</button>
+                  </div>`
+                    )
+                    .join("")}</div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+      })
+      .join("");
+
+    // 2) Meeting Questions
+    $("#questionsList").innerHTML = state.meetingQuestions
+      .map(
+        (q) => `
+      <div class="q-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span class="badge badge-room">${esc(q.category)}</span>
+          <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-q="${esc(q.id)}" type="button">삭제</button>
+        </div>
+        <div class="q-title">${esc(q.question)}</div>
+        <div class="notes-split">
+          <div class="note-box husband">
+            <div class="note-label"><span>🟦 ${esc(nameA)} 답변</span></div>
+            <textarea class="note-input" data-q-id="${esc(q.id)}" data-q-field="answerA" placeholder="수요일 업체 답변 기록...">${esc(q.answerA || "")}</textarea>
+          </div>
+          <div class="note-box" style="background:var(--accent-soft);">
+            <div class="note-label" style="color:#8A5430;"><span>🟧 ${esc(nameB)} 답변</span></div>
+            <textarea class="note-input" data-q-id="${esc(q.id)}" data-q-field="answerB" placeholder="목요일 업체 답변 기록...">${esc(q.answerB || "")}</textarea>
+          </div>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+    // 3) Quote Comparison Table
+    $("#thCompA").textContent = nameA;
+    $("#thCompB").textContent = nameB;
+    $("#syncQuoteABtn").textContent = `↳ ${nameA} 총액을 예산에 반영`;
+    $("#syncQuoteBBtn").textContent = `↳ ${nameB} 총액을 예산에 반영`;
+
+    const sumA = state.quotes.reduce((acc, r) => acc + (Number(r.amountA) || 0), 0);
+    const sumB = state.quotes.reduce((acc, r) => acc + (Number(r.amountB) || 0), 0);
+    const pyA = sumA ? Math.round(sumA / 25) : 0;
+    const pyB = sumB ? Math.round(sumB / 25) : 0;
+    const diff = Math.abs(sumA - sumB);
+
+    $("#quoteSummary").innerHTML = `
+      <div class="quote-total-box ${sumA > 0 && (sumB === 0 || sumA <= sumB) ? "cheaper" : ""}">
+        <div style="font-size:12px;color:var(--text-muted);">🟦 ${esc(nameA)}</div>
+        <div class="quote-total-num">${sumA.toLocaleString()}만원</div>
+        <div style="font-size:11px;color:var(--text-muted);">평당 약 ${pyA.toLocaleString()}만원 (25평)</div>
+      </div>
+      <div class="quote-total-box ${sumB > 0 && (sumA === 0 || sumB < sumA) ? "cheaper" : ""}">
+        <div style="font-size:12px;color:var(--text-muted);">🟧 ${esc(nameB)}</div>
+        <div class="quote-total-num">${sumB.toLocaleString()}만원</div>
+        <div style="font-size:11px;color:var(--text-muted);">평당 약 ${pyB.toLocaleString()}만원 · 차액 ${diff.toLocaleString()}만</div>
+      </div>
+    `;
+
+    $("#quoteTableBody").innerHTML = state.quotes
+      .map((row) => {
+        const a = Number(row.amountA) || 0;
+        const b = Number(row.amountB) || 0;
+        const styleA = a > 0 && b > 0 && a < b ? "border-color:#48BB78;background:#F0FFF4;" : "";
+        const styleB = a > 0 && b > 0 && b < a ? "border-color:#48BB78;background:#F0FFF4;" : "";
+        return `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${esc(row.category)}</div>
+          </td>
+          <td><input class="num-input" style="${styleA}" type="number" min="0" data-qt-id="${esc(row.id)}" data-qt-field="amountA" value="${a || ""}" placeholder="0" /></td>
+          <td><input class="num-input" style="${styleB}" type="number" min="0" data-qt-id="${esc(row.id)}" data-qt-field="amountB" value="${b || ""}" placeholder="0" /></td>
+          <td><button class="btn btn-sm" style="padding:2px 6px;color:var(--text-muted);" data-del-qt="${esc(row.id)}" type="button">×</button></td>
+        </tr>
+      `;
+      })
+      .join("");
+  }
+
+  // TAB 4: Budget & Materials
+  function renderBudgetAndMaterials() {
+    const target = Number(state.budget.targetTotal) || 0;
+    $("#targetBudgetInput").value = target;
+
+    const plannedSum = state.budget.items.reduce((s, i) => s + (Number(i.planned) || 0), 0);
+    const actualSum = state.budget.items.reduce((s, i) => s + (Number(i.actual) || 0), 0);
+    const remain = target - plannedSum;
+    const pct = target > 0 ? Math.min(100, Math.round((plannedSum / target) * 100)) : 0;
+
+    const fill = $("#budgetProgressFill");
+    fill.style.width = pct + "%";
+    fill.classList.toggle("over", plannedSum > target && target > 0);
+
+    $("#budgetStats").innerHTML = `
+      <div class="stat-pill">
+        <div class="label">예상 총지출</div>
+        <div class="val">${plannedSum.toLocaleString()}만</div>
+      </div>
+      <div class="stat-pill">
+        <div class="label">확정/지출액</div>
+        <div class="val" style="color:var(--husband);">${actualSum.toLocaleString()}만</div>
+      </div>
+      <div class="stat-pill">
+        <div class="label">${remain >= 0 ? "잔여 여유" : "예산 초과"}</div>
+        <div class="val" style="color:${remain >= 0 ? "var(--success)" : "var(--danger)"};">${remain >= 0 ? "+" : ""}${remain.toLocaleString()}만</div>
+      </div>
+    `;
+
+    $("#budgetItemsList").innerHTML = state.budget.items
+      .map(
+        (item) => `
+      <div class="card" style="padding:13px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            <span class="badge badge-room">${esc(item.group)}</span>
+            <strong style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.name)}</strong>
+          </div>
+          <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-bg="${esc(item.id)}" type="button">삭제</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">예상 (만원)</div>
+            <input class="input" type="number" min="0" data-bg-id="${esc(item.id)}" data-bg-field="planned" value="${Number(item.planned) || 0}" style="text-align:right;font-weight:700;" />
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">실지출 (만원)</div>
+            <input class="input" type="number" min="0" data-bg-id="${esc(item.id)}" data-bg-field="actual" value="${Number(item.actual) || 0}" style="text-align:right;font-weight:700;" />
+          </div>
+          <label style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--text-muted);cursor:pointer;">
+            결제완료
+            <input type="checkbox" class="check-box" data-bg-paid="${esc(item.id)}" ${item.paid ? "checked" : ""} />
+          </label>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+    // Materials Archive
+    $("#materialsList").innerHTML = state.materials
+      .map(
+        (m) => `
+      <div class="mat-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:15px;">🎨 ${esc(m.part)}</strong>
+          <div style="display:flex;gap:4px;">
+            <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+              📷 사진
+              <input type="file" accept="image/*" data-mat-photo="${esc(m.id)}" style="display:none;" />
+            </label>
+            <button class="btn btn-danger btn-sm" data-del-mat="${esc(m.id)}" type="button">삭제</button>
+          </div>
+        </div>
+        <div class="mat-grid">
+          <div>
+            <div class="field-label">브랜드</div>
+            <input class="input" data-mat-id="${esc(m.id)}" data-mat-field="brand" value="${esc(m.brand || "")}" placeholder="예: LX하우시스, 동화" />
+          </div>
+          <div>
+            <div class="field-label">모델명 / 품번</div>
+            <input class="input" data-mat-id="${esc(m.id)}" data-mat-field="model" value="${esc(m.model || "")}" placeholder="예: 디아망 PR002" />
+          </div>
+          <div>
+            <div class="field-label">컬러 / 톤</div>
+            <input class="input" data-mat-id="${esc(m.id)}" data-mat-field="color" value="${esc(m.color || "")}" placeholder="컬러 특징" />
+          </div>
+          <div>
+            <div class="field-label">적용 위치</div>
+            <input class="input" data-mat-id="${esc(m.id)}" data-mat-field="location" value="${esc(m.location || "")}" placeholder="예: 거실·안방" />
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <input class="input" data-mat-id="${esc(m.id)}" data-mat-field="note" value="${esc(m.note || "")}" placeholder="특이사항 / 시공 메모" />
+        </div>
+        ${
+          m.image
+            ? `<div style="position:relative;display:inline-block;margin-top:8px;">
+                <img class="thumb-preview" src="${m.image}" data-lightbox="1" alt="자재 샘플" style="margin-top:0;" />
+                <button class="photo-del" data-mat-photo-del="${esc(m.id)}" type="button">×</button>
+               </div>`
+            : ""
+        }
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  // TAB 5: Schedule & Checklist
+  function renderSchedule() {
+    $("#timelineList").innerHTML = state.timeline
+      .map(
+        (t) => `
+      <div class="timeline-item">
+        <input type="checkbox" class="check-box" data-tl-done="${esc(t.id)}" ${t.done ? "checked" : ""} />
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong class="${t.done ? "done-text" : ""}" style="font-size:14px;">${esc(t.title)}</strong>
+            <input type="date" class="input" style="width:auto;padding:4px 8px;font-size:12px;" data-tl-date="${esc(t.id)}" value="${esc(t.date || "")}" />
+          </div>
+          <input class="input" style="margin-top:6px;font-size:12px;padding:5px 8px;" data-tl-note="${esc(t.id)}" value="${esc(t.note || "")}" placeholder="메모 입력..." />
+        </div>
+        <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-tl="${esc(t.id)}" type="button">×</button>
+      </div>
+    `
+      )
+      .join("");
+
+    $("#checklistItems").innerHTML = state.checklists
+      .map(
+        (c) => `
+      <div class="check-item">
+        <input type="checkbox" class="check-box" data-ck-done="${esc(c.id)}" ${c.done ? "checked" : ""} />
+        <span class="${c.done ? "done-text" : ""}" style="flex:1;font-size:14px;">${esc(c.text)}</span>
+        <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-ck="${esc(c.id)}" type="button">×</button>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  function renderAll() {
+    renderRoleButtons();
+    renderBriefing();
+    renderRooms();
+    renderCompare();
+    renderBudgetAndMaterials();
+    renderSchedule();
+  }
+
+  // ============================================================
+  // EVENTS
+  // ============================================================
+
+  function bindEvents() {
+    // Role Switch
+    $("#roleHusband").addEventListener("click", () => {
+      currentRole = "husband";
+      localStorage.setItem(ROLE_KEY, currentRole);
+      renderRoleButtons();
+      showToast("💙 남편 프로필로 전환됨");
+    });
+    $("#roleWife").addEventListener("click", () => {
+      currentRole = "wife";
+      localStorage.setItem(ROLE_KEY, currentRole);
+      renderRoleButtons();
+      showToast("🩷 아내 프로필로 전환됨");
+    });
+
+    // Bottom Navigation
+    $$(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        $$(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    // Subtabs: Compare & Budget
+    $("#compareSubtabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".subtab-btn");
+      if (!btn) return;
+      $$("#compareSubtabs .subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $$(".compare-sub").forEach((el) => (el.style.display = el.id === `compare-sub-${btn.dataset.sub}` ? "" : "none"));
+    });
+    $("#budgetSubtabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".subtab-btn");
+      if (!btn) return;
+      $$("#budgetSubtabs .subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $$(".budget-sub").forEach((el) => (el.style.display = el.id === `budget-sub-${btn.dataset.sub}` ? "" : "none"));
+    });
+
+    // Plan Tabs & Zoom
+    $("#planTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-plan-idx]");
+      if (!btn) return;
+      currentPlanIndex = Number(btn.dataset.planIdx);
+      planZoom = 100;
+      renderBriefing();
+    });
+    $("#zoomInBtn").addEventListener("click", () => {
+      planZoom = Math.min(260, planZoom + 30);
+      $("#planImage").style.width = planZoom + "%";
+      $("#zoomResetBtn").textContent = planZoom + "%";
+    });
+    $("#zoomOutBtn").addEventListener("click", () => {
+      planZoom = Math.max(100, planZoom - 30);
+      $("#planImage").style.width = planZoom + "%";
+      $("#zoomResetBtn").textContent = planZoom + "%";
+    });
+    $("#zoomResetBtn").addEventListener("click", () => {
+      planZoom = 100;
+      $("#planImage").style.width = "100%";
+      $("#zoomResetBtn").textContent = "100%";
+    });
+    $("#planFullscreenBtn").addEventListener("click", () => openLightbox($("#planImage").src));
+    $("#planImage").addEventListener("click", () => openLightbox($("#planImage").src));
+
+    // Edit D-Day Dates Modal
+    $("#editDatesBtn").addEventListener("click", () => {
+      openFormModal(
+        "📅 핵심 일정(D-Day) 설정",
+        `
+        <div class="field-row">
+          <label class="field-label">수요일 업체 상담일</label>
+          <input id="mWedDate" class="input" type="date" value="${esc(state.meta.wedMeetingDate || "")}" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">기존 세입자 퇴거일</label>
+          <input id="mMoveOutDate" class="input" type="date" value="${esc(state.meta.moveOutDate || "")}" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">304호 입주 목표일</label>
+          <input id="mMoveInDate" class="input" type="date" value="${esc(state.meta.moveInDate || "")}" />
+        </div>
+        <button id="mSaveDates" class="btn btn-primary" style="width:100%;margin-top:8px;" type="button">저장</button>
+      `,
+        (box) => {
+          box.querySelector("#mSaveDates").addEventListener("click", () => {
+            state.meta.wedMeetingDate = box.querySelector("#mWedDate").value;
+            state.meta.moveOutDate = box.querySelector("#mMoveOutDate").value;
+            state.meta.moveInDate = box.querySelector("#mMoveInDate").value;
+            renderBriefing();
+            saveState(true);
+            closeFormModal();
+            showToast("📅 일정이 저장되었습니다.");
+          });
+        }
+      );
+    });
+
+    // Add / Edit Briefing Card
+    $("#addBriefBtn").addEventListener("click", () => openBriefModal(null));
+    $("#briefingList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-edit-brief]");
+      if (!btn) return;
+      const item = state.briefingCards.find((x) => x.id === btn.dataset.editBrief);
+      if (item) openBriefModal(item);
+    });
+
+    function openBriefModal(item) {
+      openFormModal(
+        item ? "✏️ 브리핑 카드 수정" : "📌 새 브리핑 카드 추가",
+        `
+        <div style="display:grid;grid-template-columns:70px 1fr;gap:8px;">
+          <div class="field-row">
+            <label class="field-label">아이콘</label>
+            <input id="bIcon" class="input" value="${esc(item ? item.icon : "📌")}" />
+          </div>
+          <div class="field-row">
+            <label class="field-label">태그</label>
+            <input id="bTag" class="input" value="${esc(item ? item.tag : "핵심")}" placeholder="예: 필수 포인트" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label">제목</label>
+          <input id="bTitle" class="input" value="${esc(item ? item.title : "")}" placeholder="예: 거실 콘센트/조명 위치" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">내용</label>
+          <textarea id="bSummary" class="textarea" rows="4" placeholder="실장님께 설명할 핵심 내용을 적어주세요.">${esc(item ? item.summary : "")}</textarea>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button id="bSave" class="btn btn-primary" style="flex:1;" type="button">저장</button>
+          ${item ? `<button id="bDelete" class="btn btn-danger" type="button">삭제</button>` : ""}
+        </div>
+      `,
+        (box) => {
+          box.querySelector("#bSave").addEventListener("click", () => {
+            const title = box.querySelector("#bTitle").value.trim();
+            if (!title) return showToast("제목을 입력해 주세요.");
+            const payload = {
+              id: item ? item.id : uid("brief"),
+              icon: box.querySelector("#bIcon").value.trim() || "📌",
+              tag: box.querySelector("#bTag").value.trim() || "핵심",
+              title,
+              summary: box.querySelector("#bSummary").value.trim()
+            };
+            if (item) {
+              Object.assign(item, payload);
+            } else {
+              state.briefingCards.push(payload);
+            }
+            renderBriefing();
+            saveState(true);
+            closeFormModal();
+            showToast("브리핑 카드가 저장되었습니다.");
+          });
+          const del = box.querySelector("#bDelete");
+          if (del) {
+            del.addEventListener("click", () => {
+              state.briefingCards = state.briefingCards.filter((x) => x.id !== item.id);
+              renderBriefing();
+              saveState(true);
+              closeFormModal();
+              showToast("삭제되었습니다.");
+            });
+          }
+        }
+      );
+    }
+
+    // Room Filters & Requirements Events
+    $("#roomFilterChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-room]");
+      if (!btn) return;
+      currentRoomFilter = btn.dataset.room;
+      renderRooms();
+    });
+
+    $("#addReqBtn").addEventListener("click", () => openReqModal(null));
+
+    function openReqModal(item) {
+      const roomOpts = ROOMS.filter((r) => r !== "전체")
+        .map((r) => `<option value="${esc(r)}" ${(item ? item.room : currentRoomFilter) === r ? "selected" : ""}>${esc(r)}</option>`)
+        .join("");
+
+      openFormModal(
+        item ? "✏️ 요구사항 수정" : "💬 새 요구사항 추가",
+        `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field-row">
+            <label class="field-label">공간</label>
+            <select id="rRoom" class="select">${roomOpts}</select>
+          </div>
+          <div class="field-row">
+            <label class="field-label">우선순위</label>
+            <select id="rPrio" class="select">
+              <option value="must" ${item?.priority === "must" ? "selected" : ""}>필수 Must</option>
+              <option value="nice" ${!item || item.priority === "nice" ? "selected" : ""}>선택 Nice</option>
+              <option value="hold" ${item?.priority === "hold" ? "selected" : ""}>보류 Hold</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label">요구사항 제목</label>
+          <input id="rTitle" class="input" value="${esc(item ? item.title : "")}" placeholder="예: 주방 아일랜드 식탁 / 간살 중문" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">레퍼런스 링크 (선택)</label>
+          <input id="rUrl" class="input" value="${esc(item ? item.refUrl : "")}" placeholder="https://..." />
+        </div>
+        <div class="field-row">
+          <label class="field-label">💙 남편 의견</label>
+          <textarea id="rHusband" class="textarea" rows="2">${esc(item ? item.husbandNote : "")}</textarea>
+        </div>
+        <div class="field-row">
+          <label class="field-label">🩷 아내 의견</label>
+          <textarea id="rWife" class="textarea" rows="2">${esc(item ? item.wifeNote : "")}</textarea>
+        </div>
+        <button id="rSave" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">저장</button>
+      `,
+        (box) => {
+          box.querySelector("#rSave").addEventListener("click", () => {
+            const title = box.querySelector("#rTitle").value.trim();
+            if (!title) return showToast("요구사항 제목을 입력해 주세요.");
+            const data = {
+              room: box.querySelector("#rRoom").value,
+              priority: box.querySelector("#rPrio").value,
+              title,
+              refUrl: box.querySelector("#rUrl").value.trim(),
+              husbandNote: box.querySelector("#rHusband").value.trim(),
+              wifeNote: box.querySelector("#rWife").value.trim()
+            };
+            if (item) {
+              Object.assign(item, data);
+            } else {
+              state.requirements.unshift({
+                id: uid("req"),
+                status: "discussing",
+                image: "",
+                ...data
+              });
+            }
+            renderRooms();
+            saveState(true);
+            closeFormModal();
+            showToast("요구사항이 저장되었습니다.");
+          });
+        }
+      );
+    }
+
+    $("#requirementsList").addEventListener("click", (e) => {
+      const prioBtn = e.target.closest("[data-cycle-prio]");
+      if (prioBtn) {
+        const req = state.requirements.find((x) => x.id === prioBtn.dataset.cyclePrio);
+        if (!req) return;
+        const order = ["must", "nice", "hold"];
+        req.priority = order[(order.indexOf(req.priority) + 1) % order.length];
+        renderRooms();
+        saveState(true);
+        return;
+      }
+
+      const stBtn = e.target.closest("[data-cycle-status]");
+      if (stBtn) {
+        const req = state.requirements.find((x) => x.id === stBtn.dataset.cycleStatus);
+        if (!req) return;
+        const order = ["discussing", "agreed", "excluded"];
+        req.status = order[(order.indexOf(req.status) + 1) % order.length];
+        renderRooms();
+        saveState(true);
+        return;
+      }
+
+      const editBtn = e.target.closest("[data-edit-req]");
+      if (editBtn) {
+        const req = state.requirements.find((x) => x.id === editBtn.dataset.editReq);
+        if (req) openReqModal(req);
+        return;
+      }
+
+      const delBtn = e.target.closest("[data-del-req]");
+      if (delBtn) {
+        if (!confirm("이 요구사항을 삭제할까요?")) return;
+        state.requirements = state.requirements.filter((x) => x.id !== delBtn.dataset.delReq);
+        renderRooms();
+        saveState(true);
+        return;
+      }
+
+      const delPhotoBtn = e.target.closest("[data-req-photo-del]");
+      if (delPhotoBtn) {
+        const req = state.requirements.find((x) => x.id === delPhotoBtn.dataset.reqPhotoDel);
+        if (req) {
+          req.image = "";
+          renderRooms();
+          saveState(true);
+        }
+      }
+    });
+
+    $("#requirementsList").addEventListener("input", (e) => {
+      const ta = e.target.closest("[data-req-note]");
+      if (!ta) return;
+      const req = state.requirements.find((x) => x.id === ta.dataset.id);
+      if (!req) return;
+      req[ta.dataset.reqNote] = ta.value;
+      saveState(false);
+    });
+
+    $("#requirementsList").addEventListener("change", async (e) => {
+      const input = e.target.closest("[data-req-photo]");
+      if (!input || !input.files[0]) return;
+      const req = state.requirements.find((x) => x.id === input.dataset.reqPhoto);
+      if (!req) return;
+      try {
+        req.image = await compressImageFile(input.files[0]);
+        renderRooms();
+        saveState(true);
+        showToast("📷 사진이 첨부되었습니다.");
+      } catch (_) {
+        showToast("사진 처리에 실패했습니다.");
+      }
+    });
+
+    // Compare: Companies Profile
+    $("#companyCards").addEventListener("input", (e) => {
+      const el = e.target.closest("[data-comp]");
+      if (!el) return;
+      state.companies[el.dataset.comp][el.dataset.field] = el.value;
+      saveState(false);
+    });
+
+    $("#companyCards").addEventListener("click", (e) => {
+      const star = e.target.closest("[data-star-comp]");
+      if (star) {
+        state.companies[star.dataset.starComp][star.dataset.starWho] = Number(star.dataset.starVal);
+        renderCompare();
+        saveState(true);
+        return;
+      }
+      const delP = e.target.closest("[data-comp-photo-del]");
+      if (delP) {
+        const key = delP.dataset.compPhotoDel;
+        const idx = Number(delP.dataset.idx);
+        state.companies[key].photos.splice(idx, 1);
+        renderCompare();
+        saveState(true);
+      }
+    });
+
+    $("#companyCards").addEventListener("change", async (e) => {
+      const input = e.target.closest("[data-comp-photo]");
+      if (!input || !input.files[0]) return;
+      const key = input.dataset.compPhoto;
+      try {
+        const dataUrl = await compressImageFile(input.files[0], 780, 0.68);
+        state.companies[key].photos = state.companies[key].photos || [];
+        state.companies[key].photos.push(dataUrl);
+        renderCompare();
+        saveState(true);
+        showToast("📷 현장 사진이 추가되었습니다.");
+      } catch (_) {
+        showToast("사진 처리 실패");
+      }
+    });
+
+    // Compare: Questions
+    $("#addQuestionBtn").addEventListener("click", () => {
+      openFormModal(
+        "❓ 미팅 질문 추가",
+        `
+        <div class="field-row">
+          <label class="field-label">분류</label>
+          <input id="qCat" class="input" placeholder="예: 샷시 / 전기 / 비용" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">질문 내용</label>
+          <textarea id="qText" class="textarea" rows="3" placeholder="업체에 물어볼 질문을 적어주세요."></textarea>
+        </div>
+        <button id="qSave" class="btn btn-primary" style="width:100%;" type="button">추가</button>
+      `,
+        (box) => {
+          box.querySelector("#qSave").addEventListener("click", () => {
+            const question = box.querySelector("#qText").value.trim();
+            if (!question) return showToast("질문 내용을 입력해 주세요.");
+            state.meetingQuestions.push({
+              id: uid("q"),
+              category: box.querySelector("#qCat").value.trim() || "기타",
+              question,
+              answerA: "",
+              answerB: ""
+            });
+            renderCompare();
+            saveState(true);
+            closeFormModal();
+            showToast("질문이 추가되었습니다.");
+          });
+        }
+      );
+    });
+
+    $("#questionsList").addEventListener("input", (e) => {
+      const ta = e.target.closest("[data-q-id]");
+      if (!ta) return;
+      const q = state.meetingQuestions.find((x) => x.id === ta.dataset.qId);
+      if (q) {
+        q[ta.dataset.qField] = ta.value;
+        saveState(false);
+      }
+    });
+
+    $("#questionsList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-q]");
+      if (!del) return;
+      state.meetingQuestions = state.meetingQuestions.filter((x) => x.id !== del.dataset.delQ);
+      renderCompare();
+      saveState(true);
+    });
+
+    // Compare: Quotes
+    $("#quoteTableBody").addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-qt-id]");
+      if (!inp) return;
+      const row = state.quotes.find((x) => x.id === inp.dataset.qtId);
+      if (!row) return;
+      row[inp.dataset.qtField] = Number(inp.value) || 0;
+      // Update summary only without destroying input focus
+      const sumA = state.quotes.reduce((acc, r) => acc + (Number(r.amountA) || 0), 0);
+      const sumB = state.quotes.reduce((acc, r) => acc + (Number(r.amountB) || 0), 0);
+      const cA = state.companies.A;
+      const cB = state.companies.B;
+      const nameA = cA.name || cA.label;
+      const nameB = cB.name || cB.label;
+      const diff = Math.abs(sumA - sumB);
+      $("#quoteSummary").innerHTML = `
+        <div class="quote-total-box ${sumA > 0 && (sumB === 0 || sumA <= sumB) ? "cheaper" : ""}">
+          <div style="font-size:12px;color:var(--text-muted);">🟦 ${esc(nameA)}</div>
+          <div class="quote-total-num">${sumA.toLocaleString()}만원</div>
+          <div style="font-size:11px;color:var(--text-muted);">평당 약 ${sumA ? Math.round(sumA / 25).toLocaleString() : 0}만원 (25평)</div>
+        </div>
+        <div class="quote-total-box ${sumB > 0 && (sumA === 0 || sumB < sumA) ? "cheaper" : ""}">
+          <div style="font-size:12px;color:var(--text-muted);">🟧 ${esc(nameB)}</div>
+          <div class="quote-total-num">${sumB.toLocaleString()}만원</div>
+          <div style="font-size:11px;color:var(--text-muted);">평당 약 ${sumB ? Math.round(sumB / 25).toLocaleString() : 0}만원 · 차액 ${diff.toLocaleString()}만</div>
+        </div>
+      `;
+      saveState(false);
+    });
+
+    $("#quoteTableBody").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-qt]");
+      if (!del) return;
+      state.quotes = state.quotes.filter((x) => x.id !== del.dataset.delQt);
+      renderCompare();
+      saveState(true);
+    });
+
+    $("#addQuoteRowBtn").addEventListener("click", () => {
+      const name = prompt("추가할 공정명을 입력하세요 (예: 중문 / 커튼·블라인드)");
+      if (!name || !name.trim()) return;
+      state.quotes.push({ id: uid("qt"), category: name.trim(), amountA: 0, amountB: 0, note: "" });
+      renderCompare();
+      saveState(true);
+    });
+
+    function syncQuoteToBudget(which) {
+      const field = which === "A" ? "amountA" : "amountB";
+      const sum = state.quotes.reduce((acc, r) => acc + (Number(r[field]) || 0), 0);
+      if (sum <= 0) return showToast("먼저 공정별 견적 금액을 입력해 주세요.");
+      const mainItem = state.budget.items.find((i) => i.group === "인테리어") || state.budget.items[0];
+      const compName = state.companies[which].name || state.companies[which].label;
+      if (mainItem) {
+        mainItem.name = `인테리어 본공사 (${compName} 견적)`;
+        mainItem.planned = sum;
+      }
+      renderBudgetAndMaterials();
+      saveState(true);
+      showToast(`💰 ${compName} 총액(${sum.toLocaleString()}만원)을 예산에 반영했습니다!`);
+    }
+    $("#syncQuoteABtn").addEventListener("click", () => syncQuoteToBudget("A"));
+    $("#syncQuoteBBtn").addEventListener("click", () => syncQuoteToBudget("B"));
+
+    // Budget Events
+    $("#targetBudgetInput").addEventListener("input", (e) => {
+      state.budget.targetTotal = Number(e.target.value) || 0;
+      renderBudgetAndMaterials();
+      saveState(false);
+    });
+
+    $("#addBudgetBtn").addEventListener("click", () => {
+      openFormModal(
+        "💰 예산 항목 추가",
+        `
+        <div class="field-row">
+          <label class="field-label">분류</label>
+          <select id="bgGroup" class="select">
+            <option value="인테리어">인테리어</option>
+            <option value="가전·가구">가전·가구</option>
+            <option value="부대비용">부대비용</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label class="field-label">항목명</label>
+          <input id="bgName" class="input" placeholder="예: 커튼/블라인드, 소파 구매" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">예상 금액 (만원)</label>
+          <input id="bgPlanned" class="input" type="number" min="0" value="100" />
+        </div>
+        <button id="bgSave" class="btn btn-primary" style="width:100%;" type="button">추가</button>
+      `,
+        (box) => {
+          box.querySelector("#bgSave").addEventListener("click", () => {
+            const name = box.querySelector("#bgName").value.trim();
+            if (!name) return showToast("항목명을 입력해 주세요.");
+            state.budget.items.push({
+              id: uid("bg"),
+              group: box.querySelector("#bgGroup").value,
+              name,
+              planned: Number(box.querySelector("#bgPlanned").value) || 0,
+              actual: 0,
+              paid: false
+            });
+            renderBudgetAndMaterials();
+            saveState(true);
+            closeFormModal();
+          });
+        }
+      );
+    });
+
+    $("#budgetItemsList").addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-bg-id]");
+      if (!inp) return;
+      const item = state.budget.items.find((x) => x.id === inp.dataset.bgId);
+      if (!item) return;
+      item[inp.dataset.bgField] = Number(inp.value) || 0;
+      // Refresh top stats cleanly
+      const target = Number(state.budget.targetTotal) || 0;
+      const plannedSum = state.budget.items.reduce((s, i) => s + (Number(i.planned) || 0), 0);
+      const actualSum = state.budget.items.reduce((s, i) => s + (Number(i.actual) || 0), 0);
+      const remain = target - plannedSum;
+      const pct = target > 0 ? Math.min(100, Math.round((plannedSum / target) * 100)) : 0;
+      $("#budgetProgressFill").style.width = pct + "%";
+      $("#budgetProgressFill").classList.toggle("over", plannedSum > target && target > 0);
+      $("#budgetStats").innerHTML = `
+        <div class="stat-pill"><div class="label">예상 총지출</div><div class="val">${plannedSum.toLocaleString()}만</div></div>
+        <div class="stat-pill"><div class="label">확정/지출액</div><div class="val" style="color:var(--husband);">${actualSum.toLocaleString()}만</div></div>
+        <div class="stat-pill"><div class="label">${remain >= 0 ? "잔여 여유" : "예산 초과"}</div><div class="val" style="color:${remain >= 0 ? "var(--success)" : "var(--danger)"};">${remain >= 0 ? "+" : ""}${remain.toLocaleString()}만</div></div>
+      `;
+      saveState(false);
+    });
+
+    $("#budgetItemsList").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-bg-paid]");
+      if (!cb) return;
+      const item = state.budget.items.find((x) => x.id === cb.dataset.bgPaid);
+      if (item) {
+        item.paid = cb.checked;
+        saveState(true);
+      }
+    });
+
+    $("#budgetItemsList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-bg]");
+      if (!del) return;
+      state.budget.items = state.budget.items.filter((x) => x.id !== del.dataset.delBg);
+      renderBudgetAndMaterials();
+      saveState(true);
+    });
+
+    // Materials Archive Events
+    $("#addMaterialBtn").addEventListener("click", () => {
+      const part = prompt("자재 부위를 입력하세요 (예: 조명, 수전/도기, 중문, 실링팬)");
+      if (!part || !part.trim()) return;
+      state.materials.unshift({
+        id: uid("mat"),
+        part: part.trim(),
+        brand: "",
+        model: "",
+        color: "",
+        location: "",
+        note: "",
+        image: ""
+      });
+      renderBudgetAndMaterials();
+      saveState(true);
+    });
+
+    $("#materialsList").addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-mat-id]");
+      if (!inp) return;
+      const m = state.materials.find((x) => x.id === inp.dataset.matId);
+      if (m) {
+        m[inp.dataset.matField] = inp.value;
+        saveState(false);
+      }
+    });
+
+    $("#materialsList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-mat]");
+      if (del) {
+        state.materials = state.materials.filter((x) => x.id !== del.dataset.delMat);
+        renderBudgetAndMaterials();
+        saveState(true);
+        return;
+      }
+      const delP = e.target.closest("[data-mat-photo-del]");
+      if (delP) {
+        const m = state.materials.find((x) => x.id === delP.dataset.matPhotoDel);
+        if (m) {
+          m.image = "";
+          renderBudgetAndMaterials();
+          saveState(true);
+        }
+      }
+    });
+
+    $("#materialsList").addEventListener("change", async (e) => {
+      const inp = e.target.closest("[data-mat-photo]");
+      if (!inp || !inp.files[0]) return;
+      const m = state.materials.find((x) => x.id === inp.dataset.matPhoto);
+      if (!m) return;
+      try {
+        m.image = await compressImageFile(inp.files[0], 780, 0.7);
+        renderBudgetAndMaterials();
+        saveState(true);
+        showToast("📷 자재 샘플 사진이 등록되었습니다.");
+      } catch (_) {
+        showToast("사진 처리 실패");
+      }
+    });
+
+    // Timeline & Checklist Events
+    $("#addTimelineBtn").addEventListener("click", () => {
+      const title = prompt("일정 제목을 입력하세요 (예: 샷시 실측 / 목공 시작)");
+      if (!title || !title.trim()) return;
+      state.timeline.push({ id: uid("tl"), title: title.trim(), date: "", done: false, note: "" });
+      renderSchedule();
+      saveState(true);
+    });
+
+    $("#timelineList").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-tl-done]");
+      if (cb) {
+        const t = state.timeline.find((x) => x.id === cb.dataset.tlDone);
+        if (t) {
+          t.done = cb.checked;
+          renderSchedule();
+          saveState(true);
+        }
+        return;
+      }
+      const dt = e.target.closest("[data-tl-date]");
+      if (dt) {
+        const t = state.timeline.find((x) => x.id === dt.dataset.tlDate);
+        if (t) {
+          t.date = dt.value;
+          saveState(true);
+        }
+      }
+    });
+
+    $("#timelineList").addEventListener("input", (e) => {
+      const nt = e.target.closest("[data-tl-note]");
+      if (!nt) return;
+      const t = state.timeline.find((x) => x.id === nt.dataset.tlNote);
+      if (t) {
+        t.note = nt.value;
+        saveState(false);
+      }
+    });
+
+    $("#timelineList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-tl]");
+      if (!del) return;
+      state.timeline = state.timeline.filter((x) => x.id !== del.dataset.delTl);
+      renderSchedule();
+      saveState(true);
+    });
+
+    $("#addChecklistBtn").addEventListener("click", () => {
+      const text = prompt("체크리스트 항목을 입력하세요");
+      if (!text || !text.trim()) return;
+      state.checklists.push({ id: uid("ck"), text: text.trim(), done: false });
+      renderSchedule();
+      saveState(true);
+    });
+
+    $("#checklistItems").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-ck-done]");
+      if (!cb) return;
+      const c = state.checklists.find((x) => x.id === cb.dataset.ckDone);
+      if (c) {
+        c.done = cb.checked;
+        renderSchedule();
+        saveState(true);
+      }
+    });
+
+    $("#checklistItems").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-ck]");
+      if (!del) return;
+      state.checklists = state.checklists.filter((x) => x.id !== del.dataset.delCk);
+      renderSchedule();
+      saveState(true);
+    });
+
+    // Global Lightbox delegation
+    document.body.addEventListener("click", (e) => {
+      const img = e.target.closest("img[data-lightbox]");
+      if (img) openLightbox(img.src);
+    });
+    $("#closeLightboxBtn").addEventListener("click", () => $("#lightbox").classList.remove("open"));
+    $("#lightbox").addEventListener("click", (e) => {
+      if (e.target === $("#lightbox")) $("#lightbox").classList.remove("open");
+    });
+
+    // Modals close
+    $("#closeFormModal").addEventListener("click", closeFormModal);
+    $("#formModal").addEventListener("click", (e) => {
+      if (e.target === $("#formModal")) closeFormModal();
+    });
+
+    // Settings Modal
+    $("#openSettingsBtn").addEventListener("click", () => {
+      const cfg = getActiveFirebaseConfig();
+      $("#firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
+      $("#pinSettingInput").value = state.meta.pinCode || "";
+      $("#settingsModal").classList.add("open");
+    });
+    $("#closeSettingsModal").addEventListener("click", () => $("#settingsModal").classList.remove("open"));
+    $("#settingsModal").addEventListener("click", (e) => {
+      if (e.target === $("#settingsModal")) $("#settingsModal").classList.remove("open");
+    });
+
+    $("#saveFirebaseBtn").addEventListener("click", () => {
+      try {
+        const parsed = parseFirebaseConfigInput($("#firebaseConfigInput").value);
+        if (!parsed || !parsed.apiKey || !parsed.projectId) {
+          return showToast("❌ apiKey와 projectId가 포함된 설정을 붙여넣어 주세요.");
+        }
+        localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed));
+        initFirebase(parsed, true);
+        $("#settingsModal").classList.remove("open");
+      } catch (err) {
+        showToast("❌ 설정 파싱 실패: firebaseConfig 중괄호 전체를 붙여넣어 주세요.");
+      }
+    });
+
+    $("#clearFirebaseBtn").addEventListener("click", () => {
+      localStorage.removeItem(FB_CONFIG_KEY);
+      disconnectFirebase();
+      $("#firebaseConfigInput").value = "";
+      showToast("로컬 저장 모드로 전환했습니다.");
+    });
+
+    $("#savePinBtn").addEventListener("click", () => {
+      const pin = $("#pinSettingInput").value.trim();
+      state.meta.pinCode = pin;
+      if (pin) sessionStorage.setItem(PIN_SESSION_KEY, pin);
+      saveState(true);
+      showToast(pin ? "🔒 가족 입장 PIN이 설정되었습니다." : "🔓 PIN 잠금이 해제되었습니다.");
+    });
+
+    $("#pinUnlockBtn").addEventListener("click", verifyPin);
+    $("#pinVerifyInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") verifyPin();
+    });
+
+    function verifyPin() {
+      const entered = $("#pinVerifyInput").value.trim();
+      if (entered === (state.meta.pinCode || "").trim()) {
+        sessionStorage.setItem(PIN_SESSION_KEY, entered);
+        $("#pinOverlay").classList.remove("open");
+        $("#pinErrorMsg").textContent = "";
+      } else {
+        $("#pinErrorMsg").textContent = "PIN 번호가 일치하지 않습니다.";
+      }
+    }
+
+    // Export / Import / Reset
+    $("#exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `trivien-304-interior-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast("📤 백업 JSON 파일을 저장했습니다.");
+    });
+
+    $("#importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          state = mergeWithDefaults(parsed);
+          renderAll();
+          saveState(true);
+          $("#settingsModal").classList.remove("open");
+          showToast("📥 백업 데이터를 복원했습니다!");
+        } catch (_) {
+          showToast("❌ 올바른 JSON 파일이 아닙니다.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $("#resetDefaultBtn").addEventListener("click", () => {
+      if (!confirm("모든 수정 내역을 304호 초기 기본값으로 되돌릴까요?")) return;
+      state = deepClone(window.DEFAULT_PROJECT_DATA);
+      renderAll();
+      saveState(true);
+      $("#settingsModal").classList.remove("open");
+      showToast("초기값으로 복원했습니다.");
+    });
+  }
+
+  // Boot
+  function init() {
+    state = loadLocalState();
+    renderAll();
+    bindEvents();
+    checkPinOverlay();
+
+    const cfg = getActiveFirebaseConfig();
+    if (cfg) {
+      initFirebase(cfg, false);
+    } else {
+      setSyncStatus("local", "로컬 저장 모드 (⚙️에서 Firebase 연결)");
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

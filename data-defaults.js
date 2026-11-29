@@ -1,0 +1,357 @@
+// 창원 트리비앙 221동 304호 (25평 / 전용 59㎡) 초기 기본 데이터
+window.DEFAULT_PROJECT_DATA = {
+  meta: {
+    homeTitle: "창원 트리비앙 221동 304호",
+    homeSpec: "전용 59㎡ (25평) · 좌우 대칭 구조",
+    moveOutDate: "",
+    wedMeetingDate: "",
+    thuMeetingDate: "",
+    moveInDate: "",
+    pinCode: "",
+    updatedAt: null,
+    updatedBy: "초기 세팅"
+  },
+
+  briefingCards: [
+    {
+      id: "brief-1",
+      icon: "🛋️",
+      title: "북측 방 가구 배치 (294 × 287cm)",
+      tag: "치수 확정",
+      summary: "상단 벽(294cm): 120×70 책상 2개 나란히 배치 (54cm 여유) / 하단 벽: 슈퍼싱글(200×110) 가로 배치. 방문 열림 94cm, 의자 통로 107cm 확보."
+    },
+    {
+      id: "brief-2",
+      icon: "🧺",
+      title: "안방 발코니 (폭 127cm) 세탁·건조기 솔루션",
+      tag: "미팅 협의",
+      summary: "통돌이(67)+건조기(67)=134cm로 병렬 불가. [대안1] 통돌이 전용 앵글 직렬 스태킹 vs [대안2] 건조기만 확장방(드레스룸) 가구 매립."
+    },
+    {
+      id: "brief-3",
+      icon: "🐱",
+      title: "고양이 화장실 존 & 캣도어 타공",
+      tag: "필수 포인트",
+      summary: "안방 발코니 잔여 70% 공간을 고양이 화장실 사막화 방지 존으로 활용. 거실↔안방 발코니 터닝도어 하단 캣도어(Pet Door) 타공 가능 여부 확인 필수."
+    },
+    {
+      id: "brief-4",
+      icon: "⚖️",
+      title: "싱크대 음식물 처리기 검토",
+      tag: "관리실 확인",
+      summary: "분쇄기는 환경부 인증(80% 수거)만 합법이며 저층/공용배관 역류 위험으로 아파트 금지 여부 관리사무소 사전 확인 필요 (미생물/열풍 건조기 대안)."
+    }
+  ],
+
+  floorplans: [
+    {
+      id: "smart",
+      label: "스마트 배치도 (추천)",
+      src: "assets/smart-plan-304.png",
+      desc: "304호 좌우 대칭 구조 + 확장 구역·가전 위치·캣존 통합 요약"
+    },
+    {
+      id: "clear",
+      label: "선명한 배치도",
+      src: "assets/clear-plan-304.png",
+      desc: "상담 브리핑용 고해상도 배치 도면"
+    },
+    {
+      id: "expand",
+      label: "확장·가전 배치도",
+      src: "assets/expand-plan-304.png",
+      desc: "304호 좌우반전 확장 및 가전 배치 참고"
+    },
+    {
+      id: "north",
+      label: "북측방 치수도면",
+      src: "assets/north-room-304.png",
+      desc: "북측방 가로 294cm × 세로 287cm 상세 치수"
+    },
+    {
+      id: "basic",
+      label: "기본 평면도",
+      src: "assets/basic-plan-304.png",
+      desc: "304호 좌우반전 기본 원형 평면도"
+    }
+  ],
+
+  // 공간별 부부 합의 보드 (동일 평형 레퍼런스 아이디어 + 기존 구상안 반영)
+  requirements: [
+    {
+      id: "req-1",
+      room: "현관·복도",
+      title: "넓은 전실 · 슬라이드 중문 (위치: 현관 쪽 / 패브릭 유리 선호 vs 간살)",
+      priority: "must",
+      status: "discussing",
+      husbandNote: "중문 위치는 거실 쪽이 아닌 '현관 쪽(복도 앞)'으로 구상 중. 슬라이드 중문으로 패브릭 유리 vs 간살 고민 중 (현재 패브릭 선호). 고양이 고려해 상부 레일(하부 무레일) 여부 및 샘플 확인 필요.",
+      wifeNote: "",
+      refUrl: "https://m.blog.naver.com/tterya/223659121990",
+      image: ""
+    },
+    {
+      id: "req-1b",
+      room: "현관·복도",
+      title: "전실 맞춤 수납장 (분리수거함·우산함·높이조절 선반) + 현관 벤치",
+      priority: "must",
+      status: "agreed",
+      husbandNote: "1) 분리수거함 외부 노출 없이 수납장 내부 매립\n2) 장우산 보관함 공간 확보\n3) 수납장 내부 높이 조절 가능한 이동식 선반(다보)\n4) 앉아서 신발 신을 수 있는 벤치형 구성 필수",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-1c",
+      room: "현관·복도",
+      title: "복도 수납공간 · 거울 배치 + 스타일러 & 매립선반 고민",
+      priority: "nice",
+      status: "discussing",
+      husbandNote: "중문이 현관 쪽에 있어 복도를 실내처럼 활용 가능.\n- 거울(전신거울 등) 배치 희망\n- 복도 수납장 내 스타일러 배치 고민 중 (깊이 600mm+ 및 내부 콘센트 가능 여부 상담 필요)\n- 매립 선반(간접등 포인트) 추가 고민 중",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-2",
+      room: "거실",
+      title: "전체 톤(웜 베이지·우드) & 3무(무몰딩·무걸레받이·무문선) 범위",
+      priority: "must",
+      status: "discussing",
+      husbandNote: "예산 대비 가성비 체크 (전체 3무 vs 부분 3무)",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-3",
+      room: "거실",
+      title: "시스템에어컨 + 실링팬 + 우물천장 간접조명",
+      priority: "must",
+      status: "discussing",
+      husbandNote: "배관 드레인 가능 여부 및 천장 단내림 높이 확인 필요",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-4",
+      room: "주방·보조주방",
+      title: "일자형 싱크대(라운드 마감 검토) + 식기세척기 빌트인 + 600각 미드웨이",
+      priority: "must",
+      status: "discussing",
+      husbandNote: "좁은 주방 동선 확보, 상판 인조대리석 vs 칸스톤 견적 비교",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-5",
+      room: "안방",
+      title: "붙박이장 고려 ㄱ자 간접등박스 + 침대 맞춤 콘센트 위치",
+      priority: "nice",
+      status: "discussing",
+      husbandNote: "침대 프레임 사이즈 확정 후 양쪽 스위치/콘센트 높이 지정",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-6",
+      room: "북측방",
+      title: "책상 2개(120×70) + 슈퍼싱글 침대 배치 맞춤 콘센트/조명",
+      priority: "must",
+      status: "agreed",
+      husbandNote: "책상 벽면(294cm) 쪽 콘센트·랜선 증설 필수",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-7",
+      room: "확장방(드레스룸)",
+      title: "건조기 매립 여부 & 시스템행거/붙박이장 수납 구성",
+      priority: "must",
+      status: "discussing",
+      husbandNote: "안방 발코니 스태킹 vs 확장방 건조기 분리 중 결정 필요",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-8",
+      room: "욕실",
+      title: "600각 타일(졸리컷) + 공용욕실 창문 매립선반(니치) + 욕조",
+      priority: "nice",
+      status: "discussing",
+      husbandNote: "동일 평형 사례 참고: 욕실 창문 막고 선반화 시 환기/결로 여부 질문",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    },
+    {
+      id: "req-9",
+      room: "발코니(캣존)",
+      title: "안방 발코니 캣존 + 터닝도어 하단 캣도어 타공 + 단열/탄성코트",
+      priority: "must",
+      status: "agreed",
+      husbandNote: "터닝도어 유리/하부 패널 캣도어 타공 가능 여부 및 단열 유지 방안",
+      wifeNote: "",
+      refUrl: "",
+      image: ""
+    }
+  ],
+
+  // 수·목 인테리어 업체 2곳 비교 (중립 표기, 사용자가 미팅 후 직접 이름 입력)
+  companies: {
+    A: {
+      label: "업체 A (수요일)",
+      name: "",
+      manager: "",
+      phone: "",
+      visitTime: "이번 주 수요일",
+      summary: "",
+      husbandScore: 0,
+      wifeScore: 0,
+      memo: "",
+      photos: []
+    },
+    B: {
+      label: "업체 B (목요일)",
+      name: "",
+      manager: "",
+      phone: "",
+      visitTime: "이번 주 목요일",
+      summary: "",
+      husbandScore: 0,
+      wifeScore: 0,
+      memo: "",
+      photos: []
+    }
+  },
+
+  // 미팅 필수 질문지
+  meetingQuestions: [
+    {
+      id: "q-1",
+      category: "구조/창호",
+      question: "샷시 교체 추천 범위(전체 vs 외창) 및 추천 브랜드·유리 스펙(로이유리 등)은?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-2",
+      category: "캣존/도어",
+      question: "거실↔안방 발코니 터닝도어 하단에 고양이 캣도어(Pet Door) 타공 시공이 가능한가요?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-3",
+      category: "발코니/세탁",
+      question: "안방 발코니(폭 127cm) 통돌이+건조기 직렬 랙 vs 확장방 건조기 매립 중 추천 및 배수·전기 작업은?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-4",
+      category: "마감/목공",
+      question: "3무 인테리어(무몰딩·무걸레받이·무문선) 및 라운드 목공 추가 시 예상 비용 증가 폭은?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-5",
+      category: "단열/설비",
+      question: "확장 구간 난방 배관 연결 및 결로 방지 단열 공법(아이소핑크 두께 등)은 어떻게 진행하나요?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-6",
+      category: "주방/욕실",
+      question: "주방 상판(인조대리석 vs 칸스톤) 차액과 공용욕실 600각 타일·졸리컷·창문 매립선반 시공 가능 여부는?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-7",
+      category: "냉난방/전기",
+      question: "트리비앙 25평 기준 시스템에어컨(몇 대 가능?) + 실링팬 보강 및 북측방 콘센트 증설 가능 여부는?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-8",
+      category: "비용/포함범위",
+      question: "철거·폐기물·양중·승강기 보양·입주청소·관리실 동의서 대행이 견적에 포함인가요, 별도인가요?",
+      answerA: "",
+      answerB: ""
+    },
+    {
+      id: "q-9",
+      category: "일정/AS",
+      question: "예상 총 공사 기간, 계약금/중도금/잔금 비율, 실내건축면허 보유 및 하자보수(A/S) 기간·방식은?",
+      answerA: "",
+      answerB: ""
+    }
+  ],
+
+  // 공정별 견적 비교 (단위: 만원)
+  quotes: [
+    { id: "qt-1", category: "철거 / 폐기물 / 보양", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-2", category: "샷시 / 창호 / 터닝도어", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-3", category: "설비 / 방수 / 단열 / 확장", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-4", category: "목공 (3무·천장·라운드·중문)", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-5", category: "전기 / 조명 / 실링팬", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-6", category: "시스템에어컨 (별도/포함)", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-7", category: "타일 / 욕실 (2개소)", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-8", category: "도배 / 바닥(강마루·장판)", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-9", category: "필름 / 탄성코트 / 도장", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-10", category: "주방 싱크대 / 붙박이·가구", amountA: 0, amountB: 0, note: "" },
+    { id: "qt-11", category: "기타 (감리·청소·부대비용)", amountA: 0, amountB: 0, note: "" }
+  ],
+
+  // 2단계: 예산 트래커 (단위: 만원)
+  budget: {
+    targetTotal: 5000,
+    items: [
+      { id: "bg-1", group: "인테리어", name: "인테리어 본공사 (견적 확정 후 연동)", planned: 3800, actual: 0, paid: false },
+      { id: "bg-2", group: "인테리어", name: "시스템에어컨 (별도 발주 시)", planned: 350, actual: 0, paid: false },
+      { id: "bg-3", group: "가전·가구", name: "가전 (식세기·건조기·냉장고 등 추가분)", planned: 400, actual: 0, paid: false },
+      { id: "bg-4", group: "가전·가구", name: "가구 (북측방 책상·침대·거실 가구 등)", planned: 250, actual: 0, paid: false },
+      { id: "bg-5", group: "부대비용", name: "포장이사 + 입주청소 + 관리실 예치금", planned: 200, actual: 0, paid: false }
+    ]
+  },
+
+  // 2단계: 자재 품번 아카이브
+  materials: [
+    { id: "mat-1", part: "벽지 (거실/방)", brand: "", model: "", color: "웜 화이트/베이지 스톤 톤", location: "전체", note: "실크벽지 품번 기록 예정", image: "" },
+    { id: "mat-2", part: "바닥재 (강마루)", brand: "", model: "", color: "내추럴 라이트 우드 / 그레이지", location: "거실·방 전체", note: "광폭 강마루 여부", image: "" },
+    { id: "mat-3", part: "인테리어 필름", brand: "", model: "", color: "매트 화이트 / 우드 포인트", location: "문·문틀·수납장", note: "", image: "" },
+    { id: "mat-4", part: "주방 상판 & 도어", brand: "", model: "", color: "아이보리 상판 + 우드 하부장", location: "주방", note: "인조대리석 vs 칸스톤", image: "" },
+    { id: "mat-5", part: "욕실/현관 타일", brand: "", model: "", color: "600각 베이지 포세린", location: "현관·공용/안방 욕실", note: "졸리컷 & 줄눈 색상 기록", image: "" },
+    { id: "mat-6", part: "샷시 / 창호", brand: "", model: "", color: "화이트 / 내부 필름", location: "외창·내창·터닝도어", note: "유리 두께(24T/26T) 및 로이 여부", image: "" }
+  ],
+
+  // 일정 타임라인
+  timeline: [
+    { id: "tl-1", title: "인테리어 업체 A 방문 상담", date: "", done: false, note: "수요일 방문 예정" },
+    { id: "tl-2", title: "인테리어 업체 B 방문 상담", date: "", done: false, note: "목요일 방문 예정" },
+    { id: "tl-3", title: "견적 비교 및 최종 업체 계약", date: "", done: false, note: "공정표·자재 스펙 계약서 명시" },
+    { id: "tl-4", title: "기존 입주자 퇴거 & 현장 정밀 실측", date: "", done: false, note: "퇴거일 확정 시 날짜 입력" },
+    { id: "tl-5", title: "관리사무소 공사 신고 & 주민 동의서", date: "", done: false, note: "보양비·소음 시간 확인" },
+    { id: "tl-6", title: "철거 및 인테리어 착공", date: "", done: false, note: "" },
+    { id: "tl-7", title: "준공 점검(하자 체크) & 입주청소", date: "", done: false, note: "" },
+    { id: "tl-8", title: "304호 이사 및 입주 🎉", date: "", done: false, note: "" }
+  ],
+
+  // 사전/관리사무소 체크리스트
+  checklists: [
+    { id: "ck-1", text: "관리사무소: 음식물 분쇄기 설치 허용/금지 규정 확인", done: false },
+    { id: "ck-2", text: "관리사무소: 인테리어 공사 신고서·주민동의서·승강기 보양비 확인", done: false },
+    { id: "ck-3", text: "관리사무소: 소음 공사 가능 요일 및 시간대 확인", done: false },
+    { id: "ck-4", text: "실측 시 체크: 안방 발코니 실제 유효 폭(127cm)·수도꼭지/배수구 위치", done: false },
+    { id: "ck-5", text: "실측 시 체크: 천장 속 공간(시스템에어컨 배관·드레인 높이)", done: false },
+    { id: "ck-6", text: "기존 가전 사이즈 정리: 통돌이 세탁기·건조기·냉장고·식세기 모델명", done: false }
+  ]
+};

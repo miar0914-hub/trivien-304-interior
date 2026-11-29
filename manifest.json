@@ -1,0 +1,18 @@
+{
+  "name": "트리비앙 304호 인테리어 플래너",
+  "short_name": "304호 인테리어",
+  "description": "창원 트리비앙 221동 304호(25평) 부부 공동 인테리어 기획·업체 비교·예산·자재 관리 앱",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7F4EF",
+  "theme_color": "#2E2A25",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "assets/smart-plan-304.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

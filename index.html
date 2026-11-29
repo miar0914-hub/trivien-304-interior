@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2F2A24" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>트리비앙 304호 인테리어 플래너</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-title">🏡 트리비앙 304호</div>
+        <div class="brand-sub">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncText">로컬 저장 모드</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="role-toggle" aria-label="작성자 프로필 선택">
+          <button id="roleHusband" class="role-btn husband active" type="button">남편</button>
+          <button id="roleWife" class="role-btn wife" type="button">아내</button>
+        </div>
+        <button id="openSettingsBtn" class="icon-btn" type="button" title="Firebase 동기화 & 설정">⚙️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="app-main">
+    <!-- TAB 1: 브리핑 & 도면 -->
+    <section id="tab-briefing" class="tab-panel active">
+      <div class="card hero-card">
+        <div class="hero-top">
+          <div>
+            <span class="hero-badge">221동 304호 · 25평 좌우대칭</span>
+            <h1 class="hero-title" id="heroTitle">창원 트리비앙 221동 304호</h1>
+            <p class="hero-spec" id="heroSpec">전용 59㎡ (25평) · 부부 공동 인테리어 노트</p>
+          </div>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;" id="editDatesBtn" type="button">📅 일정설정</button>
+        </div>
+        <div class="dday-grid" id="ddayGrid"></div>
+      </div>
+
+      <!-- 304호 도면 뷰어 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📐 304호 전용 도면 뷰어</h2>
+          <button id="planFullscreenBtn" class="btn btn-soft btn-sm" type="button">🔍 크게보기</button>
+        </div>
+        <div class="chip-row" id="planTabs"></div>
+        <div class="plan-stage" id="planStage">
+          <img id="planImage" src="assets/smart-plan-304.png" alt="304호 도면" />
+        </div>
+        <div class="plan-controls">
+          <span class="plan-desc" id="planDesc"></span>
+          <div class="zoom-group">
+            <button id="zoomOutBtn" class="btn btn-soft btn-sm" type="button">－</button>
+            <button id="zoomResetBtn" class="btn btn-soft btn-sm" type="button">100%</button>
+            <button id="zoomInBtn" class="btn btn-soft btn-sm" type="button">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 핵심 구상안 요약 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📌 304호 핵심 브리핑 (실장님 공유용)</h2>
+          <button id="addBriefBtn" class="btn btn-primary btn-sm" type="button">+ 카드 추가</button>
+        </div>
+        <p class="section-desc">수·목요일 상담 시 꼭 전달해야 할 우리 집 핵심 구조 및 배치 조건입니다.</p>
+        <div class="brief-grid" id="briefingList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 공간별 부부 합의 보드 -->
+    <section id="tab-rooms" class="tab-panel">
+      <div class="card" style="padding:13px 14px;">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2 class="card-title">💬 공간별 부부 합의 보드</h2>
+          <button id="addReqBtn" class="btn btn-primary btn-sm" type="button">+ 요구사항</button>
+        </div>
+        <p class="section-desc" style="margin-bottom:8px;">공간마다 남편/아내 의견을 적고 합의 상태를 맞춰가세요. 사진이나 링크도 첨부됩니다.</p>
+        <div class="chip-row" id="roomFilterChips" style="margin-bottom:0;"></div>
+      </div>
+      <div id="reqStatsBar" style="font-size:12px;color:var(--text-muted);margin:0 4px 10px;display:flex;justify-content:space-between;"></div>
+      <div id="requirementsList"></div>
+    </section>
+
+    <!-- TAB 3: 수·목 업체 비교 & 견적 -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="subtabs" id="compareSubtabs">
+        <button class="subtab-btn active" data-sub="info" type="button">업체 프로필</button>
+        <button class="subtab-btn" data-sub="questions" type="button">미팅 질문지</button>
+        <button class="subtab-btn" data-sub="quotes" type="button">공정별 견적</button>
+      </div>
+
+      <!-- 서브 1: 업체 프로필 & 현장 메모 -->
+      <div id="compare-sub-info" class="compare-sub">
+        <div class="company-grid" id="companyCards"></div>
+      </div>
+
+      <!-- 서브 2: 미팅 질문지 -->
+      <div id="compare-sub-questions" class="compare-sub" style="display:none;">
+        <div class="card" style="padding:13px 14px;">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">❓ 수·목 상담 필수 질문지</h2>
+            <button id="addQuestionBtn" class="btn btn-primary btn-sm" type="button">+ 질문 추가</button>
+          </div>
+          <p class="section-desc" style="margin-bottom:0;">현장에서 두 업체의 답변을 바로 기록해 비교해 보세요.</p>
+        </div>
+        <div id="questionsList"></div>
+      </div>
+
+      <!-- 서브 3: 공정별 견적 비교 (2단계) -->
+      <div id="compare-sub-quotes" class="compare-sub" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📊 공정별 견적 비교 (단위: 만원)</h2>
+            <button id="addQuoteRowBtn" class="btn btn-soft btn-sm" type="button">+ 공정 추가</button>
+          </div>
+          <div class="quote-summary" id="quoteSummary"></div>
+          <div style="overflow-x:auto;">
+            <table class="quote-table">
+              <thead>
+                <tr>
+                  <th>공정 항목</th>
+                  <th id="thCompA">업체 A</th>
+                  <th id="thCompB">업체 B</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="quoteTableBody"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+            <button id="syncQuoteABtn" class="btn btn-soft btn-sm" type="button">↳ 업체 A 총액을 예산에 반영</button>
+            <button id="syncQuoteBBtn" class="btn btn-soft btn-sm" type="button">↳ 업체 B 총액을 예산에 반영</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 예산 & 자재 품번 (2단계) -->
+    <section id="tab-budget" class="tab-panel">
+      <div class="subtabs" id="budgetSubtabs">
+        <button class="subtab-btn active" data-sub="tracker" type="button">💰 예산 계산기</button>
+        <button class="subtab-btn" data-sub="materials" type="button">🎨 자재 품번 아카이브</button>
+      </div>
+
+      <!-- 예산 계산기 -->
+      <div id="budget-sub-tracker" class="budget-sub">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">💰 총예산 & 지출 현황 (단위: 만원)</h2>
+            <button id="addBudgetBtn" class="btn btn-primary btn-sm" type="button">+ 항목</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+            <label for="targetBudgetInput" style="font-size:13px;font-weight:700;white-space:nowrap;">목표 총예산:</label>
+            <input id="targetBudgetInput" class="input" type="number" style="max-width:130px;text-align:right;font-weight:700;" />
+            <span style="font-size:13px;color:var(--text-muted);">만원</span>
+          </div>
+          <div class="progress-track">
+            <div id="budgetProgressFill" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div class="budget-stats" id="budgetStats"></div>
+        </div>
+        <div id="budgetItemsList"></div>
+      </div>
+
+      <!-- 자재 품번 아카이브 -->
+      <div id="budget-sub-materials" class="budget-sub" style="display:none;">
+        <div class="card" style="padding:13px 14px;">
+          <div class="card-header" style="margin-bottom:4px;">
+            <h2 class="card-title">🎨 확정 자재 품번 & 샘플 사진</h2>
+            <button id="addMaterialBtn" class="btn btn-primary btn-sm" type="button">+ 자재 추가</button>
+          </div>
+          <p class="section-desc" style="margin-bottom:0;">벽지·마루·필름·타일 모델명을 기록해 두면 시공 검수와 입주 후 A/S 때 유용합니다.</p>
+        </div>
+        <div id="materialsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 일정 & 체크리스트 -->
+    <section id="tab-schedule" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📅 공사 & 입주 타임라인</h2>
+          <button id="addTimelineBtn" class="btn btn-primary btn-sm" type="button">+ 일정</button>
+        </div>
+        <div id="timelineList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">✅ 관리사무소 & 실측 체크리스트</h2>
+          <button id="addChecklistBtn" class="btn btn-primary btn-sm" type="button">+ 체크</button>
+        </div>
+        <div id="checklistItems"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav" aria-label="메인 메뉴">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" data-tab="briefing" type="button">
+        <span class="nav-icon">🏠</span>
+        <span>브리핑</span>
+      </button>
+      <button class="nav-btn" data-tab="rooms" type="button">
+        <span class="nav-icon">💬</span>
+        <span>공간합의</span>
+      </button>
+      <button class="nav-btn" data-tab="compare" type="button">
+        <span class="nav-icon">🏢</span>
+        <span>업체비교</span>
+      </button>
+      <button class="nav-btn" data-tab="budget" type="button">
+        <span class="nav-icon">💰</span>
+        <span>예산·자재</span>
+      </button>
+      <button class="nav-btn" data-tab="schedule" type="button">
+        <span class="nav-icon">📅</span>
+        <span>일정</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Generic Form Modal -->
+  <div id="formModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <h3 id="formModalTitle" class="card-title">항목 추가</h3>
+        <button id="closeFormModal" class="btn btn-soft btn-sm" type="button">닫기</button>
+      </div>
+      <div id="formModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Settings & Firebase Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <h3 class="card-title">⚙️ Firebase 실시간 동기화 & 백업</h3>
+        <button id="closeSettingsModal" class="btn btn-soft btn-sm" type="button">닫기</button>
+      </div>
+
+      <div class="field-row">
+        <label class="field-label">🔥 Firebase 웹 앱 설정 (firebaseConfig 붙여넣기)</label>
+        <textarea id="firebaseConfigInput" class="textarea" rows="7" placeholder='Firebase Console > 프로젝트 설정 > 내 앱(웹)의 firebaseConfig 전체를 그대로 붙여넣으세요.&#10;예: { apiKey: "...", projectId: "...", ... }'></textarea>
+        <span style="font-size:12px;color:var(--text-muted);">연결되면 남편·아내 폰의 변경 내용이 1초 만에 실시간 동기화됩니다.</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+        <button id="saveFirebaseBtn" class="btn btn-accent" type="button">Firebase 연결 & 동기화</button>
+        <button id="clearFirebaseBtn" class="btn btn-soft btn-sm" type="button">연결 해제(로컬)</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+      <div class="field-row">
+        <label class="field-label">🔒 가족 전용 입장 PIN (선택, 4자리 숫자 / 비우면 해제)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="pinSettingInput" class="input" type="password" maxlength="6" placeholder="예: 0304" />
+          <button id="savePinBtn" class="btn btn-primary btn-sm" type="button">PIN 저장</button>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+      <div class="field-row">
+        <label class="field-label">💾 데이터 백업 / 복원 (JSON)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="exportJsonBtn" class="btn btn-soft btn-sm" type="button">📤 JSON 백업 저장</button>
+          <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+            📥 JSON 불러오기
+            <input id="importJsonInput" type="file" accept=".json" style="display:none;" />
+          </label>
+          <button id="resetDefaultBtn" class="btn btn-danger btn-sm" type="button">초기값 복원</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div id="lightbox" class="lightbox">
+    <img id="lightboxImg" src="" alt="확대 이미지" />
+    <button id="closeLightboxBtn" class="btn btn-soft" style="margin-top:14px;" type="button">닫기 ✕</button>
+  </div>
+
+  <!-- PIN Lock Overlay -->
+  <div id="pinOverlay" class="pin-overlay">
+    <div style="font-size:32px;margin-bottom:8px;">🏡</div>
+    <h2 style="margin:0 0 6px;">트리비앙 304호 인테리어 노트</h2>
+    <p style="margin:0;font-size:13px;color:#D7CFC4;">가족 PIN 번호를 입력해 주세요</p>
+    <input id="pinVerifyInput" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" />
+    <button id="pinUnlockBtn" class="btn btn-accent" style="width:180px;" type="button">열기</button>
+    <p id="pinErrorMsg" style="color:#FEB2B2;font-size:12px;min-height:18px;margin-top:8px;"></p>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="data-defaults.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
