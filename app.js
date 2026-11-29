@@ -20,98 +20,119 @@
     "발코니(캣존)"
   ];
 
-  // 304호 인터랙티브 도면 클릭 구역 (원본 923x676 좌표 기준; 좌우대칭 시 X 자동 반전)
+  // 304호 정밀 건축 감사 완료된 전용부 인터랙티브 구역 (원본 923x676 기준, 1m = 40px)
+  // ※ 공용부(엘리베이터 x=378..489, 홀 x=489..618, 계단실 x=618..735, y=75..272)는 제외
   const PLAN_ZONES = [
     {
       id: "entryway",
+      num: "①",
       label: "넓은 전실",
       room: "전실·현관",
-      x: 531, y: 276, w: 87, h: 92,
+      x: 502, y: 272, w: 116, h: 96,
+      points: [[526, 272], [618, 272], [618, 368], [502, 368], [502, 307], [526, 307]],
+      pinX: 564, pinY: 326,
       color: "#B67B52",
-      spec: "넓은 전실 · 띄움 신발장 · 현관 벤치 · 분리수거·우산함·이동식 선반"
-    },
-    {
-      id: "middledoor",
-      label: "현관·중문",
-      room: "전실·현관",
-      x: 428, y: 312, w: 73, h: 56,
-      color: "#C84B31",
-      spec: "현관 쪽 슬라이드 중문 (패브릭 유리 선호 vs 간살 · 상부 레일 체크)"
+      spec: "약 228 × 161cm · 엘리베이터 홀 문(상단) 안쪽 단독 전실",
+      expertTip: "신발장 표준 깊이 350~400mm · 하부 띄움 150~200mm + 간접센서등(3000K). 분리수거함 칸은 밑판 오픈형으로 짜면 넣고 빼기 편합니다. 현관↔복도 경계(좌측 x=502)에 상부 레일 슬라이드 중문 추천."
     },
     {
       id: "hallway",
+      num: "②",
       label: "복도",
       room: "복도",
-      x: 379, y: 246, w: 47, h: 122,
+      x: 434, y: 312, w: 68, h: 56,
+      pinX: 468, pinY: 342,
       color: "#335C67",
-      spec: "한쪽 풀하이트 외투 붙박이장 + 반대쪽 벽면 거울"
-    },
-    {
-      id: "north",
-      label: "북측방 (확장)",
-      room: "북측방",
-      x: 207, y: 179, w: 168, h: 112,
-      color: "#2563AF",
-      spec: "가로 294 × 세로 287cm · 120×70 책상 2개 + 슈퍼싱글 침대 배치",
-      type: "north"
+      spec: "현관 중문 통과 직후 실내 복도 · 상단 붙박이(기존) + 하단 주방뒷벽 거울",
+      expertTip: "주 통로 최소 900mm 확보. 상단 붙박이장 깊이가 450mm 미만이면 일반 옷걸이 대신 인출식 세로 옷봉으로 외투 수납! 반대쪽 벽면 거울 위 3000K 스팟/라인 액센트 조명을 더하면 복도가 넓어 보입니다."
     },
     {
       id: "living",
+      num: "③",
       label: "거실 (확장)",
       room: "거실",
-      x: 187, y: 297, w: 239, h: 147,
+      x: 187, y: 297, w: 245, h: 147,
+      pinX: 306, pinY: 338,
       color: "#2563AF",
-      spec: "세로 377cm 확장 완료 · 3무 인테리어 / 시스템에어컨 / 실링팬"
+      spec: "세로 377cm 확장 완료 · TV 반매립/게임기 수납장 · 곡선 우물천장·마그네틱 조명 · 시스템에어컨(실링팬 X)",
+      expertTip: "IES 거실 권장 조도 150~300 lux: 우물천장 간접등(3000K, 휴식) + 마그네틱·다운라이트(3500~4000K, 주광) 레이어링 추천. TV↔게임기 수납장 매립 CD관(28~36mm) + PS5 발열 통풍 타공 필수 체크."
     },
     {
       id: "kitchen",
+      num: "④",
       label: "주방·식당",
       room: "주방·보조주방",
       x: 435, y: 373, w: 182, h: 113,
+      pinX: 486, pinY: 468,
       color: "#8A5430",
-      spec: "일자형 싱크대 · 식세기 빌트인 · 냉장고 매립 · 보조 발코니",
-      type: "kitchen"
+      spec: "일자형 싱크대 · 우측 냉장고 자리 · 보조 발코니",
+      expertTip: "IES 주방 조리대 권장 300~750 lux → 상부장 하부 LED 간접등(4000K) 필수! 냉장고장 깊이(키친핏 700mm vs 프리스탠딩 850~900mm) · 식세기 600mm · 인덕션 전용 배선 확인."
+    },
+    {
+      id: "north",
+      num: "⑤",
+      label: "북측방 (확장)",
+      room: "북측방",
+      x: 207, y: 179, w: 168, h: 112,
+      pinX: 294, pinY: 229,
+      color: "#2563AF",
+      spec: "내부 294 × 287cm + 발코니 127cm 확장 · 120×70 책상 2개 + SS침대 실측 배치",
+      expertTip: "책상 2개(240cm, 여유 54cm)와 슈퍼싱글(200×110) 사이 의자 통로 107cm, 방문 개폐 94cm 확보 완료(권장 900mm 이상 충족). 작업 공간 300~500 lux(4000K) + 책상 벽면 콘센트·랜선 증설 필수."
     },
     {
       id: "master",
+      num: "⑥",
       label: "안방",
       room: "안방",
       x: 257, y: 450, w: 128, h: 142,
+      pinX: 321, pinY: 486,
       color: "#8A5430",
-      spec: "가로 321 × 세로 350cm · 붙박이장 고려 ㄱ자 간접등박스"
+      spec: "가로 321 × 세로 350cm · 붙박이장 고려 ㄱ자 간접등박스",
+      expertTip: "IES 침실 권장 50~150 lux, 저녁 2700~3000K 전구색으로 숙면 유도. 침대 양옆 최소 600mm 동선 및 침대 프레임 폭 확정 후 사이드 콘센트/스위치 높이 맞춤 시공."
     },
     {
       id: "room2",
+      num: "⑦",
       label: "침실2 (확장)",
       room: "확장방(드레스룸)",
       x: 452, y: 486, w: 165, h: 106,
+      pinX: 526, pinY: 516,
       color: "#2563AF",
-      spec: "가로 294cm + 발코니 확장 · 드레스룸 / 건조기·스타일러 검토"
+      spec: "가로 294cm + 발코니 117cm 확장 · 드레스룸 / 건조기·스타일러 검토",
+      expertTip: "스타일러(깊이 최소 650mm)나 히트펌프 건조기 매립 시 전용 220V 콘센트·환기 확보 및 확장부 단열(아이소핑크)·난방 배관 연장 여부 체크."
     },
     {
       id: "bath-main",
+      num: "⑧",
       label: "공용욕실",
       room: "욕실",
       x: 428, y: 237, w: 97, h: 69,
+      pinX: 476, pinY: 272,
       color: "#4B6E82",
-      spec: "600각 타일·졸리컷 · 욕조 · 창문 매립선반(니치) 검토"
+      spec: "욕조·세면대·변기 · 600각 타일·졸리컷 · 창문 매립선반 검토",
+      expertTip: "600각 포세린 타일 + 졸리컷 시 방수 및 구배(물빠짐) 중요. 기존 욕실 창문을 매립선반(니치)으로 막을 경우 힘펠 휴젠뜨 등 고성능 환풍기 연동 권장."
     },
     {
       id: "bath-master",
+      num: "⑨",
       label: "부부욕실",
       room: "욕실",
       x: 391, y: 503, w: 55, h: 89,
+      pinX: 418, pinY: 546,
       color: "#4B6E82",
-      spec: "안방 욕실 · 600각 타일 · 원형 LED 거울 · 우드 상부장"
+      spec: "안방 욕실 · 600각 타일 · 원형 LED 거울 · 우드 상부장",
+      expertTip: "거울 주변 CRI 90+ 3500~4000K 백라이트 LED + 상부장 하부 간접등 조합으로 눈부심 없이 세면·메이크업 최적화."
     },
     {
       id: "balcony-cat",
+      num: "⑩",
       label: "캣존·세탁",
       room: "발코니(캣존)",
       x: 207, y: 450, w: 45, h: 142,
+      pinX: 230, pinY: 504,
       color: "#D27823",
-      spec: "폭 127cm · 터닝도어 캣도어 타공 + 고양이 존 + 통돌이/건조기",
-      type: "cat"
+      spec: "폭 127cm 비확장 · 상단 터닝도어 캣도어 + 고양이 존 + 하단 세탁·건조기",
+      expertTip: "폭 1270mm로 통돌이(670)+건조기(670) 병렬 불가 → 직렬 앵글 스태킹 또는 건조기 확장방 분리 필수. 터닝도어 하부 패널 분할 캣도어 타공 + 결로 방지 탄성코트/단열 확인."
     }
   ];
 
@@ -120,8 +141,10 @@
   let currentRoomFilter = "전체";
   let currentPlanIndex = 0;
   let planZoom = 100;
-  let showZones = true;
-  let selectedZoneId = "hallway"; // 처음 열었을 때 복도 레퍼런스까지 바로 체감되도록 선택 가능 (또는 클릭 시 전환)
+  let showPins = true;
+  let showArch = true;
+  let showZoneTint = false;
+  let selectedZoneId = "hallway";
 
   // Firebase runtime
   let fbApp = null;
@@ -179,13 +202,13 @@
         req.images = req.image ? [req.image] : [];
       }
     });
-    // Ensure newly added default reqs (like req-1b, req-1c with reference images) exist if user hasn't added them yet
+    // Ensure newly added default reqs & bundled reference images exist if missing
     def.requirements.forEach((defReq) => {
       const existing = mergedReqs.find((x) => x.id === defReq.id);
-      if (!existing && (defReq.id === "req-1b" || defReq.id === "req-1c")) {
+      if (!existing && (defReq.id === "req-1b" || defReq.id === "req-1c" || defReq.id === "req-living-tv")) {
         mergedReqs.unshift(deepClone(defReq));
-      } else if (existing && defReq.id === "req-1c" && (!existing.images || existing.images.length === 0)) {
-        existing.images = deepClone(defReq.images || []);
+      } else if (existing && Array.isArray(defReq.images) && defReq.images.length > 0 && (!existing.images || existing.images.length === 0)) {
+        existing.images = deepClone(defReq.images);
       }
     });
 
@@ -499,14 +522,15 @@
 
       if (activePlan.interactive) {
         svg.style.display = "block";
-        svg.classList.toggle("hidden-zones", !showZones);
-        $("#toggleZonesBtn").style.display = "";
-        $("#toggleZonesBtn").textContent = showZones ? "✨ 영역 ON" : "✨ 영역 OFF";
+        $("#layerToggleRow").style.display = "flex";
+        $("#togglePinsBtn").classList.toggle("active", showPins);
+        $("#toggleArchBtn").classList.toggle("active", showArch);
+        $("#toggleZoneTintBtn").classList.toggle("active", showZoneTint);
         renderInteractiveSvg(!!activePlan.mirrored);
         renderPlanInspector();
       } else {
         svg.style.display = "none";
-        $("#toggleZonesBtn").style.display = "none";
+        $("#layerToggleRow").style.display = "none";
         $("#planInspector").style.display = "none";
       }
     }
@@ -538,77 +562,132 @@
     const svg = $("#planSvgOverlay");
     const mx = (x, w = 0) => (mirrored ? 923 - (x + w) : x);
 
-    const html = PLAN_ZONES.map((z) => {
+    // 1) Architectural Layer (expansion dashed outlines + true-scale top-down furniture symbols)
+    let archSvg = "";
+    if (showArch) {
+      // Common area exact wall-matched polygon (DO NOT annotate as interior room!)
+      const evPts = [[526, 76], [618, 76], [618, 271], [526, 271], [526, 232], [489, 232], [489, 118], [526, 118]]
+        .map(([px, py]) => `${mirrored ? 923 - px : px},${py}`)
+        .join(" ");
+      const evLabelX = mirrored ? 923 - 568 : 568;
+      const stLabelX = mirrored ? 923 - 676 : 676;
+      archSvg += `
+        <g pointer-events="none" opacity="0.7">
+          <polygon points="${evPts}" fill="#94A3B8" fill-opacity="0.08" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="${evLabelX}" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용부 (E/V 홀)</text>
+          <text x="${stLabelX}" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용 계단실</text>
+        </g>
+      `;
+
+      // Expansion 3 zones (thin crisp dashed architectural border, no heavy box)
+      [
+        [207, 179, 168, 112],
+        [187, 297, 245, 147],
+        [452, 486, 165, 106]
+      ].forEach(([x, y, w, h]) => {
+        const rx = mx(x, w);
+        archSvg += `<rect x="${rx}" y="${y}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
+      });
+
+      // North room true-scale furniture (1m = 40px): 2 desks (120x70 = 48x28) + SS bed (200x110 = 80x44)
+      const d1x = mx(269, 48);
+      const d2x = mx(319, 48);
+      const bedx = mx(258, 80);
+      const pillowX = mirrored ? bedx + 62 : bedx + 6;
+      archSvg += `
+        <g pointer-events="none">
+          <rect x="${d1x}" y="182" width="48" height="28" rx="2" fill="#B67B52" fill-opacity="0.24" stroke="#7A4E2D" stroke-width="1.4"/>
+          <circle cx="${d1x + 24}" cy="215" r="6" fill="none" stroke="#7A4E2D" stroke-width="1.1"/>
+          <text x="${d1x + 24}" y="199" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">책상1</text>
+
+          <rect x="${d2x}" y="182" width="48" height="28" rx="2" fill="#B67B52" fill-opacity="0.24" stroke="#7A4E2D" stroke-width="1.4"/>
+          <circle cx="${d2x + 24}" cy="215" r="6" fill="none" stroke="#7A4E2D" stroke-width="1.1"/>
+          <text x="${d2x + 24}" y="199" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">책상2</text>
+
+          <rect x="${bedx}" y="246" width="80" height="44" rx="4" fill="#3E7B5B" fill-opacity="0.22" stroke="#28593F" stroke-width="1.4"/>
+          <rect x="${pillowX}" y="254" width="12" height="28" rx="3" fill="#FFF" fill-opacity="0.7" stroke="#28593F" stroke-width="1"/>
+          <text x="${bedx + 42}" y="272" text-anchor="middle" font-size="9" font-weight="700" fill="#1F4A33">SS침대</text>
+        </g>
+      `;
+
+      // Sliding middle door at entryway-to-hallway boundary (x=502, y=314..366)
+      const doorX = mirrored ? 923 - 502 : 502;
+      // Hallway wall mirror line on bottom wall (y=364, x=440..496)
+      const mirX = mx(440, 56);
+      // Living room TV semi-recessed + console cabinet beside turning door (y=434..443)
+      const cabX = mx(256, 18);
+      const tvX = mx(284, 72);
+      // Kitchen Fridge (x=573, y=373, w=44, h=29)
+      const frX = mx(573, 44);
+      // Master balcony cat door (y=445) & washer/dryer (y=544)
+      const cdX = mx(210, 39);
+      const wdX = mx(209, 40);
+
+      archSvg += `
+        <g pointer-events="none">
+          <!-- 현관쪽 슬라이드 중문선 -->
+          <line x1="${doorX}" y1="315" x2="${doorX}" y2="365" stroke="#C84B31" stroke-width="4.5" stroke-linecap="round"/>
+          <!-- 복도 하단 벽면 거울 라인 -->
+          <line x1="${mirX}" y1="364" x2="${mirX + 56}" y2="364" stroke="#0EA5E9" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- 거실 TV 반매립 + 옆 게임기 수납장 -->
+          <rect x="${cabX}" y="424" width="18" height="18" rx="2" fill="#B67B52" fill-opacity="0.35" stroke="#7A4E2D" stroke-width="1.3"/>
+          <line x1="${tvX}" y1="440" x2="${tvX + 72}" y2="440" stroke="#2F2A24" stroke-width="4" stroke-linecap="round"/>
+          <!-- 냉장고 -->
+          <rect x="${frX}" y="373" width="44" height="29" rx="2" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>
+          <text x="${frX + 22}" y="391" text-anchor="middle" font-size="9" font-weight="700" fill="#1F4A33">냉장고</text>
+          <!-- 터닝도어 캣도어 & 세탁/건조기 -->
+          <rect x="${cdX}" y="445" width="39" height="8" rx="2" fill="#D27823" stroke="#7A3E0A" stroke-width="1.1"/>
+          <rect x="${wdX}" y="544" width="40" height="44" rx="3" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>
+          <text x="${wdX + 20}" y="564" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1F4A33">세탁</text>
+          <text x="${wdX + 20}" y="575" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1F4A33">건조</text>
+        </g>
+      `;
+    }
+
+    // 2) Interactive Click Zones + Clean Numbered Pins
+    const zonesSvg = PLAN_ZONES.map((z) => {
       const zx = mx(z.x, z.w);
       const zy = z.y;
-      const cx = zx + z.w / 2;
-      const cy = zy + z.h / 2;
+      const px = mirrored ? 923 - z.pinX : z.pinX;
+      const py = z.pinY;
       const isSel = selectedZoneId === z.id;
       const reqs = getZoneRequirements(z);
       const photoCount = reqs.reduce((acc, r) => acc + (Array.isArray(r.images) ? r.images.length : r.image ? 1 : 0), 0);
 
-      let extraSvg = "";
-      if (z.type === "north") {
-        // True-to-scale desks & super-single bed inside north room
-        const d1x = mx(269, 48);
-        const d2x = mx(319, 48);
-        const bedx = mx(258, 80);
-        extraSvg = `
-          <rect x="${d1x}" y="182" width="48" height="27" rx="3" fill="#B67B52" fill-opacity="0.72" stroke="#6E4426" stroke-width="1.5" pointer-events="none"/>
-          <text x="${d1x + 24}" y="199" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">책상1</text>
-          <rect x="${d2x}" y="182" width="48" height="27" rx="3" fill="#B67B52" fill-opacity="0.72" stroke="#6E4426" stroke-width="1.5" pointer-events="none"/>
-          <text x="${d2x + 24}" y="199" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">책상2</text>
-          <rect x="${bedx}" y="246" width="80" height="43" rx="5" fill="#56866C" fill-opacity="0.75" stroke="#2A4E3A" stroke-width="1.5" pointer-events="none"/>
-          <text x="${bedx + 40}" y="271" text-anchor="middle" font-size="10" font-weight="700" fill="#FFF" pointer-events="none">SS 침대</text>
+      const baseFillOp = isSel ? 0.22 : showZoneTint ? 0.12 : 0.0;
+      const baseStrokeOp = isSel ? 0.95 : showZoneTint ? 0.72 : 0.0;
+
+      let pinSvg = "";
+      if (showPins) {
+        const tagW = Math.max(46, z.label.length * 8.5 + (photoCount > 0 ? 22 : 12));
+        pinSvg = `
+          <g class="zone-pin" pointer-events="none">
+            <circle cx="${px}" cy="${py - 11}" r="11" fill="${isSel ? "#2F2A24" : z.color}" stroke="#FFFFFF" stroke-width="2"/>
+            <text x="${px}" y="${py - 7}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#FFFFFF">${esc(z.num)}</text>
+            <rect x="${px - tagW / 2}" y="${py + 2}" width="${tagW}" height="17" rx="8.5"
+              fill="${isSel ? "#2F2A24" : "rgba(47,42,36,0.84)"}" stroke="#FFFFFF" stroke-width="1"/>
+            <text x="${px}" y="${py + 13.5}" text-anchor="middle" font-size="9.2" font-weight="700" fill="#FFFFFF">${esc(z.label)}${photoCount > 0 ? " 📷" : ""}</text>
+          </g>
         `;
-      } else if (z.type === "kitchen") {
-        const fx = mx(573, 44);
-        extraSvg = `
-          <rect x="${fx}" y="373" width="44" height="29" rx="3" fill="#3A9458" fill-opacity="0.82" stroke="#1A6030" stroke-width="1.5" pointer-events="none"/>
-          <text x="${fx + 22}" y="391" text-anchor="middle" font-size="10" font-weight="700" fill="#FFF" pointer-events="none">냉장고</text>
-        `;
-      } else if (z.type === "cat") {
-        const cdx = mx(210, 39);
-        const wx = mx(209, 40);
-        extraSvg = `
-          <rect x="${cdx}" y="445" width="39" height="10" rx="2" fill="#D76923" stroke="#78320A" stroke-width="1.2" pointer-events="none"/>
-          <rect x="${wx}" y="544" width="40" height="44" rx="3" fill="#3A9458" fill-opacity="0.82" stroke="#1A6030" stroke-width="1.5" pointer-events="none"/>
-          <text x="${wx + 20}" y="564" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">세탁</text>
-          <text x="${wx + 20}" y="576" text-anchor="middle" font-size="9" font-weight="700" fill="#FFF" pointer-events="none">건조</text>
-        `;
-      } else if (z.id === "middledoor") {
-        const lineX = mirrored ? 923 - 430 : 430;
-        extraSvg = `<line x1="${lineX}" y1="314" x2="${lineX}" y2="366" stroke="#C84B31" stroke-width="5" pointer-events="none"/>`;
       }
 
-      // Badge text & pill size
-      const badgeText = photoCount > 0 ? `💬${reqs.length} 📷${photoCount}` : `💬${reqs.length}`;
-      const pillW = Math.max(58, z.label.length * 10 + 18);
-      const pillH = reqs.length > 0 ? 31 : 21;
-      const pillY = z.type === "north" ? zy + 45 : z.type === "cat" ? zy + 46 : cy;
+      const shapeSvg = z.points
+        ? `<polygon class="zone-rect" points="${z.points.map(([ptx, pty]) => `${mirrored ? 923 - ptx : ptx},${pty}`).join(" ")}"
+            fill="${z.color}" fill-opacity="${baseFillOp}"
+            stroke="${z.color}" stroke-opacity="${baseStrokeOp}" stroke-width="${isSel ? 3 : 1.8}" />`
+        : `<rect class="zone-rect" x="${zx}" y="${zy}" width="${z.w}" height="${z.h}" rx="4"
+            fill="${z.color}" fill-opacity="${baseFillOp}"
+            stroke="${z.color}" stroke-opacity="${baseStrokeOp}" stroke-width="${isSel ? 3 : 1.8}" />`;
 
       return `
         <g class="plan-zone ${isSel ? "selected" : ""}" data-zone-id="${esc(z.id)}" role="button" tabindex="0">
-          <rect class="zone-rect" x="${zx}" y="${zy}" width="${z.w}" height="${z.h}" rx="5"
-            fill="${z.color}" fill-opacity="${isSel ? 0.34 : 0.16}"
-            stroke="${z.color}" stroke-width="${isSel ? 4 : 2.2}" />
-          ${extraSvg}
-          <g class="zone-pill" pointer-events="none">
-            <rect x="${cx - pillW / 2}" y="${pillY - pillH / 2}" width="${pillW}" height="${pillH}" rx="8"
-              fill="${isSel ? "#2F2A24" : z.color}" fill-opacity="0.92"
-              stroke="#FFFFFF" stroke-width="${isSel ? 2 : 1}" />
-            <text x="${cx}" y="${pillY - (reqs.length > 0 ? 3 : -4)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">${esc(z.label)}</text>
-            ${
-              reqs.length > 0
-                ? `<text x="${cx}" y="${pillY + 10}" text-anchor="middle" font-size="9" font-weight="700" fill="#F8E2C8">${badgeText}</text>`
-                : ""
-            }
-          </g>
+          ${shapeSvg}
+          ${pinSvg}
         </g>
       `;
     }).join("");
 
-    svg.innerHTML = html;
+    svg.innerHTML = archSvg + zonesSvg;
   }
 
   function renderPlanInspector() {
@@ -624,7 +703,7 @@
     box.innerHTML = `
       <div class="inspector-head">
         <div>
-          <h3 class="inspector-title">📍 ${esc(zone.label)} <span class="badge badge-room" style="vertical-align:middle;margin-left:4px;">${esc(zone.room)}</span></h3>
+          <h3 class="inspector-title">${esc(zone.num)} ${esc(zone.label)} <span class="badge badge-room" style="vertical-align:middle;margin-left:4px;">${esc(zone.room)}</span></h3>
           <div class="inspector-spec">${esc(zone.spec)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -632,6 +711,11 @@
           <button class="btn btn-soft btn-sm" id="closeInspectorBtn" type="button">닫기</button>
         </div>
       </div>
+      ${
+        zone.expertTip
+          ? `<div class="expert-tip-box"><strong>✨ 공간·조명·동선 전문가 체크:</strong> ${esc(zone.expertTip)}</div>`
+          : ""
+      }
       ${
         reqs.length
           ? reqs.map(renderRequirementCardHtml).join("")
@@ -1095,8 +1179,16 @@
       planZoom = 100;
       renderBriefing();
     });
-    $("#toggleZonesBtn").addEventListener("click", () => {
-      showZones = !showZones;
+    $("#togglePinsBtn").addEventListener("click", () => {
+      showPins = !showPins;
+      renderBriefing();
+    });
+    $("#toggleArchBtn").addEventListener("click", () => {
+      showArch = !showArch;
+      renderBriefing();
+    });
+    $("#toggleZoneTintBtn").addEventListener("click", () => {
+      showZoneTint = !showZoneTint;
       renderBriefing();
     });
     $("#planSvgOverlay").addEventListener("click", (e) => {

@@ -109,26 +109,44 @@ window.DEFAULT_PROJECT_DATA = {
       ]
     },
     {
-      id: "req-2",
+      id: "req-living-tv",
       room: "거실",
-      title: "전체 톤(웜 베이지·우드) & 3무(무몰딩·무걸레받이·무문선) 범위",
+      title: "TV 반매립 + 옆 세로 수납장(플스·스위치·셋탑 매립) + 터닝도어 펫도어",
       priority: "must",
-      status: "discussing",
-      husbandNote: "예산 대비 가성비 체크 (전체 3무 vs 부분 3무)",
+      status: "agreed",
+      husbandNote: "레퍼런스 사진처럼 거실장 없이 깔끔하게:\n1) 아트월 TV 반매립 시공\n2) 터닝도어 옆 코너에 세로형 키큰 수납장 제작 → PS5·닌텐도 스위치·셋탑박스·공유기 수납\n   *상담 체크: 수납장↔TV 뒤 굵은 CD관(HDMI 통과용) 매립 + 내부 콘센트·랜선 + PS5 발열 대비 통풍 타공\n3) 옆 베란다(세탁실/캣존) 터닝도어 하단에 고양이 펫도어(캣도어) 타공 필수 (하부 패널 분할 or 유리 공장 타공 확인)",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: [
+        "assets/ref-living-tv-console.jpg"
+      ]
+    },
+    {
+      id: "req-2",
+      room: "거실",
+      title: "거실 벽면 디자인 · 웜 스톤 질감 세로 음각 라인 월패널(필름) & 3무/라운드",
+      priority: "nice",
+      status: "discussing",
+      husbandNote: "레퍼런스 사진 2종처럼 웜 베이지·아이보리 스톤 질감 벽면 + 세로 음각 포인트 라인 + 코너 라운드 + 3무 인테리어 희망.\n*장점: 필름/월패널 마감은 고양이 스크래치 방어에도 유리! 예산 대비 시공 범위(거실 전체 vs 아트월 중심) 견적 비교 필요.",
+      wifeNote: "",
+      refUrl: "",
+      images: [
+        "assets/ref-living-wall-1.jpg",
+        "assets/ref-living-wall-2.jpg"
+      ]
     },
     {
       id: "req-3",
       room: "거실",
-      title: "시스템에어컨 + 실링팬 + 우물천장 간접조명",
+      title: "곡선 우물천장 간접조명 + 매립 마그네틱 조명 + 시스템에어컨 (실링팬 X)",
       priority: "must",
       status: "discussing",
-      husbandNote: "배관 드레인 가능 여부 및 천장 단내림 높이 확인 필요",
+      husbandNote: "- 천장 디자인: 레퍼런스처럼 곡선(라운드) 우물천장 + 간접등 + 매립 마그네틱 레일조명 + 다운라이트\n- 실링팬: ❌ 안 함\n- 시스템에어컨: ⭕ 설치 확정 (위치 및 대수 고민 중)\n  *상담 체크: 3대(거실·안방·북측방) vs 4대(+침실2) 견적/실외기 용량/천장 단내림 및 드레인 가능 여부 확인",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: [
+        "assets/ref-living-ceiling.jpg"
+      ]
     },
     {
       id: "req-4",
@@ -188,13 +206,15 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "req-9",
       room: "발코니(캣존)",
-      title: "안방 발코니 캣존 + 터닝도어 하단 캣도어 타공 + 단열/탄성코트",
+      title: "안방 발코니 캣존 + 터닝도어 하단 펫도어 타공 + 단열/탄성코트",
       priority: "must",
       status: "agreed",
-      husbandNote: "터닝도어 유리/하부 패널 캣도어 타공 가능 여부 및 단열 유지 방안",
+      husbandNote: "거실↔안방 발코니(세탁실) 터닝도어 하단 고양이 펫도어(캣도어) 타공 필수.\n- 전체 유리 터닝도어는 현장 타공 불가하므로 하부 패널 분할 제작 또는 강화유리 공장 타공 가능 여부 상담 필요\n- 단열 유지 및 냄새 차단, 탄성코트 마감 체크",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: [
+        "assets/ref-living-tv-console.jpg"
+      ]
     }
   ],
 
