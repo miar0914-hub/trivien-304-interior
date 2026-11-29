@@ -133,8 +133,8 @@
       x: 207, y: 450, w: 45, h: 142,
       pinX: 230, pinY: 504,
       color: "#D27823",
-      spec: "폭 127cm 비확장 · 상단 터닝도어 캣도어 + 고양이 존 + 하단 세탁·건조기",
-      expertTip: "폭 1270mm로 통돌이(670)+건조기(670) 병렬 불가 → 직렬 앵글 스태킹 또는 건조기 확장방 분리 필수. 터닝도어 하부 패널 분할 캣도어 타공 + 결로 방지 탄성코트/단열 확인."
+      spec: "폭 127cm · 투인원 세탁건조기(슬림수전 교체) + 상단 캣도어 + 고양이 존",
+      expertTip: "투인원 세탁건조기 신규 구매 확정! 벽 밀착을 위해 '슬림(납작) 수전' 교체 + 대용량 단독 220V 콘센트 필수. 남은 70% 공간은 자동 고양이 화장실 콘센트 + 세라믹 탄성코트 + 터닝도어 캣도어로 구성하세요."
     }
   ];
 
@@ -206,11 +206,11 @@
     },
     {
       id: "hs-washer",
-      title: "🧺 세탁기 · 건조기 구역 (발코니 폭 127cm)",
+      title: "🧺 투인원 세탁건조기 구역 (슬림수전 교체 · 폭 127cm)",
       room: "발코니(캣존)",
-      reqIds: ["req-9", "req-7"],
-      desc: "안방 발코니 폭이 127cm라 통돌이(67)+건조기(67) 병렬 배치가 불가합니다. [대안1] 통돌이 전용 앵글 직렬 스태킹 vs [대안2] 건조기만 침실2(확장방) 분리 배치 중 선택합니다.",
-      expertTip: "실측 시 수도꼭지·배수구 실제 위치와 통돌이 뚜껑 열림 높이를 확인해 앵글 스태킹 가능 여부를 체크하세요."
+      reqIds: ["req-9"],
+      desc: "세탁건조기를 투인원(워시타워/올인원)으로 신규 구매하기로 확정했습니다! 안방 발코니 폭 127cm에 깔끔하게 들어가며, 벽에 바짝 붙이려면 기존 돌출 수전을 '슬림(납작) 수전'으로 교체해야 합니다.",
+      expertTip: "투인원/올인원은 소비전력이 크므로 단독 220V 콘센트 + 배수구 위치 + 바닥 단차(수평)를 실측 때 꼭 체크하세요."
     }
   ];
 
@@ -336,11 +336,14 @@
       if (!ex) mergedQs.push(deepClone(dq));
     });
 
-    // Replace outdated north-room desk/bed briefing card if untouched
+    // Replace outdated briefing cards if untouched
     const mergedBriefs = Array.isArray(loaded.briefingCards) ? deepClone(loaded.briefingCards) : deepClone(def.briefingCards);
     mergedBriefs.forEach((b, i) => {
       if (b.id === "brief-1" && (b.title || "").includes("북측 방")) {
         mergedBriefs[i] = deepClone(def.briefingCards[0]);
+      }
+      if (b.id === "brief-2" && (b.summary || "").includes("통돌이")) {
+        mergedBriefs[i] = deepClone(def.briefingCards[1]);
       }
     });
 
