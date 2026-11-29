@@ -63,7 +63,7 @@
       label: "주방·식당",
       room: "주방·보조주방",
       x: 435, y: 373, w: 182, h: 113,
-      pinX: 486, pinY: 468,
+      pinX: 500, pinY: 430,
       color: "#8A5430",
       spec: "주방 베란다 확장(냉장고 배치) · 싱크대 기존 벽 유지 · 식세기 3안(카운터탑/밀레 단올림/하부) 고민",
       expertTip: "IES 주방 조리대 권장 300~750 lux → 상부장 하부 LED 간접등(4000K) 필수! 베란다 확장 시 기존 가스보일러실 독립 단열 도어 구획 필수. 밀레 단올림 식세기는 싱크볼과 급배수 거리(1.5~2m 내)·600×600 가구 프레임·단독 220V 콘센트 확인."
@@ -96,7 +96,7 @@
       label: "침실2 (확장)",
       room: "확장방(드레스룸)",
       x: 452, y: 486, w: 165, h: 106,
-      pinX: 526, pinY: 516,
+      pinX: 526, pinY: 552,
       color: "#2563AF",
       spec: "주방↔침실2 미닫이 철거 · 수납 겸용 가벽(붙박이장 벽) · 드레스룸/건조기·스타일러 검토",
       expertTip: "수납장 겸용 가벽(깊이 600mm) 시공 시 주방 소음 차단을 위해 뒷판 차음/흡음 보강 필수! 주방 식탁 의자 뒤 900mm 통로 확보 기준선과 출입구 옆 스위치·식탁 콘센트 배선을 함께 계획하세요."
@@ -136,6 +136,82 @@
     }
   ];
 
+  // 클릭 가능한 특수 시공 포인트 (누르면 바로 설명 + 해당 요구사항 카드 + 레퍼런스 사진 표시)
+  const ARCH_HOTSPOTS = [
+    {
+      id: "hs-partition",
+      title: "🧱 수납 겸용 가벽 (주방 ↔ 침실2)",
+      room: "확장방(드레스룸)",
+      reqIds: ["req-7"],
+      desc: "기존 미닫이문을 철거하고 일반 석고 가벽 대신 '붙박이 수납장 자체가 가벽 역할'을 하도록 짜는 구조입니다. 침실2 쪽은 수납장, 주방 쪽은 깔끔한 식탁 벽면으로 활용합니다.",
+      expertTip: "주방 소음 차단을 위해 수납장 뒷판 차음/흡음 보강 필수! 주방 식탁 의자 뒤 900mm 통로 확보 기준선 + 새 출입구 옆 스위치·식탁 콘센트 배선 확인."
+    },
+    {
+      id: "hs-hidden1",
+      title: "🚪 히든도어 수납장 ① (북측방 ↔ 공용욕실 사이)",
+      room: "거실",
+      reqIds: ["req-living-hidden"],
+      desc: "폭 120cm 기존 붙박이장 자리입니다. 거실 벽면과 같은 스톤 필름 + 손잡이 없는 푸시래치로 벽처럼 감쪽같은 히든 수납장으로 마감합니다.",
+      expertTip: "내부에 콘센트 1구를 넣어두면 무선청소기 숨김 충전 스테이션으로 활용하기 좋습니다."
+    },
+    {
+      id: "hs-hidden2",
+      title: "🚪 히든도어 수납장 ② (부부욕실 앞 코너 · 검토)",
+      room: "거실",
+      reqIds: ["req-living-hidden"],
+      desc: "폭 148cm, 세로 깊이 약 132cm 코너입니다. 안방 문이 안쪽으로 열려 문 간섭은 없으며, 깊이 30~40cm 슬림 히든 수납장(하부 로봇청소기장)으로 시공 가능 여부를 실측 체크합니다.",
+      expertTip: "깊이 35~40cm로 짜면 앞 통로 약 92cm 확보 가능(권장 90cm 충족). 침실2 새 출입구 위치와 함께 현장에서 실측 조율하세요."
+    },
+    {
+      id: "hs-tv",
+      title: "📺 TV 반매립 & 옆 게임기 세로 수납장",
+      room: "거실",
+      reqIds: ["req-living-tv"],
+      desc: "거실 아트월 TV 반매립 + 터닝도어 옆 코너 세로형 키큰 수납장(PS5 · 닌텐도 스위치 · 셋탑박스 · 공유기 매립) 구역입니다.",
+      expertTip: "수납장↔TV 뒤 굵은 매립 CD관(28~36mm) + 내부 멀티 콘센트·랜선 + PS5 발열 대비 통풍 타공 필수 체크!"
+    },
+    {
+      id: "hs-door",
+      title: "🚪 현관쪽 슬라이드 중문 (패브릭 유리 선호)",
+      room: "전실·현관",
+      reqIds: ["req-1"],
+      desc: "거실 쪽이 아닌 '현관 쪽(전실↔복도 경계)'에 설치하는 슬라이드 중문입니다. 패브릭 유리 선호 vs 간살 고민 중입니다.",
+      expertTip: "고양이 발 걸림·청소 편의를 위해 하부 무레일(상부 연동 원슬라이딩) 시공 가능 여부를 확인하세요."
+    },
+    {
+      id: "hs-mirror",
+      title: "🪞 복도 벽면 거울 (주방 뒷벽)",
+      room: "복도",
+      reqIds: ["req-1c"],
+      desc: "복도 상단 풀하이트 붙박이(외투장) 맞은편 벽면에 설치하는 대형 거울입니다. 타원형 대형 거울 vs 프레임리스 매립 거울 레퍼런스 2종이 연결되어 있습니다.",
+      expertTip: "거울 상부에 3000K 슬림 스팟/라인 조명을 더하면 좁은 복도가 훨씬 넓고 고급스러워 보입니다."
+    },
+    {
+      id: "hs-fridge",
+      title: "🧊 주방 베란다 확장 · 냉장고 자리",
+      room: "주방·보조주방",
+      reqIds: ["req-4"],
+      desc: "주방 베란다를 확장해 냉장고를 배치하는 위치입니다. 싱크대는 기존 벽면을 유지하고, 식기세척기 3안(카운터탑/밀레 단올림/하부)을 함께 검토합니다.",
+      expertTip: "기존 가스보일러는 독립 단열 도어(보일러실)로 구획 필수! 냉장고장 깊이(키친핏 700mm vs 프리스탠딩 850~900mm)를 먼저 확정하세요."
+    },
+    {
+      id: "hs-catdoor",
+      title: "🐱 터닝도어 하단 펫도어 (캣도어 타공)",
+      room: "발코니(캣존)",
+      reqIds: ["req-9"],
+      desc: "거실에서 안방 발코니(고양이 화장실 존)로 고양이가 24시간 자유롭게 드나들 수 있도록 터닝도어 하단에 펫도어를 타공하는 위치입니다.",
+      expertTip: "통유리 터닝도어는 현장 타공이 불가하므로, 하부 35~40cm 패널 분할 제작 타공 또는 강화유리 공장 타공 가능 여부를 반드시 확인하세요."
+    },
+    {
+      id: "hs-washer",
+      title: "🧺 세탁기 · 건조기 구역 (발코니 폭 127cm)",
+      room: "발코니(캣존)",
+      reqIds: ["req-9", "req-7"],
+      desc: "안방 발코니 폭이 127cm라 통돌이(67)+건조기(67) 병렬 배치가 불가합니다. [대안1] 통돌이 전용 앵글 직렬 스태킹 vs [대안2] 건조기만 침실2(확장방) 분리 배치 중 선택합니다.",
+      expertTip: "실측 시 수도꼭지·배수구 실제 위치와 통돌이 뚜껑 열림 높이를 확인해 앵글 스태킹 가능 여부를 체크하세요."
+    }
+  ];
+
   let state = null;
   let currentRole = localStorage.getItem(ROLE_KEY) || "husband";
   let currentRoomFilter = "전체";
@@ -145,6 +221,7 @@
   let showArch = true;
   let showZoneTint = false;
   let selectedZoneId = "hallway";
+  let selectedHotspotId = null;
 
   // Firebase runtime
   let fbApp = null;
@@ -601,16 +678,16 @@
     const svg = $("#planSvgOverlay");
     const mx = (x, w = 0) => (mirrored ? 923 - (x + w) : x);
 
-    // 1) Architectural Layer (expansion dashed outlines + true-scale top-down furniture symbols)
-    let archSvg = "";
+    // 1) Non-interactive base architectural outlines (common area + expansion dashed outlines)
+    let archBaseSvg = "";
+    let archHotspotSvg = "";
     if (showArch) {
-      // Common area exact wall-matched polygon (DO NOT annotate as interior room!)
       const evPts = [[526, 76], [618, 76], [618, 271], [526, 271], [526, 232], [489, 232], [489, 118], [526, 118]]
         .map(([px, py]) => `${mirrored ? 923 - px : px},${py}`)
         .join(" ");
       const evLabelX = mirrored ? 923 - 568 : 568;
       const stLabelX = mirrored ? 923 - 676 : 676;
-      archSvg += `
+      archBaseSvg += `
         <g pointer-events="none" opacity="0.7">
           <polygon points="${evPts}" fill="#94A3B8" fill-opacity="0.08" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
           <text x="${evLabelX}" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용부 (E/V 홀)</text>
@@ -618,70 +695,100 @@
         </g>
       `;
 
-      // Expansion 3 zones (thin crisp dashed architectural border, no heavy box)
       [
         [207, 179, 168, 112],
         [187, 297, 245, 147],
         [452, 486, 165, 106]
       ].forEach(([x, y, w, h]) => {
         const rx = mx(x, w);
-        archSvg += `<rect x="${rx}" y="${y}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
+        archBaseSvg += `<rect x="${rx}" y="${y}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
       });
 
-      // Sliding middle door at entryway-to-hallway boundary (x=502, y=314..366)
+      // Clickable architectural hotspots (rendered ABOVE zone rects so every item is clearly readable & clickable!)
       const doorX = mirrored ? 923 - 502 : 502;
-      // Hallway wall mirror line on bottom wall (y=364, x=440..496)
       const mirX = mx(440, 56);
-      // Living room TV semi-recessed + console cabinet beside turning door (y=434..443)
-      const cabX = mx(256, 18);
-      const tvX = mx(284, 72);
-      // Kitchen Fridge (x=573, y=373, w=44, h=29)
+      const cabX = mx(256, 20);
+      const tvX = mx(282, 74);
       const frX = mx(573, 44);
-      // Kitchen <-> Room2 storage partition wall (replaces sliding door: x=482..568, y=486, h=20)
-      const pwX = mx(482, 86);
-      // Hidden closets: (1) north-bath corner x=379..427, y=236..256  (2) master-bath front x=389..448, y=486..501
+      const pwX = mx(480, 88);
       const hc1X = mx(379, 48);
-      const hc2X = mx(389, 59);
-      // Master balcony cat door (y=445) & washer/dryer (y=544)
-      const cdX = mx(210, 39);
-      const wdX = mx(209, 40);
+      const hc2X = mx(388, 60);
+      const cdX = mx(208, 43);
+      const wdX = mx(208, 42);
 
-      archSvg += `
-        <g pointer-events="none">
-          <!-- 현관쪽 슬라이드 중문선 -->
-          <line x1="${doorX}" y1="315" x2="${doorX}" y2="365" stroke="#C84B31" stroke-width="4.5" stroke-linecap="round"/>
-          <!-- 복도 하단 벽면 거울 라인 -->
-          <line x1="${mirX}" y1="364" x2="${mirX + 56}" y2="364" stroke="#0EA5E9" stroke-width="3.5" stroke-linecap="round"/>
-          <!-- 거실 TV 반매립 + 옆 게임기 수납장 -->
-          <rect x="${cabX}" y="424" width="18" height="18" rx="2" fill="#B67B52" fill-opacity="0.35" stroke="#7A4E2D" stroke-width="1.3"/>
-          <line x1="${tvX}" y1="440" x2="${tvX + 72}" y2="440" stroke="#2F2A24" stroke-width="4" stroke-linecap="round"/>
-          <!-- 냉장고 -->
-          <rect x="${frX}" y="373" width="44" height="29" rx="2" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>
-          <text x="${frX + 22}" y="391" text-anchor="middle" font-size="9" font-weight="700" fill="#1F4A33">냉장고</text>
-          <!-- 주방↔침실2 수납 겸용 가벽 -->
-          <rect x="${pwX}" y="486" width="86" height="20" rx="2" fill="#B67B52" fill-opacity="0.32" stroke="#7A4E2D" stroke-width="1.4"/>
-          <text x="${pwX + 43}" y="499" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">수납 가벽</text>
-          <!-- 히든도어 수납장 2곳 (북측방 옆 기존장 + 부부욕실 앞 슬림장 검토) -->
-          <rect x="${hc1X}" y="236" width="48" height="20" rx="2" fill="#8A5430" fill-opacity="0.32" stroke="#5A361C" stroke-width="1.3"/>
-          <text x="${hc1X + 24}" y="249" text-anchor="middle" font-size="7.5" font-weight="700" fill="#3E2513">히든장1</text>
-          <rect x="${hc2X}" y="486" width="59" height="15" rx="2" fill="#8A5430" fill-opacity="0.22" stroke="#5A361C" stroke-width="1.2" stroke-dasharray="3 2"/>
-          <text x="${hc2X + 29.5}" y="496.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#3E2513">히든장2?</text>
-          <!-- 터닝도어 캣도어 & 세탁/건조기 -->
-          <rect x="${cdX}" y="445" width="39" height="8" rx="2" fill="#D27823" stroke="#7A3E0A" stroke-width="1.1"/>
-          <rect x="${wdX}" y="544" width="40" height="44" rx="3" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>
-          <text x="${wdX + 20}" y="564" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1F4A33">세탁</text>
-          <text x="${wdX + 20}" y="575" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1F4A33">건조</text>
+      const hsCls = (id) => `arch-hotspot ${selectedHotspotId === id ? "selected" : ""}`;
+      const hsStroke = (id, defCol) => (selectedHotspotId === id ? "#C84B31" : defCol);
+      const hsSW = (id, defW = 1.6) => (selectedHotspotId === id ? 3 : defW);
+
+      archHotspotSvg = `
+        <!-- 현관쪽 슬라이드 중문 -->
+        <g class="${hsCls("hs-door")}" data-hotspot-id="hs-door" role="button" tabindex="0">
+          <rect x="${doorX - 8}" y="313" width="16" height="54" fill="transparent"/>
+          <line x1="${doorX}" y1="315" x2="${doorX}" y2="365" stroke="${hsStroke("hs-door", "#C84B31")}" stroke-width="${hsSW("hs-door", 5)}" stroke-linecap="round"/>
+          <rect x="${doorX - 14}" y="302" width="28" height="13" rx="6" fill="#C84B31" stroke="#FFF" stroke-width="1"/>
+          <text x="${doorX}" y="311.5" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">중문</text>
+        </g>
+
+        <!-- 복도 벽면 거울 -->
+        <g class="${hsCls("hs-mirror")}" data-hotspot-id="hs-mirror" role="button" tabindex="0">
+          <rect x="${mirX}" y="356" width="56" height="14" fill="transparent"/>
+          <line x1="${mirX}" y1="364" x2="${mirX + 56}" y2="364" stroke="${hsStroke("hs-mirror", "#0284C7")}" stroke-width="${hsSW("hs-mirror", 4)}" stroke-linecap="round"/>
+        </g>
+
+        <!-- 거실 TV 반매립 + 옆 게임기 수납장 -->
+        <g class="${hsCls("hs-tv")}" data-hotspot-id="hs-tv" role="button" tabindex="0">
+          <rect x="${cabX}" y="422" width="20" height="20" rx="3" fill="#B67B52" fill-opacity="0.88" stroke="${hsStroke("hs-tv", "#FFF")}" stroke-width="${hsSW("hs-tv", 1.5)}"/>
+          <line x1="${tvX}" y1="439" x2="${tvX + 74}" y2="439" stroke="${hsStroke("hs-tv", "#2F2A24")}" stroke-width="${hsSW("hs-tv", 4.5)}" stroke-linecap="round"/>
+          <rect x="${tvX + 6}" y="421" width="62" height="14" rx="7" fill="#2F2A24" fill-opacity="0.92" stroke="#FFF" stroke-width="1"/>
+          <text x="${tvX + 37}" y="431" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">TV·수납장</text>
+        </g>
+
+        <!-- 냉장고 -->
+        <g class="${hsCls("hs-fridge")}" data-hotspot-id="hs-fridge" role="button" tabindex="0">
+          <rect x="${frX}" y="373" width="44" height="29" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-fridge", "#FFF")}" stroke-width="${hsSW("hs-fridge", 1.5)}"/>
+          <text x="${frX + 22}" y="391" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">냉장고</text>
+        </g>
+
+        <!-- 주방↔침실2 수납 겸용 가벽 -->
+        <g class="${hsCls("hs-partition")}" data-hotspot-id="hs-partition" role="button" tabindex="0">
+          <rect x="${pwX}" y="486" width="88" height="22" rx="5" fill="#9C5A2C" fill-opacity="0.94" stroke="${hsStroke("hs-partition", "#FFF")}" stroke-width="${hsSW("hs-partition", 1.8)}"/>
+          <text x="${pwX + 44}" y="500.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">🧱 수납 가벽</text>
+        </g>
+
+        <!-- 히든장 1 (북측방 옆 기존장) -->
+        <g class="${hsCls("hs-hidden1")}" data-hotspot-id="hs-hidden1" role="button" tabindex="0">
+          <rect x="${hc1X}" y="236" width="48" height="20" rx="4" fill="#7A4E2D" fill-opacity="0.92" stroke="${hsStroke("hs-hidden1", "#FFF")}" stroke-width="${hsSW("hs-hidden1", 1.5)}"/>
+          <text x="${hc1X + 24}" y="249.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장1</text>
+        </g>
+
+        <!-- 히든장 2 (부부욕실 앞 검토) -->
+        <g class="${hsCls("hs-hidden2")}" data-hotspot-id="hs-hidden2" role="button" tabindex="0">
+          <rect x="${hc2X}" y="483" width="60" height="19" rx="4" fill="#8A5430" fill-opacity="0.88" stroke="${hsStroke("hs-hidden2", "#FFF")}" stroke-width="${hsSW("hs-hidden2", 1.5)}" stroke-dasharray="3 2"/>
+          <text x="${hc2X + 30}" y="495.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장2?</text>
+        </g>
+
+        <!-- 터닝도어 캣도어 -->
+        <g class="${hsCls("hs-catdoor")}" data-hotspot-id="hs-catdoor" role="button" tabindex="0">
+          <rect x="${cdX}" y="443" width="43" height="14" rx="4" fill="#D27823" stroke="${hsStroke("hs-catdoor", "#FFF")}" stroke-width="${hsSW("hs-catdoor", 1.5)}"/>
+          <text x="${cdX + 21.5}" y="453" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">캣도어</text>
+        </g>
+
+        <!-- 세탁·건조기 -->
+        <g class="${hsCls("hs-washer")}" data-hotspot-id="hs-washer" role="button" tabindex="0">
+          <rect x="${wdX}" y="544" width="42" height="44" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-washer", "#FFF")}" stroke-width="${hsSW("hs-washer", 1.5)}"/>
+          <text x="${wdX + 21}" y="564" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">세탁</text>
+          <text x="${wdX + 21}" y="576" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">건조</text>
         </g>
       `;
     }
 
-    // 2) Interactive Click Zones + Clean Numbered Pins
+    // 2) Interactive Room Zones + Clean Numbered Pins
     const zonesSvg = PLAN_ZONES.map((z) => {
       const zx = mx(z.x, z.w);
       const zy = z.y;
       const px = mirrored ? 923 - z.pinX : z.pinX;
       const py = z.pinY;
-      const isSel = selectedZoneId === z.id;
+      const isSel = !selectedHotspotId && selectedZoneId === z.id;
       const reqs = getZoneRequirements(z);
       const photoCount = reqs.reduce((acc, r) => acc + (Array.isArray(r.images) ? r.images.length : r.image ? 1 : 0), 0);
 
@@ -718,11 +825,45 @@
       `;
     }).join("");
 
-    svg.innerHTML = archSvg + zonesSvg;
+    svg.innerHTML = archBaseSvg + zonesSvg + archHotspotSvg;
   }
 
   function renderPlanInspector() {
     const box = $("#planInspector");
+
+    // 1) If a specific architectural hotspot (수납 가벽, 히든장1/2, TV·수납장, 캣도어 등) is clicked:
+    if (selectedHotspotId) {
+      const hs = ARCH_HOTSPOTS.find((h) => h.id === selectedHotspotId);
+      if (hs) {
+        const reqs = state.requirements.filter((r) => hs.reqIds.includes(r.id) || (hs.reqIds.length === 0 && r.room === hs.room));
+        box.style.display = "block";
+        box.innerHTML = `
+          <div class="inspector-head">
+            <div>
+              <h3 class="inspector-title">${esc(hs.title)} <span class="badge badge-room" style="vertical-align:middle;margin-left:4px;">${esc(hs.room)}</span></h3>
+              <div class="inspector-spec" style="color:var(--text);font-size:13px;margin-top:4px;">${esc(hs.desc)}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-primary btn-sm" data-add-req-room="${esc(hs.room)}" type="button">+ 메모 추가</button>
+              <button class="btn btn-soft btn-sm" id="closeInspectorBtn" type="button">닫기</button>
+            </div>
+          </div>
+          ${
+            hs.expertTip
+              ? `<div class="expert-tip-box"><strong>✨ 시공·실측 핵심 체크:</strong> ${esc(hs.expertTip)}</div>`
+              : ""
+          }
+          ${
+            reqs.length
+              ? reqs.map(renderRequirementCardHtml).join("")
+              : `<div class="empty-state" style="padding:18px 10px;">연결된 메모가 없습니다. <strong>+ 메모 추가</strong>로 적어보세요!</div>`
+          }
+        `;
+        return;
+      }
+    }
+
+    // 2) Otherwise render selected room zone:
     const zone = PLAN_ZONES.find((z) => z.id === selectedZoneId);
     if (!zone) {
       box.style.display = "none";
@@ -1202,8 +1343,19 @@
       renderBriefing();
     });
     $("#planSvgOverlay").addEventListener("click", (e) => {
+      const hsEl = e.target.closest("[data-hotspot-id]");
+      if (hsEl) {
+        selectedHotspotId = hsEl.dataset.hotspotId;
+        renderBriefing();
+        const insp = $("#planInspector");
+        if (insp && insp.style.display !== "none") {
+          insp.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        return;
+      }
       const zoneEl = e.target.closest("[data-zone-id]");
       if (!zoneEl) return;
+      selectedHotspotId = null;
       selectedZoneId = zoneEl.dataset.zoneId;
       renderBriefing();
       const insp = $("#planInspector");
@@ -1415,6 +1567,7 @@
       container.addEventListener("click", (e) => {
         if (e.target.closest("#closeInspectorBtn")) {
           selectedZoneId = null;
+          selectedHotspotId = null;
           renderBriefing();
           return;
         }

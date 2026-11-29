@@ -436,6 +436,19 @@ button {
   transform: scale(1.12);
 }
 
+.arch-hotspot {
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.arch-hotspot:hover {
+  filter: drop-shadow(0 0 5px rgba(182, 123, 82, 0.75)) brightness(1.06);
+}
+
+.arch-hotspot.selected {
+  filter: drop-shadow(0 0 7px rgba(200, 75, 49, 0.85));
+}
+
 .layer-toggle-row {
   display: flex;
   gap: 6px;
