@@ -46,19 +46,30 @@ window.DEFAULT_PROJECT_DATA = {
   floorplans: [
     {
       id: "interactive",
-      label: "🗺️ 인터랙티브 도면 (원본)",
-      src: "assets/clean-orig-304.png?v=6",
+      label: "🗺️ 인터랙티브 (원본)",
+      src: "assets/clean-orig-304.png?v=12",
       interactive: true,
       mirrored: false,
-      desc: "각 공간을 탭/클릭하면 해당 공간의 메모와 레퍼런스 사진이 바로 열립니다."
+      flipY: false,
+      desc: "각 공간 핀이나 특수 시공 포인트를 누르면 메모와 레퍼런스 사진이 바로 열립니다."
     },
     {
       id: "interactive-mirror",
-      label: "🔄 인터랙티브 (좌우대칭)",
-      src: "assets/clean-mirror-304.png?v=6",
+      label: "↔️ 좌우대칭",
+      src: "assets/clean-mirror-304.png?v=12",
       interactive: true,
       mirrored: true,
-      desc: "304호 좌우대칭 구조 + 정확한 정방향 치수 · 각 공간 클릭 가능"
+      flipY: false,
+      desc: "좌우반전 구조 + 정방향 치수 · 모든 공간 및 특수 포인트 클릭 가능"
+    },
+    {
+      id: "interactive-flip-v",
+      label: "↕️ 상하반전",
+      src: "assets/clean-flip-v-304.png?v=12",
+      interactive: true,
+      mirrored: false,
+      flipY: true,
+      desc: "상하반전 구조 + 정방향 치수 · 모든 공간 및 특수 포인트 클릭 가능"
     }
   ],
 

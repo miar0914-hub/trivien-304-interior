@@ -639,7 +639,7 @@
         $("#togglePinsBtn").classList.toggle("active", showPins);
         $("#toggleArchBtn").classList.toggle("active", showArch);
         $("#toggleZoneTintBtn").classList.toggle("active", showZoneTint);
-        renderInteractiveSvg(!!activePlan.mirrored);
+        renderInteractiveSvg(!!activePlan.mirrored, !!activePlan.flipY);
         renderPlanInspector();
       } else {
         svg.style.display = "none";
@@ -671,24 +671,28 @@
     return state.requirements.filter((r) => r.room === zone.room);
   }
 
-  function renderInteractiveSvg(mirrored) {
+  function renderInteractiveSvg(flipX, flipY = false) {
     const svg = $("#planSvgOverlay");
-    const mx = (x, w = 0) => (mirrored ? 923 - (x + w) : x);
+    const mx = (x, w = 0) => (flipX ? 923 - (x + w) : x);
+    const my = (y, h = 0) => (flipY ? 676 - (y + h) : y);
+    const ptX = (x) => (flipX ? 923 - x : x);
+    const ptY = (y) => (flipY ? 676 - y : y);
 
     // 1) Non-interactive base architectural outlines (common area + expansion dashed outlines)
     let archBaseSvg = "";
     let archHotspotSvg = "";
     if (showArch) {
       const evPts = [[526, 76], [618, 76], [618, 271], [526, 271], [526, 232], [489, 232], [489, 118], [526, 118]]
-        .map(([px, py]) => `${mirrored ? 923 - px : px},${py}`)
+        .map(([px, py]) => `${ptX(px)},${ptY(py)}`)
         .join(" ");
-      const evLabelX = mirrored ? 923 - 568 : 568;
-      const stLabelX = mirrored ? 923 - 676 : 676;
+      const evLabelX = ptX(568);
+      const stLabelX = ptX(676);
+      const commonLabelY = ptY(176);
       archBaseSvg += `
         <g pointer-events="none" opacity="0.7">
           <polygon points="${evPts}" fill="#94A3B8" fill-opacity="0.08" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="4 4"/>
-          <text x="${evLabelX}" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용부 (E/V 홀)</text>
-          <text x="${stLabelX}" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용 계단실</text>
+          <text x="${evLabelX}" y="${commonLabelY}" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용부 (E/V 홀)</text>
+          <text x="${stLabelX}" y="${commonLabelY}" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">공용 계단실</text>
         </g>
       `;
 
@@ -697,21 +701,32 @@
         [187, 297, 245, 147],
         [452, 486, 165, 106]
       ].forEach(([x, y, w, h]) => {
-        const rx = mx(x, w);
-        archBaseSvg += `<rect x="${rx}" y="${y}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
+        archBaseSvg += `<rect x="${mx(x, w)}" y="${my(y, h)}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
       });
 
       // Clickable architectural hotspots (rendered ABOVE zone rects so every item is clearly readable & clickable!)
-      const doorX = mirrored ? 923 - 502 : 502;
+      const doorX = ptX(502);
+      const doorY = my(315, 50);
+      const doorTagY = my(302, 13);
       const mirX = mx(440, 56);
+      const mirY = ptY(364);
       const cabX = mx(256, 20);
+      const cabY = my(422, 20);
       const tvX = mx(282, 74);
+      const tvLineY = ptY(439);
+      const tvTagY = my(421, 14);
       const frX = mx(573, 44);
+      const frY = my(373, 29);
       const pwX = mx(480, 88);
+      const pwY = my(486, 22);
       const hc1X = mx(379, 48);
+      const hc1Y = my(236, 20);
       const hc2X = mx(388, 60);
+      const hc2Y = my(483, 19);
       const cdX = mx(208, 43);
+      const cdY = my(443, 14);
       const wdX = mx(208, 42);
+      const wdY = my(544, 44);
 
       const hsCls = (id) => `arch-hotspot ${selectedHotspotId === id ? "selected" : ""}`;
       const hsStroke = (id, defCol) => (selectedHotspotId === id ? "#C84B31" : defCol);
@@ -720,61 +735,61 @@
       archHotspotSvg = `
         <!-- 현관쪽 슬라이드 중문 -->
         <g class="${hsCls("hs-door")}" data-hotspot-id="hs-door" role="button" tabindex="0">
-          <rect x="${doorX - 8}" y="313" width="16" height="54" fill="transparent"/>
-          <line x1="${doorX}" y1="315" x2="${doorX}" y2="365" stroke="${hsStroke("hs-door", "#C84B31")}" stroke-width="${hsSW("hs-door", 5)}" stroke-linecap="round"/>
-          <rect x="${doorX - 14}" y="302" width="28" height="13" rx="6" fill="#C84B31" stroke="#FFF" stroke-width="1"/>
-          <text x="${doorX}" y="311.5" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">중문</text>
+          <rect x="${doorX - 8}" y="${doorY - 2}" width="16" height="54" fill="transparent"/>
+          <line x1="${doorX}" y1="${doorY}" x2="${doorX}" y2="${doorY + 50}" stroke="${hsStroke("hs-door", "#C84B31")}" stroke-width="${hsSW("hs-door", 5)}" stroke-linecap="round"/>
+          <rect x="${doorX - 14}" y="${doorTagY}" width="28" height="13" rx="6" fill="#C84B31" stroke="#FFF" stroke-width="1"/>
+          <text x="${doorX}" y="${doorTagY + 9.5}" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">중문</text>
         </g>
 
         <!-- 복도 벽면 거울 -->
         <g class="${hsCls("hs-mirror")}" data-hotspot-id="hs-mirror" role="button" tabindex="0">
-          <rect x="${mirX}" y="356" width="56" height="14" fill="transparent"/>
-          <line x1="${mirX}" y1="364" x2="${mirX + 56}" y2="364" stroke="${hsStroke("hs-mirror", "#0284C7")}" stroke-width="${hsSW("hs-mirror", 4)}" stroke-linecap="round"/>
+          <rect x="${mirX}" y="${mirY - 7}" width="56" height="14" fill="transparent"/>
+          <line x1="${mirX}" y1="${mirY}" x2="${mirX + 56}" y2="${mirY}" stroke="${hsStroke("hs-mirror", "#0284C7")}" stroke-width="${hsSW("hs-mirror", 4)}" stroke-linecap="round"/>
         </g>
 
         <!-- 거실 TV 반매립 + 옆 게임기 수납장 -->
         <g class="${hsCls("hs-tv")}" data-hotspot-id="hs-tv" role="button" tabindex="0">
-          <rect x="${cabX}" y="422" width="20" height="20" rx="3" fill="#B67B52" fill-opacity="0.88" stroke="${hsStroke("hs-tv", "#FFF")}" stroke-width="${hsSW("hs-tv", 1.5)}"/>
-          <line x1="${tvX}" y1="439" x2="${tvX + 74}" y2="439" stroke="${hsStroke("hs-tv", "#2F2A24")}" stroke-width="${hsSW("hs-tv", 4.5)}" stroke-linecap="round"/>
-          <rect x="${tvX + 6}" y="421" width="62" height="14" rx="7" fill="#2F2A24" fill-opacity="0.92" stroke="#FFF" stroke-width="1"/>
-          <text x="${tvX + 37}" y="431" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">TV·수납장</text>
+          <rect x="${cabX}" y="${cabY}" width="20" height="20" rx="3" fill="#B67B52" fill-opacity="0.88" stroke="${hsStroke("hs-tv", "#FFF")}" stroke-width="${hsSW("hs-tv", 1.5)}"/>
+          <line x1="${tvX}" y1="${tvLineY}" x2="${tvX + 74}" y2="${tvLineY}" stroke="${hsStroke("hs-tv", "#2F2A24")}" stroke-width="${hsSW("hs-tv", 4.5)}" stroke-linecap="round"/>
+          <rect x="${tvX + 6}" y="${tvTagY}" width="62" height="14" rx="7" fill="#2F2A24" fill-opacity="0.92" stroke="#FFF" stroke-width="1"/>
+          <text x="${tvX + 37}" y="${tvTagY + 10}" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">TV·수납장</text>
         </g>
 
         <!-- 냉장고 -->
         <g class="${hsCls("hs-fridge")}" data-hotspot-id="hs-fridge" role="button" tabindex="0">
-          <rect x="${frX}" y="373" width="44" height="29" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-fridge", "#FFF")}" stroke-width="${hsSW("hs-fridge", 1.5)}"/>
-          <text x="${frX + 22}" y="391" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">냉장고</text>
+          <rect x="${frX}" y="${frY}" width="44" height="29" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-fridge", "#FFF")}" stroke-width="${hsSW("hs-fridge", 1.5)}"/>
+          <text x="${frX + 22}" y="${frY + 18}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">냉장고</text>
         </g>
 
         <!-- 주방↔침실2 수납 겸용 가벽 -->
         <g class="${hsCls("hs-partition")}" data-hotspot-id="hs-partition" role="button" tabindex="0">
-          <rect x="${pwX}" y="486" width="88" height="22" rx="5" fill="#9C5A2C" fill-opacity="0.94" stroke="${hsStroke("hs-partition", "#FFF")}" stroke-width="${hsSW("hs-partition", 1.8)}"/>
-          <text x="${pwX + 44}" y="500.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">🧱 수납 가벽</text>
+          <rect x="${pwX}" y="${pwY}" width="88" height="22" rx="5" fill="#9C5A2C" fill-opacity="0.94" stroke="${hsStroke("hs-partition", "#FFF")}" stroke-width="${hsSW("hs-partition", 1.8)}"/>
+          <text x="${pwX + 44}" y="${pwY + 14.5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#FFF">🧱 수납 가벽</text>
         </g>
 
         <!-- 히든장 1 (북측방 옆 기존장) -->
         <g class="${hsCls("hs-hidden1")}" data-hotspot-id="hs-hidden1" role="button" tabindex="0">
-          <rect x="${hc1X}" y="236" width="48" height="20" rx="4" fill="#7A4E2D" fill-opacity="0.92" stroke="${hsStroke("hs-hidden1", "#FFF")}" stroke-width="${hsSW("hs-hidden1", 1.5)}"/>
-          <text x="${hc1X + 24}" y="249.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장1</text>
+          <rect x="${hc1X}" y="${hc1Y}" width="48" height="20" rx="4" fill="#7A4E2D" fill-opacity="0.92" stroke="${hsStroke("hs-hidden1", "#FFF")}" stroke-width="${hsSW("hs-hidden1", 1.5)}"/>
+          <text x="${hc1X + 24}" y="${hc1Y + 13.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장1</text>
         </g>
 
         <!-- 히든장 2 (부부욕실 앞 검토) -->
         <g class="${hsCls("hs-hidden2")}" data-hotspot-id="hs-hidden2" role="button" tabindex="0">
-          <rect x="${hc2X}" y="483" width="60" height="19" rx="4" fill="#8A5430" fill-opacity="0.88" stroke="${hsStroke("hs-hidden2", "#FFF")}" stroke-width="${hsSW("hs-hidden2", 1.5)}" stroke-dasharray="3 2"/>
-          <text x="${hc2X + 30}" y="495.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장2?</text>
+          <rect x="${hc2X}" y="${hc2Y}" width="60" height="19" rx="4" fill="#8A5430" fill-opacity="0.88" stroke="${hsStroke("hs-hidden2", "#FFF")}" stroke-width="${hsSW("hs-hidden2", 1.5)}" stroke-dasharray="3 2"/>
+          <text x="${hc2X + 30}" y="${hc2Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장2?</text>
         </g>
 
         <!-- 터닝도어 캣도어 -->
         <g class="${hsCls("hs-catdoor")}" data-hotspot-id="hs-catdoor" role="button" tabindex="0">
-          <rect x="${cdX}" y="443" width="43" height="14" rx="4" fill="#D27823" stroke="${hsStroke("hs-catdoor", "#FFF")}" stroke-width="${hsSW("hs-catdoor", 1.5)}"/>
-          <text x="${cdX + 21.5}" y="453" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">캣도어</text>
+          <rect x="${cdX}" y="${cdY}" width="43" height="14" rx="4" fill="#D27823" stroke="${hsStroke("hs-catdoor", "#FFF")}" stroke-width="${hsSW("hs-catdoor", 1.5)}"/>
+          <text x="${cdX + 21.5}" y="${cdY + 10}" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">캣도어</text>
         </g>
 
         <!-- 세탁·건조기 -->
         <g class="${hsCls("hs-washer")}" data-hotspot-id="hs-washer" role="button" tabindex="0">
-          <rect x="${wdX}" y="544" width="42" height="44" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-washer", "#FFF")}" stroke-width="${hsSW("hs-washer", 1.5)}"/>
-          <text x="${wdX + 21}" y="564" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">세탁</text>
-          <text x="${wdX + 21}" y="576" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">건조</text>
+          <rect x="${wdX}" y="${wdY}" width="42" height="44" rx="4" fill="#2F855A" fill-opacity="0.9" stroke="${hsStroke("hs-washer", "#FFF")}" stroke-width="${hsSW("hs-washer", 1.5)}"/>
+          <text x="${wdX + 21}" y="${wdY + 20}" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">세탁</text>
+          <text x="${wdX + 21}" y="${wdY + 32}" text-anchor="middle" font-size="9" font-weight="800" fill="#FFF">건조</text>
         </g>
       `;
     }
@@ -782,9 +797,9 @@
     // 2) Interactive Room Zones + Clean Numbered Pins
     const zonesSvg = PLAN_ZONES.map((z) => {
       const zx = mx(z.x, z.w);
-      const zy = z.y;
-      const px = mirrored ? 923 - z.pinX : z.pinX;
-      const py = z.pinY;
+      const zy = my(z.y, z.h);
+      const px = ptX(z.pinX);
+      const py = ptY(z.pinY);
       const isSel = !selectedHotspotId && selectedZoneId === z.id;
       const reqs = getZoneRequirements(z);
       const photoCount = reqs.reduce((acc, r) => acc + (Array.isArray(r.images) ? r.images.length : r.image ? 1 : 0), 0);
@@ -807,7 +822,7 @@
       }
 
       const shapeSvg = z.points
-        ? `<polygon class="zone-rect" points="${z.points.map(([ptx, pty]) => `${mirrored ? 923 - ptx : ptx},${pty}`).join(" ")}"
+        ? `<polygon class="zone-rect" points="${z.points.map(([ptx, pty]) => `${ptX(ptx)},${ptY(pty)}`).join(" ")}"
             fill="${z.color}" fill-opacity="${baseFillOp}"
             stroke="${z.color}" stroke-opacity="${baseStrokeOp}" stroke-width="${isSel ? 3 : 1.8}" />`
         : `<rect class="zone-rect" x="${zx}" y="${zy}" width="${z.w}" height="${z.h}" rx="4"
