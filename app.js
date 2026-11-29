@@ -1321,8 +1321,11 @@
         <div class="check-item">
           <input type="checkbox" class="check-box" data-pc-done="${esc(p.id)}" ${p.done ? "checked" : ""} />
           <div style="flex:1;min-width:0;">
-            <span class="badge badge-room" style="margin-right:5px;vertical-align:1px;">${esc(p.step || p.group)}</span>
-            <span class="${p.done ? "done-text" : ""}" style="font-size:13.5px;line-height:1.5;">${esc(p.text)}</span>
+            <div>
+              <span class="badge badge-room" style="margin-right:5px;vertical-align:1px;">${esc(p.step || p.group)}</span>
+              <span class="${p.done ? "done-text" : ""}" style="font-size:13.5px;line-height:1.5;">${esc(p.text)}</span>
+            </div>
+            <input class="input" style="margin-top:6px;font-size:12px;padding:5px 8px;" data-pc-note="${esc(p.id)}" value="${esc(p.note || "")}" placeholder="확인 결과·메모 입력..." />
           </div>
           <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-pc="${esc(p.id)}" type="button">×</button>
         </div>
@@ -1354,7 +1357,10 @@
         (c) => `
       <div class="check-item">
         <input type="checkbox" class="check-box" data-ck-done="${esc(c.id)}" ${c.done ? "checked" : ""} />
-        <span class="${c.done ? "done-text" : ""}" style="flex:1;font-size:14px;">${esc(c.text)}</span>
+        <div style="flex:1;min-width:0;">
+          <div class="${c.done ? "done-text" : ""}" style="font-size:14px;">${esc(c.text)}</div>
+          <input class="input" style="margin-top:6px;font-size:12px;padding:5px 8px;" data-ck-note="${esc(c.id)}" value="${esc(c.note || "")}" placeholder="확인 결과·메모 입력..." />
+        </div>
         <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-ck="${esc(c.id)}" type="button">×</button>
       </div>
     `
@@ -2206,6 +2212,16 @@
       }
     });
 
+    $("#processChecklistItems").addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-pc-note]");
+      if (!inp) return;
+      const item = (state.processChecklists || []).find((x) => x.id === inp.dataset.pcNote);
+      if (item) {
+        item.note = inp.value;
+        saveState(false);
+      }
+    });
+
     $("#processChecklistItems").addEventListener("click", (e) => {
       const del = e.target.closest("[data-del-pc]");
       if (!del) return;
@@ -2217,7 +2233,7 @@
     $("#addChecklistBtn").addEventListener("click", () => {
       const text = prompt("체크리스트 항목을 입력하세요");
       if (!text || !text.trim()) return;
-      state.checklists.push({ id: uid("ck"), text: text.trim(), done: false });
+      state.checklists.push({ id: uid("ck"), text: text.trim(), note: "", done: false });
       renderSchedule();
       saveState(true);
     });
@@ -2230,6 +2246,16 @@
         c.done = cb.checked;
         renderSchedule();
         saveState(true);
+      }
+    });
+
+    $("#checklistItems").addEventListener("input", (e) => {
+      const inp = e.target.closest("[data-ck-note]");
+      if (!inp) return;
+      const c = state.checklists.find((x) => x.id === inp.dataset.ckNote);
+      if (c) {
+        c.note = inp.value;
+        saveState(false);
       }
     });
 
