@@ -9,13 +9,13 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Header -->
   <header class="app-header">
     <div class="header-inner">
-      <div class="brand">
+      <div class="brand" id="brandSecretTrigger" style="cursor:pointer;" title="탭하여 프라이빗 메뉴 열기/잠그기">
         <div class="brand-title">🏡 트리비앙 304호</div>
         <div class="brand-sub">
           <span id="syncDot" class="sync-dot"></span>
@@ -23,7 +23,8 @@
         </div>
       </div>
       <div class="header-actions">
-        <button id="openSettingsBtn" class="icon-btn" type="button" title="Firebase 동기화 & 설정">⚙️</button>
+        <button id="lockPrivateBtn" class="btn btn-sm" style="display:none;background:rgba(182,123,82,0.32);color:#F8E2C8;border-radius:999px;padding:5px 10px;" type="button">🔒 숨기기</button>
+        <button id="openSettingsBtn" class="icon-btn" type="button" title="설정">⚙️</button>
       </div>
     </div>
   </header>
@@ -219,7 +220,7 @@
 
   <!-- Bottom Nav -->
   <nav class="bottom-nav" aria-label="메인 메뉴">
-    <div class="bottom-nav-inner">
+    <div id="bottomNavGrid" class="bottom-nav-inner cols-3">
       <button class="nav-btn active" data-tab="briefing" type="button">
         <span class="nav-icon">🏠</span>
         <span>브리핑</span>
@@ -228,11 +229,11 @@
         <span class="nav-icon">💬</span>
         <span>공간합의</span>
       </button>
-      <button class="nav-btn" data-tab="compare" type="button">
+      <button class="nav-btn private-nav-btn" data-tab="compare" type="button" style="display:none;">
         <span class="nav-icon">🏢</span>
         <span>업체비교</span>
       </button>
-      <button class="nav-btn" data-tab="budget" type="button">
+      <button class="nav-btn private-nav-btn" data-tab="budget" type="button" style="display:none;">
         <span class="nav-icon">💰</span>
         <span>예산·자재</span>
       </button>
@@ -258,8 +259,21 @@
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="card-header">
-        <h3 class="card-title">⚙️ Firebase 실시간 동기화 & 백업</h3>
+        <h3 class="card-title">⚙️ 설정 & 동기화</h3>
         <button id="closeSettingsModal" class="btn btn-soft btn-sm" type="button">닫기</button>
+      </div>
+
+      <div class="field-row" style="background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+        <label class="field-label">🔐 비공개 메뉴 (업체비교 · 예산·자재)</label>
+        <div id="privateUnlockRow" style="display:flex;gap:8px;margin-top:4px;">
+          <input id="privatePassInput" class="input" type="password" autocomplete="off" placeholder="비밀번호 입력" />
+          <button id="privateUnlockBtn" class="btn btn-primary btn-sm" type="button">열기</button>
+        </div>
+        <div id="privateActiveRow" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
+          <span style="font-size:13px;font-weight:700;color:var(--success);">🔓 비공개 메뉴가 표시 중입니다</span>
+          <button id="privateLockInModalBtn" class="btn btn-soft btn-sm" type="button">🔒 다시 숨기기</button>
+        </div>
+        <span style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">상단 <strong>🏡 트리비앙 304호</strong> 제목을 눌러서도 바로 열 수 있습니다.</span>
       </div>
 
       <div class="field-row">
@@ -320,8 +334,8 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=8"></script>
-  <script src="data-defaults.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="firebase-config.js?v=9"></script>
+  <script src="data-defaults.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

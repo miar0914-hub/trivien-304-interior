@@ -5,6 +5,8 @@
   const FB_CONFIG_KEY = "trivien304_fb_config_v1";
   const ROLE_KEY = "trivien304_role_v1";
   const PIN_SESSION_KEY = "trivien304_pin_ok_v1";
+  const PRIVATE_SESSION_KEY = "trivien304_private_ok_v1";
+  const PRIVATE_PASSWORD = "대감이";
   const CLIENT_ID = "cli_" + Math.random().toString(36).slice(2, 10);
 
   const ROOMS = [
@@ -222,6 +224,7 @@
   let showZoneTint = false;
   let selectedZoneId = "hallway";
   let selectedHotspotId = null;
+  let privateUnlocked = sessionStorage.getItem(PRIVATE_SESSION_KEY) === "1";
 
   // Firebase runtime
   let fbApp = null;
@@ -1283,9 +1286,51 @@
       .join("");
   }
 
-  function renderRoleButtons() {}
+  function renderPrivateMode() {
+    const grid = $("#bottomNavGrid");
+    const lockBtn = $("#lockPrivateBtn");
+    const privateBtns = $$(".private-nav-btn");
+
+    if (grid) grid.classList.toggle("cols-3", !privateUnlocked);
+    if (lockBtn) lockBtn.style.display = privateUnlocked ? "inline-flex" : "none";
+    privateBtns.forEach((b) => (b.style.display = privateUnlocked ? "flex" : "none"));
+
+    const unlockRow = $("#privateUnlockRow");
+    const activeRow = $("#privateActiveRow");
+    if (unlockRow) unlockRow.style.display = privateUnlocked ? "none" : "flex";
+    if (activeRow) activeRow.style.display = privateUnlocked ? "flex" : "none";
+
+    // If locked while viewing a private tab, return to briefing immediately
+    if (!privateUnlocked) {
+      const activePanel = $(".tab-panel.active");
+      if (activePanel && (activePanel.id === "tab-compare" || activePanel.id === "tab-budget")) {
+        $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "briefing"));
+        $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-briefing"));
+      }
+    }
+  }
+
+  function unlockPrivate(pass) {
+    if ((pass || "").trim() === PRIVATE_PASSWORD) {
+      privateUnlocked = true;
+      sessionStorage.setItem(PRIVATE_SESSION_KEY, "1");
+      renderPrivateMode();
+      showToast("🔓 업체비교 · 예산·자재 메뉴가 열렸습니다.");
+      return true;
+    }
+    showToast("❌ 비밀번호가 올바르지 않습니다.");
+    return false;
+  }
+
+  function lockPrivate() {
+    privateUnlocked = false;
+    sessionStorage.removeItem(PRIVATE_SESSION_KEY);
+    renderPrivateMode();
+    showToast("🔒 상담 모드: 업체비교·예산 메뉴를 숨겼습니다.");
+  }
 
   function renderAll() {
+    renderPrivateMode();
     renderBriefing();
     renderRooms();
     renderCompare();
@@ -2069,11 +2114,58 @@
       if (e.target === $("#formModal")) closeFormModal();
     });
 
+    // Private Mode (업체비교 · 예산·자재 숨김/열기)
+    $("#brandSecretTrigger").addEventListener("click", () => {
+      if (privateUnlocked) {
+        lockPrivate();
+        return;
+      }
+      openFormModal(
+        "🔐 비공개 메뉴 열기",
+        `
+        <div class="field-row">
+          <label class="field-label">비밀번호를 입력하면 [업체비교] · [예산·자재] 탭이 나타납니다.</label>
+          <input id="quickPrivatePass" class="input" type="password" autocomplete="off" placeholder="비밀번호 입력" />
+        </div>
+        <button id="quickPrivateSubmit" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">열기</button>
+      `,
+        (box) => {
+          const inp = box.querySelector("#quickPrivatePass");
+          setTimeout(() => inp.focus(), 60);
+          const go = () => {
+            if (unlockPrivate(inp.value)) closeFormModal();
+          };
+          box.querySelector("#quickPrivateSubmit").addEventListener("click", go);
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") go();
+          });
+        }
+      );
+    });
+
+    $("#lockPrivateBtn").addEventListener("click", lockPrivate);
+    $("#privateLockInModalBtn").addEventListener("click", () => {
+      lockPrivate();
+      $("#settingsModal").classList.remove("open");
+    });
+    $("#privateUnlockBtn").addEventListener("click", () => {
+      const inp = $("#privatePassInput");
+      if (unlockPrivate(inp.value)) {
+        inp.value = "";
+        $("#settingsModal").classList.remove("open");
+      }
+    });
+    $("#privatePassInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("#privateUnlockBtn").click();
+    });
+
     // Settings Modal
     $("#openSettingsBtn").addEventListener("click", () => {
       const cfg = getActiveFirebaseConfig();
       $("#firebaseConfigInput").value = cfg ? JSON.stringify(cfg, null, 2) : "";
       $("#pinSettingInput").value = state.meta.pinCode || "";
+      $("#privatePassInput").value = "";
+      renderPrivateMode();
       $("#settingsModal").classList.add("open");
     });
     $("#closeSettingsModal").addEventListener("click", () => $("#settingsModal").classList.remove("open"));

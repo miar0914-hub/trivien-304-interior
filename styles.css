@@ -1002,6 +1002,10 @@ button {
   gap: 4px;
 }
 
+.bottom-nav-inner.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .nav-btn {
   display: flex;
   flex-direction: column;
