@@ -214,9 +214,19 @@
     }
   ];
 
+  const PROCESS_GROUPS = [
+    "전체",
+    "철거·샷시",
+    "목공·주방",
+    "전기·설비",
+    "욕실·타일",
+    "마감·가구·청소"
+  ];
+
   let state = null;
   let currentRole = localStorage.getItem(ROLE_KEY) || "husband";
   let currentRoomFilter = "전체";
+  let currentProcessFilter = "전체";
   let currentPlanIndex = 0;
   let planZoom = 100;
   let showPins = true;
@@ -334,12 +344,23 @@
       }
     });
 
+    // Merge 0-11 process checklists (keep checked state, add newly bundled items)
+    const mergedProcess = Array.isArray(loaded.processChecklists)
+      ? deepClone(loaded.processChecklists)
+      : deepClone(def.processChecklists || []);
+    (def.processChecklists || []).forEach((dp) => {
+      if (!mergedProcess.find((x) => x.id === dp.id)) {
+        mergedProcess.push(deepClone(dp));
+      }
+    });
+
     return {
       ...def,
       ...loaded,
       briefingCards: mergedBriefs,
       requirements: mergedReqs,
       meetingQuestions: mergedQs,
+      processChecklists: mergedProcess,
       meta: { ...def.meta, ...(loaded.meta || {}) },
       companies: {
         A: { ...def.companies.A, ...((loaded.companies && loaded.companies.A) || {}) },
@@ -1264,6 +1285,38 @@
 
   // TAB 5: Schedule & Checklist
   function renderSchedule() {
+    // 0~11 Process Checklist
+    const allProc = state.processChecklists || [];
+    $("#processFilterChips").innerHTML = PROCESS_GROUPS.map((g) => {
+      const cnt = g === "전체" ? allProc.length : allProc.filter((x) => x.group === g).length;
+      return `<button class="chip ${currentProcessFilter === g ? "active" : ""}" data-proc-group="${esc(g)}" type="button">${esc(g)} (${cnt})</button>`;
+    }).join("");
+
+    const filteredProc =
+      currentProcessFilter === "전체" ? allProc : allProc.filter((x) => x.group === currentProcessFilter);
+    const doneProc = filteredProc.filter((x) => x.done).length;
+    $("#processProgressBar").innerHTML = `
+      <span>표시 항목 <strong>${filteredProc.length}개</strong></span>
+      <span>확인 완료 <strong style="color:var(--success);">${doneProc}/${filteredProc.length}</strong></span>
+    `;
+
+    $("#processChecklistItems").innerHTML = filteredProc.length
+      ? filteredProc
+          .map(
+            (p) => `
+        <div class="check-item">
+          <input type="checkbox" class="check-box" data-pc-done="${esc(p.id)}" ${p.done ? "checked" : ""} />
+          <div style="flex:1;min-width:0;">
+            <span class="badge badge-room" style="margin-right:5px;vertical-align:1px;">${esc(p.step || p.group)}</span>
+            <span class="${p.done ? "done-text" : ""}" style="font-size:13.5px;line-height:1.5;">${esc(p.text)}</span>
+          </div>
+          <button class="btn btn-sm" style="color:var(--text-muted);padding:2px 6px;" data-del-pc="${esc(p.id)}" type="button">×</button>
+        </div>
+      `
+          )
+          .join("")
+      : `<div class="empty-state">등록된 공정 체크 항목이 없습니다.</div>`;
+
     $("#timelineList").innerHTML = state.timeline
       .map(
         (t) => `
@@ -2075,6 +2128,73 @@
       const del = e.target.closest("[data-del-tl]");
       if (!del) return;
       state.timeline = state.timeline.filter((x) => x.id !== del.dataset.delTl);
+      renderSchedule();
+      saveState(true);
+    });
+
+    // 0~11 Process Checklists Events
+    $("#processFilterChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-proc-group]");
+      if (!btn) return;
+      currentProcessFilter = btn.dataset.procGroup;
+      renderSchedule();
+    });
+
+    $("#addProcessCheckBtn").addEventListener("click", () => {
+      const grpOpts = PROCESS_GROUPS.filter((g) => g !== "전체")
+        .map((g) => `<option value="${esc(g)}" ${currentProcessFilter === g ? "selected" : ""}>${esc(g)}</option>`)
+        .join("");
+      openFormModal(
+        "🛠️ 공정 체크 항목 추가",
+        `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="field-row">
+            <label class="field-label">분류</label>
+            <select id="pcGroup" class="select">${grpOpts}</select>
+          </div>
+          <div class="field-row">
+            <label class="field-label">공정 태그</label>
+            <input id="pcStep" class="input" placeholder="예: 2.목공, 5.욕실" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field-label">체크 내용</label>
+          <textarea id="pcText" class="textarea" rows="3" placeholder="시공·감리 시 확인할 내용을 입력하세요."></textarea>
+        </div>
+        <button id="pcSave" class="btn btn-primary" style="width:100%;" type="button">추가</button>
+      `,
+        (box) => {
+          box.querySelector("#pcSave").addEventListener("click", () => {
+            const text = box.querySelector("#pcText").value.trim();
+            if (!text) return showToast("체크 내용을 입력해 주세요.");
+            const group = box.querySelector("#pcGroup").value;
+            const step = box.querySelector("#pcStep").value.trim() || group;
+            state.processChecklists = state.processChecklists || [];
+            state.processChecklists.unshift({ id: uid("pc"), step, group, text, done: false });
+            renderSchedule();
+            saveState(true);
+            closeFormModal();
+            showToast("공정 체크 항목이 추가되었습니다.");
+          });
+        }
+      );
+    });
+
+    $("#processChecklistItems").addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-pc-done]");
+      if (!cb) return;
+      const item = (state.processChecklists || []).find((x) => x.id === cb.dataset.pcDone);
+      if (item) {
+        item.done = cb.checked;
+        renderSchedule();
+        saveState(true);
+      }
+    });
+
+    $("#processChecklistItems").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-pc]");
+      if (!del) return;
+      state.processChecklists = (state.processChecklists || []).filter((x) => x.id !== del.dataset.delPc);
       renderSchedule();
       saveState(true);
     });
