@@ -76,8 +76,8 @@
       x: 207, y: 179, w: 168, h: 112,
       pinX: 294, pinY: 229,
       color: "#2563AF",
-      spec: "내부 294 × 287cm + 발코니 127cm 확장 · 120×70 책상 2개 + SS침대 실측 배치",
-      expertTip: "책상 2개(240cm, 여유 54cm)와 슈퍼싱글(200×110) 사이 의자 통로 107cm, 방문 개폐 94cm 확보 완료(권장 900mm 이상 충족). 작업 공간 300~500 lux(4000K) + 책상 벽면 콘센트·랜선 증설 필수."
+      spec: "기존 붙박이장 완전 철거 · 내부 294 × 287cm + 발코니 127cm 확장",
+      expertTip: "기존 붙박이장 철거 후 바닥 단차/마루 마감 및 외벽 결로 방지 단열(아이소핑크)·이중창 스펙 확인. 시스템에어컨 추가 시 창가 쪽 위치 및 천장 단내림 여부 체크."
     },
     {
       id: "master",
@@ -87,7 +87,7 @@
       x: 257, y: 450, w: 128, h: 142,
       pinX: 321, pinY: 486,
       color: "#8A5430",
-      spec: "가로 321 × 세로 350cm · 붙박이장 고려 ㄱ자 간접등박스",
+      spec: "가로 321 × 세로 350cm · 기존 붙박이장 철거 후 재설치 · ㄱ자 간접등박스",
       expertTip: "IES 침실 권장 50~150 lux, 저녁 2700~3000K 전구색으로 숙면 유도. 침대 양옆 최소 600mm 동선 및 침대 프레임 폭 확정 후 사이드 콘센트/스위치 높이 맞춤 시공."
     },
     {
@@ -98,8 +98,8 @@
       x: 452, y: 486, w: 165, h: 106,
       pinX: 526, pinY: 516,
       color: "#2563AF",
-      spec: "가로 294cm + 발코니 117cm 확장 · 드레스룸 / 건조기·스타일러 검토",
-      expertTip: "스타일러(깊이 최소 650mm)나 히트펌프 건조기 매립 시 전용 220V 콘센트·환기 확보 및 확장부 단열(아이소핑크)·난방 배관 연장 여부 체크."
+      spec: "주방↔침실2 미닫이 철거 · 수납 겸용 가벽(붙박이장 벽) · 드레스룸/건조기·스타일러 검토",
+      expertTip: "수납장 겸용 가벽(깊이 600mm) 시공 시 주방 소음 차단을 위해 뒷판 차음/흡음 보강 필수! 주방 식탁 의자 뒤 900mm 통로 확보 기준선과 출입구 옆 스위치·식탁 콘센트 배선을 함께 계획하세요."
     },
     {
       id: "bath-main",
@@ -109,8 +109,8 @@
       x: 428, y: 237, w: 97, h: 69,
       pinX: 476, pinY: 272,
       color: "#4B6E82",
-      spec: "욕조·세면대·변기 · 600각 타일·졸리컷 · 창문 매립선반 검토",
-      expertTip: "600각 포세린 타일 + 졸리컷 시 방수 및 구배(물빠짐) 중요. 기존 욕실 창문을 매립선반(니치)으로 막을 경우 힘펠 휴젠뜨 등 고성능 환풍기 연동 권장."
+      spec: "욕조 철거 → 좌식+입식 겸용 샤워존(조적 벤치) · 유리 vs 조적 파티션 고민",
+      expertTip: "조적 벤치는 앉기 편한 높이 400~450mm · 깊이 350~400mm에 상판 미세 구배(물고임 방지) + 2차 도막 방수 필수! 조적 하프벽(두께 ~100mm)은 물때 관리가 유리보다 편하며, 좌식 샤워 시 물튐 방지를 위해 샤워부스 단차·선형 배수구 체크."
     },
     {
       id: "bath-master",
@@ -120,8 +120,8 @@
       x: 391, y: 503, w: 55, h: 89,
       pinX: 418, pinY: 546,
       color: "#4B6E82",
-      spec: "안방 욕실 · 600각 타일 · 원형 LED 거울 · 우드 상부장",
-      expertTip: "거울 주변 CRI 90+ 3500~4000K 백라이트 LED + 상부장 하부 간접등 조합으로 눈부심 없이 세면·메이크업 최적화."
+      spec: "안방 욕실 · 최근 재시공 상태 실측 후 부분 리폼 vs 전체 교체 결정",
+      expertTip: "최근 재시공된 방수·타일 컨디션이 양호하면 도기·수전·거울/조명(CRI 90+, 3500~4000K)만 포인트 교체해도 큰 비용을 아낄 수 있습니다. 실측 시 배수구·누수 흔적 필수 점검!"
     },
     {
       id: "balcony-cat",
@@ -246,9 +246,18 @@
       if (!ex) mergedQs.push(deepClone(dq));
     });
 
+    // Replace outdated north-room desk/bed briefing card if untouched
+    const mergedBriefs = Array.isArray(loaded.briefingCards) ? deepClone(loaded.briefingCards) : deepClone(def.briefingCards);
+    mergedBriefs.forEach((b, i) => {
+      if (b.id === "brief-1" && (b.title || "").includes("북측 방")) {
+        mergedBriefs[i] = deepClone(def.briefingCards[0]);
+      }
+    });
+
     return {
       ...def,
       ...loaded,
+      briefingCards: mergedBriefs,
       requirements: mergedReqs,
       meetingQuestions: mergedQs,
       meta: { ...def.meta, ...(loaded.meta || {}) },
@@ -619,27 +628,6 @@
         archSvg += `<rect x="${rx}" y="${y}" width="${w}" height="${h}" fill="#2563AF" fill-opacity="0.05" stroke="#2563AF" stroke-width="1.8" stroke-dasharray="6 3" pointer-events="none"/>`;
       });
 
-      // North room true-scale furniture (1m = 40px): 2 desks (120x70 = 48x28) + SS bed (200x110 = 80x44)
-      const d1x = mx(269, 48);
-      const d2x = mx(319, 48);
-      const bedx = mx(258, 80);
-      const pillowX = mirrored ? bedx + 62 : bedx + 6;
-      archSvg += `
-        <g pointer-events="none">
-          <rect x="${d1x}" y="182" width="48" height="28" rx="2" fill="#B67B52" fill-opacity="0.24" stroke="#7A4E2D" stroke-width="1.4"/>
-          <circle cx="${d1x + 24}" cy="215" r="6" fill="none" stroke="#7A4E2D" stroke-width="1.1"/>
-          <text x="${d1x + 24}" y="199" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">책상1</text>
-
-          <rect x="${d2x}" y="182" width="48" height="28" rx="2" fill="#B67B52" fill-opacity="0.24" stroke="#7A4E2D" stroke-width="1.4"/>
-          <circle cx="${d2x + 24}" cy="215" r="6" fill="none" stroke="#7A4E2D" stroke-width="1.1"/>
-          <text x="${d2x + 24}" y="199" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">책상2</text>
-
-          <rect x="${bedx}" y="246" width="80" height="44" rx="4" fill="#3E7B5B" fill-opacity="0.22" stroke="#28593F" stroke-width="1.4"/>
-          <rect x="${pillowX}" y="254" width="12" height="28" rx="3" fill="#FFF" fill-opacity="0.7" stroke="#28593F" stroke-width="1"/>
-          <text x="${bedx + 42}" y="272" text-anchor="middle" font-size="9" font-weight="700" fill="#1F4A33">SS침대</text>
-        </g>
-      `;
-
       // Sliding middle door at entryway-to-hallway boundary (x=502, y=314..366)
       const doorX = mirrored ? 923 - 502 : 502;
       // Hallway wall mirror line on bottom wall (y=364, x=440..496)
@@ -649,6 +637,11 @@
       const tvX = mx(284, 72);
       // Kitchen Fridge (x=573, y=373, w=44, h=29)
       const frX = mx(573, 44);
+      // Kitchen <-> Room2 storage partition wall (replaces sliding door: x=482..568, y=486, h=20)
+      const pwX = mx(482, 86);
+      // Hidden closets: (1) north-bath corner x=379..427, y=236..256  (2) master-bath front x=389..448, y=486..501
+      const hc1X = mx(379, 48);
+      const hc2X = mx(389, 59);
       // Master balcony cat door (y=445) & washer/dryer (y=544)
       const cdX = mx(210, 39);
       const wdX = mx(209, 40);
@@ -665,6 +658,14 @@
           <!-- 냉장고 -->
           <rect x="${frX}" y="373" width="44" height="29" rx="2" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>
           <text x="${frX + 22}" y="391" text-anchor="middle" font-size="9" font-weight="700" fill="#1F4A33">냉장고</text>
+          <!-- 주방↔침실2 수납 겸용 가벽 -->
+          <rect x="${pwX}" y="486" width="86" height="20" rx="2" fill="#B67B52" fill-opacity="0.32" stroke="#7A4E2D" stroke-width="1.4"/>
+          <text x="${pwX + 43}" y="499" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5A361C">수납 가벽</text>
+          <!-- 히든도어 수납장 2곳 (북측방 옆 기존장 + 부부욕실 앞 슬림장 검토) -->
+          <rect x="${hc1X}" y="236" width="48" height="20" rx="2" fill="#8A5430" fill-opacity="0.32" stroke="#5A361C" stroke-width="1.3"/>
+          <text x="${hc1X + 24}" y="249" text-anchor="middle" font-size="7.5" font-weight="700" fill="#3E2513">히든장1</text>
+          <rect x="${hc2X}" y="486" width="59" height="15" rx="2" fill="#8A5430" fill-opacity="0.22" stroke="#5A361C" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <text x="${hc2X + 29.5}" y="496.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#3E2513">히든장2?</text>
           <!-- 터닝도어 캣도어 & 세탁/건조기 -->
           <rect x="${cdX}" y="445" width="39" height="8" rx="2" fill="#D27823" stroke="#7A3E0A" stroke-width="1.1"/>
           <rect x="${wdX}" y="544" width="40" height="44" rx="3" fill="#3E7B5B" fill-opacity="0.25" stroke="#28593F" stroke-width="1.4"/>

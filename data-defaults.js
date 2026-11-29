@@ -15,10 +15,10 @@ window.DEFAULT_PROJECT_DATA = {
   briefingCards: [
     {
       id: "brief-1",
-      icon: "🛋️",
-      title: "북측 방 가구 배치 (294 × 287cm)",
-      tag: "치수 확정",
-      summary: "상단 벽(294cm): 120×70 책상 2개 나란히 배치 (54cm 여유) / 하단 벽: 슈퍼싱글(200×110) 가로 배치. 방문 열림 94cm, 의자 통로 107cm 확보."
+      icon: "🚪",
+      title: "전실·복도 & 수납 가벽 핵심 구조",
+      tag: "확정 방향",
+      summary: "넓은 전실(띄움신발장·벤치·분리수거·우산함) → 현관쪽 패브릭 슬라이드 중문 → 복도(풀하이트 외투 붙박이 + 벽면 거울) / 주방↔침실2 미닫이 철거 후 수납 겸용 가벽."
     },
     {
       id: "brief-2",
@@ -47,7 +47,7 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "interactive",
       label: "🗺️ 인터랙티브 도면 (원본)",
-      src: "assets/clean-orig-304.png?v=4",
+      src: "assets/clean-orig-304.png?v=6",
       interactive: true,
       mirrored: false,
       desc: "각 공간을 탭/클릭하면 해당 공간의 메모와 레퍼런스 사진이 바로 열립니다."
@@ -55,18 +55,10 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "interactive-mirror",
       label: "🔄 인터랙티브 (좌우대칭)",
-      src: "assets/clean-mirror-304.png?v=4",
+      src: "assets/clean-mirror-304.png?v=6",
       interactive: true,
       mirrored: true,
       desc: "304호 좌우대칭 구조 + 정확한 정방향 치수 · 각 공간 클릭 가능"
-    },
-    {
-      id: "north",
-      label: "📏 북측방 실측 확대",
-      src: "assets/north-room-304.png?v=4",
-      interactive: false,
-      mirrored: false,
-      desc: "북측방(294×287cm) 책상 2개 + 슈퍼싱글 침대 실측 배치도"
     }
   ],
 
@@ -149,6 +141,19 @@ window.DEFAULT_PROJECT_DATA = {
       ]
     },
     {
+      id: "req-living-hidden",
+      room: "거실",
+      title: "거실 코너 2곳 히든도어 수납장 (북측방 옆 기존장 + 부부욕실 앞 슬림장 검토)",
+      priority: "nice",
+      status: "discussing",
+      husbandNote: "1) 북측방↔공용욕실 사이 (폭 120cm, 기존 붙박이 자리): ⭕ 100% 가능!\n   - 레퍼런스처럼 거실 벽과 동일 스톤 필름 + 손잡이 없는 푸시래치 히든도어 마감\n   - 내부 콘센트 1구 인입 시 무선청소기 충전장으로 활용 최고\n2) 부부욕실 앞 코너 (폭 148cm, 깊이 약 132cm): ⭕ 깊이 30~40cm 슬림 히든장 가능!\n   - 안방 문이 안쪽으로 열려 문 간섭은 없으나, 주 동선 90cm 확보 & 침실2 새 출입구 위치 고려해 실측 시 깊이(30~40cm) 최종 체크 (하부 로봇청소기장 검토)",
+      wifeNote: "",
+      refUrl: "",
+      images: [
+        "assets/ref-hidden-closet.jpg"
+      ]
+    },
+    {
       id: "req-4",
       room: "주방·보조주방",
       title: "주방 베란다 확장(냉장고 배치) + 싱크대 기존위치 유지 + 식세기 3안 고민",
@@ -160,52 +165,57 @@ window.DEFAULT_PROJECT_DATA = {
       images: [
         "assets/ref-kitchen-1.jpg",
         "assets/ref-kitchen-2.jpg",
-        "assets/ref-kitchen-3.jpg"
+        "assets/ref-kitchen-3.jpg",
+        "assets/ref-room2-closet-wall.jpg"
       ]
     },
     {
       id: "req-5",
       room: "안방",
-      title: "붙박이장 고려 ㄱ자 간접등박스 + 침대 맞춤 콘센트 위치",
-      priority: "nice",
-      status: "discussing",
-      husbandNote: "침대 프레임 사이즈 확정 후 양쪽 스위치/콘센트 높이 지정",
+      title: "안방 기존 붙박이장 철거 후 재설치 + ㄱ자 간접등박스 + 침대 맞춤 콘센트",
+      priority: "must",
+      status: "agreed",
+      husbandNote: "1) 기존 안방 붙박이장 철거 후 신규 붙박이장 재설치 (슬림 서라운딩/무몰딩 톤 통일)\n2) 천장 간접등박스는 붙박이장 깊이(600~650mm) 고려해 ㄱ자 시공\n3) 침대 프레임 사이즈 확정 후 양쪽 사이드 스위치·콘센트 높이 맞춤 지정",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: []
     },
     {
       id: "req-6",
       room: "북측방",
-      title: "책상 2개(120×70) + 슈퍼싱글 침대 배치 맞춤 콘센트/조명",
+      title: "북측방 기존 붙박이장 완전 철거",
       priority: "must",
       status: "agreed",
-      husbandNote: "책상 벽면(294cm) 쪽 콘센트·랜선 증설 필수",
+      husbandNote: "현재 있는 북측방 기존 붙박이장 완전 철거 후 바닥·벽면 깔끔하게 마감 (확장부 단열·샷시·조명·콘센트 확인).",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: []
     },
     {
       id: "req-7",
       room: "확장방(드레스룸)",
-      title: "건조기 매립 여부 & 시스템행거/붙박이장 수납 구성",
+      title: "주방↔침실2 미닫이 철거 → 수납 겸용 가벽(붙박이장 벽) + 드레스룸 구성",
       priority: "must",
-      status: "discussing",
-      husbandNote: "안방 발코니 스태킹 vs 확장방 건조기 분리 중 결정 필요",
+      status: "agreed",
+      husbandNote: "1) 주방과 침실2 사이 기존 미닫이문을 철거하고 가벽 시공 시, 레퍼런스처럼 '가벽 자체를 수납장(붙박이장)'으로 짜서 공간 분리 + 수납 동시 해결!\n   *상담 체크: 가구 뒷판 방음 보강(차음/흡음재), 주방 식탁 의자 통로(900mm+) 확보 기준선, 출입구(포켓/여닫이) 문틀 옆 스위치 & 주방쪽 식탁 콘센트 배선\n2) 건조기 매립(안방 발코니 스태킹 vs 침실2 분리) & 스타일러 배치 함께 검토",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: [
+        "assets/ref-room2-closet-wall.jpg"
+      ]
     },
     {
       id: "req-8",
       room: "욕실",
-      title: "600각 타일(졸리컷) + 공용욕실 창문 매립선반(니치) + 욕조",
-      priority: "nice",
+      title: "공용욕실: 욕조 철거 → 좌식+입식 겸용 샤워존(파티션 구분) / 부부욕실: 컨디션 확인",
+      priority: "must",
       status: "discussing",
-      husbandNote: "동일 평형 사례 참고: 욕실 창문 막고 선반화 시 환기/결로 여부 질문",
+      husbandNote: "1) 공용욕실: 기존 욕조 ❌ 철거!\n   - 레퍼런스처럼 앉아서도(좌식), 서서도(입식) 씻을 수 있는 샤워 공간 구성 (조적 벤치 + 높이조절 슬라이드바 수전 + 샤워부스 내 원형 거울)\n   - 샤워공간 ↔ 세면대 구획 필수 (유리 파티션 vs 조적벽/하프조적 중 고민 중)\n   *상담 체크: 조적 벤치(높이 40~45cm, 물빠짐 미세구배, 2차 방수 철저), 샤워 단차·트렌치 유가, 600각 타일·졸리컷\n2) 안방 부부욕실: 최근에 없앴다가 다시 새로 만들었다고 함 → 퇴거 후 실측 시 실제 컨디션(방수·타일·도기 상태) 확인 후 부분 리폼(예산 절감) vs 전체 통일 결정",
       wifeNote: "",
       refUrl: "",
-      image: ""
+      images: [
+        "assets/ref-bath-sit-shower.jpg"
+      ]
     },
     {
       id: "req-9",
@@ -297,7 +307,7 @@ window.DEFAULT_PROJECT_DATA = {
     {
       id: "q-6b",
       category: "욕실",
-      question: "공용·부부욕실 600각 타일·졸리컷 및 공용욕실 기존 창문 막음 매립선반(니치) 시공 가능 여부는?",
+      question: "공용욕실 욕조 철거 후 좌식+입식 겸용 샤워존(조적 벤치·방수·유리 vs 조적 파티션) 시공 및 600각 졸리컷 견적은?",
       answerA: "",
       answerB: ""
     },
@@ -346,7 +356,7 @@ window.DEFAULT_PROJECT_DATA = {
       { id: "bg-1", group: "인테리어", name: "인테리어 본공사 (견적 확정 후 연동)", planned: 3800, actual: 0, paid: false },
       { id: "bg-2", group: "인테리어", name: "시스템에어컨 (별도 발주 시)", planned: 350, actual: 0, paid: false },
       { id: "bg-3", group: "가전·가구", name: "가전 (식세기·건조기·냉장고 등 추가분)", planned: 400, actual: 0, paid: false },
-      { id: "bg-4", group: "가전·가구", name: "가구 (북측방 책상·침대·거실 가구 등)", planned: 250, actual: 0, paid: false },
+      { id: "bg-4", group: "가전·가구", name: "가구 (거실·침실 등 추가 가구)", planned: 250, actual: 0, paid: false },
       { id: "bg-5", group: "부대비용", name: "포장이사 + 입주청소 + 관리실 예치금", planned: 200, actual: 0, paid: false }
     ]
   },
