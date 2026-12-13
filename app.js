@@ -1552,6 +1552,11 @@
         <strong style="font-size:13px;">📋 배치 요소 목록 (${draft.items.length}개) — 클릭해서 선택/수정</strong>
         <button id="v3dCloseObjListBtn" class="btn btn-soft btn-sm" type="button">닫기</button>
       </div>
+      <div class="v3d-struct-shell-box">
+        <strong>🏛️ 설계도 기본 내력벽 · 못나니 기둥 (고정 · 철거/이동 불가)</strong><br />
+        • 거실 북측벽 돌출 <strong>못나니 기둥 ①</strong>(창가 쪽) & <strong>못나니 기둥 ②</strong>(복도 쪽)<br />
+        • 세대 외벽 · 거실/안방 내력벽 · 욕실/전실 기본 벽체 *(상단 [🧱 내력·기둥표시]로 붉은 강조 On/Off)*
+      </div>
       <div style="max-height:240px;overflow-y:auto;">
         ${draft.items
           .map((it) => {
@@ -1560,16 +1565,18 @@
             const hCm = Math.round((it.h || 0.8) * 100);
             const hex = resolveHex(it.color);
             const isSel = v3dSelectedItem && v3dSelectedItem.id === it.id;
+            const isFrozen = !!(it.structural || it.locked);
             return `
             <div class="v3d-obj-row ${isSel ? "selected" : ""} ${it.hidden ? "hidden-item" : ""}" data-obj-row="${esc(it.id)}">
-              <span class="v3d-obj-dot" style="background:${esc(hex)};"></span>
+              <span class="v3d-obj-dot" style="background:${it.structural ? "#C84B31" : esc(hex)};"></span>
               <div class="v3d-obj-main" data-obj-select="${esc(it.id)}">
-                <div class="v3d-obj-title">${it.locked ? "🔒 " : ""}${esc(it.label || "요소")}</div>
+                <div class="v3d-obj-title">${it.structural ? `<span class="v3d-struct-badge">내력·기둥고정</span>` : it.locked ? "🔒 " : ""}${esc(it.label || "요소")}</div>
                 <div class="v3d-obj-dim">${wCm}×${dCm}×${hCm}cm · 회전 ${Math.round(it.rotY || 0)}°</div>
               </div>
+              <button class="btn btn-soft btn-sm" data-obj-struct="${esc(it.id)}" title="내력벽/기둥 고정 지정" type="button" style="${it.structural ? "background:#FCECE8;color:#C84B31;" : ""}">🏛️</button>
               <button class="btn btn-soft btn-sm" data-obj-hide="${esc(it.id)}" title="숨기기/보이기" type="button">${it.hidden ? "🙈" : "👁️"}</button>
-              <button class="btn btn-soft btn-sm" data-obj-lock="${esc(it.id)}" title="잠금/해제" type="button">${it.locked ? "🔒" : "🔓"}</button>
-              <button class="btn btn-danger btn-sm" data-obj-del="${esc(it.id)}" title="삭제" type="button">🗑️</button>
+              <button class="btn btn-soft btn-sm" data-obj-lock="${esc(it.id)}" title="잠금/해제" type="button">${isFrozen ? "🔒" : "🔓"}</button>
+              <button class="btn btn-danger btn-sm" data-obj-del="${esc(it.id)}" title="삭제" type="button" ${isFrozen ? "disabled" : ""}>🗑️</button>
             </div>`;
           })
           .join("")}
@@ -1639,49 +1646,60 @@
     const curSnap = window.Trivien3DViewer ? window.Trivien3DViewer.getOptions().snapStep : 0.05;
     const stepCm = curSnap > 0 ? Math.round(curSnap * 100) : 5;
 
+    const isFrozen = !!(item.structural || item.locked);
+    const disAttr = isFrozen ? "disabled" : "";
+
     box.style.display = "block";
     box.innerHTML = `
       <div class="v3d-insp-head" style="flex-wrap:wrap;">
         <input id="v3dInspName" class="input v3d-insp-name" value="${esc(item.label || "")}" placeholder="요소 이름" />
-        <button id="v3dInspLock" class="btn btn-soft btn-sm" type="button" title="위치 잠금">${item.locked ? "🔒 잠김" : "🔓 잠금"}</button>
+        <button id="v3dInspStruct" class="btn btn-sm" style="${item.structural ? "background:#C84B31;color:#fff;" : "background:#FCECE8;color:#C84B31;"}" type="button" title="내력벽·기둥으로 지정해 이동·수정·삭제 완전 잠금">${item.structural ? "🏛️ 내력·기둥 해제" : "🏛️ 내력·기둥 지정"}</button>
+        <button id="v3dInspLock" class="btn btn-soft btn-sm" type="button" title="일반 위치 잠금" ${item.structural ? "disabled" : ""}>${isFrozen ? "🔒 잠김" : "🔓 잠금"}</button>
         <button id="v3dInspHide" class="btn btn-soft btn-sm" type="button" title="숨기기">${item.hidden ? "👁️ 보이기" : "🙈 숨김"}</button>
         <button id="v3dInspDup" class="btn btn-soft btn-sm" type="button">📋 복제</button>
-        <button id="v3dInspDel" class="btn btn-danger btn-sm" type="button" ${item.locked ? "disabled" : ""}>🗑️ 삭제</button>
+        <button id="v3dInspDel" class="btn btn-danger btn-sm" type="button" ${disAttr}>🗑️ 삭제</button>
         <button id="v3dInspClose" class="btn btn-soft btn-sm" type="button">✕</button>
       </div>
-      <div class="v3d-insp-grid">
+      ${
+        item.structural
+          ? `<div class="v3d-struct-banner">🏛️ 내력벽·기둥(구조체)으로 지정되어 드래그·이동·회전·크기변경·삭제가 완전히 잠겨 있습니다. 수정하려면 위 [🏛️ 내력·기둥 해제]를 눌러주세요.</div>`
+          : item.locked
+          ? `<div class="v3d-struct-banner" style="background:#F3F4F6;border-color:#D1D5DB;color:#374151;">🔒 위치가 잠겨 있습니다. 이동·삭제하려면 [🔒 잠김]을 해제하세요.</div>`
+          : ""
+      }
+      <div class="v3d-insp-grid" style="${isFrozen ? "opacity:0.6;" : ""}">
         <div class="v3d-insp-section">
           <div class="v3d-insp-label">📍 정밀 위치 (${stepCm}cm 이동) & 회전 (${rot}°)</div>
           <div class="v3d-nudge-pad">
             <div></div>
-            <button class="v3d-nudge-btn" data-nudge="0,-1" type="button" title="위로 ${stepCm}cm">↑</button>
+            <button class="v3d-nudge-btn" data-nudge="0,-1" type="button" title="위로 ${stepCm}cm" ${disAttr}>↑</button>
             <div></div>
-            <button class="v3d-nudge-btn" data-nudge="-1,0" type="button" title="왼쪽 ${stepCm}cm">←</button>
-            <button class="v3d-nudge-btn" data-nudge="0,1" type="button" title="아래로 ${stepCm}cm">↓</button>
-            <button class="v3d-nudge-btn" data-nudge="1,0" type="button" title="오른쪽 ${stepCm}cm">→</button>
+            <button class="v3d-nudge-btn" data-nudge="-1,0" type="button" title="왼쪽 ${stepCm}cm" ${disAttr}>←</button>
+            <button class="v3d-nudge-btn" data-nudge="0,1" type="button" title="아래로 ${stepCm}cm" ${disAttr}>↓</button>
+            <button class="v3d-nudge-btn" data-nudge="1,0" type="button" title="오른쪽 ${stepCm}cm" ${disAttr}>→</button>
           </div>
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
             <span style="font-size:11.5px;font-weight:700;white-space:nowrap;">각도</span>
-            <input id="v3dRotSlider" type="range" min="0" max="359" step="1" value="${rot}" style="flex:1;accent-color:var(--accent);" />
-            <input id="v3dRotInput" class="input" type="number" min="0" max="359" value="${rot}" style="width:54px;padding:3px 4px;text-align:center;font-size:12px;font-weight:700;" />
+            <input id="v3dRotSlider" type="range" min="0" max="359" step="1" value="${rot}" style="flex:1;accent-color:var(--accent);" ${disAttr} />
+            <input id="v3dRotInput" class="input" type="number" min="0" max="359" value="${rot}" style="width:54px;padding:3px 4px;text-align:center;font-size:12px;font-weight:700;" ${disAttr} />
           </div>
           <div class="v3d-rot-row" style="flex-wrap:wrap;">
-            <button class="btn btn-soft btn-sm" data-rot="-90" type="button">-90°</button>
-            <button class="btn btn-soft btn-sm" data-rot="-15" type="button">-15°</button>
-            <button class="btn btn-soft btn-sm" data-rot="-5" type="button">-5°</button>
-            <button class="btn btn-soft btn-sm" data-rot="5" type="button">+5°</button>
-            <button class="btn btn-soft btn-sm" data-rot="15" type="button">+15°</button>
-            <button class="btn btn-primary btn-sm" data-rot="90" type="button">+90°</button>
+            <button class="btn btn-soft btn-sm" data-rot="-90" type="button" ${disAttr}>-90°</button>
+            <button class="btn btn-soft btn-sm" data-rot="-15" type="button" ${disAttr}>-15°</button>
+            <button class="btn btn-soft btn-sm" data-rot="-5" type="button" ${disAttr}>-5°</button>
+            <button class="btn btn-soft btn-sm" data-rot="5" type="button" ${disAttr}>+5°</button>
+            <button class="btn btn-soft btn-sm" data-rot="15" type="button" ${disAttr}>+15°</button>
+            <button class="btn btn-primary btn-sm" data-rot="90" type="button" ${disAttr}>+90°</button>
           </div>
           <div class="v3d-coord-row">
             <label class="v3d-dim-field">X 좌표(cm)
-              <input id="v3dPosX" class="input" type="number" step="5" value="${xCm}" />
+              <input id="v3dPosX" class="input" type="number" step="5" value="${xCm}" ${disAttr} />
             </label>
             <label class="v3d-dim-field">Z 좌표(cm)
-              <input id="v3dPosZ" class="input" type="number" step="5" value="${zCm}" />
+              <input id="v3dPosZ" class="input" type="number" step="5" value="${zCm}" ${disAttr} />
             </label>
             <label class="v3d-dim-field">바닥높이 Y(cm)
-              <input id="v3dPosY" class="input" type="number" min="0" max="220" step="5" value="${yCm}" />
+              <input id="v3dPosY" class="input" type="number" min="0" max="220" step="5" value="${yCm}" ${disAttr} />
             </label>
           </div>
         </div>
@@ -1690,24 +1708,24 @@
           <div class="v3d-insp-label">📐 길이 · 두께 · 높이 정밀 지정 (cm)</div>
           <div class="v3d-dim-slider-row">
             <span>가로·길이 W</span>
-            <input id="v3dRangeW" type="range" min="4" max="500" step="1" value="${Math.min(500, wCm)}" />
-            <button class="v3d-step-btn" data-dim-step="w,-5" type="button">－</button>
-            <input id="v3dDimW" class="input" type="number" min="2" max="800" step="1" value="${wCm}" />
-            <button class="v3d-step-btn" data-dim-step="w,5" type="button">＋</button>
+            <input id="v3dRangeW" type="range" min="4" max="500" step="1" value="${Math.min(500, wCm)}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="w,-5" type="button" ${disAttr}>－</button>
+            <input id="v3dDimW" class="input" type="number" min="2" max="800" step="1" value="${wCm}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="w,5" type="button" ${disAttr}>＋</button>
           </div>
           <div class="v3d-dim-slider-row">
             <span>두께·깊이 D</span>
-            <input id="v3dRangeD" type="range" min="2" max="350" step="1" value="${Math.min(350, dCm)}" />
-            <button class="v3d-step-btn" data-dim-step="d,-5" type="button">－</button>
-            <input id="v3dDimD" class="input" type="number" min="2" max="600" step="1" value="${dCm}" />
-            <button class="v3d-step-btn" data-dim-step="d,5" type="button">＋</button>
+            <input id="v3dRangeD" type="range" min="2" max="350" step="1" value="${Math.min(350, dCm)}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="d,-5" type="button" ${disAttr}>－</button>
+            <input id="v3dDimD" class="input" type="number" min="2" max="600" step="1" value="${dCm}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="d,5" type="button" ${disAttr}>＋</button>
           </div>
           <div class="v3d-dim-slider-row">
             <span>높이 H</span>
-            <input id="v3dRangeH" type="range" min="5" max="250" step="1" value="${Math.min(250, hCm)}" />
-            <button class="v3d-step-btn" data-dim-step="h,-5" type="button">－</button>
-            <input id="v3dDimH" class="input" type="number" min="5" max="260" step="1" value="${hCm}" />
-            <button class="v3d-step-btn" data-dim-step="h,5" type="button">＋</button>
+            <input id="v3dRangeH" type="range" min="5" max="250" step="1" value="${Math.min(250, hCm)}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="h,-5" type="button" ${disAttr}>－</button>
+            <input id="v3dDimH" class="input" type="number" min="5" max="260" step="1" value="${hCm}" ${disAttr} />
+            <button class="v3d-step-btn" data-dim-step="h,5" type="button" ${disAttr}>＋</button>
           </div>
 
           <div class="v3d-insp-label" style="margin-top:8px;">🎨 자유 색상 & 표면 재질</div>
@@ -1849,6 +1867,15 @@
       if (v3dSelectedItem) render3DInspector(v3dSelectedItem);
     });
 
+    // 🧱 내력벽·거실 못나니 기둥 붉은 강조 토글
+    $("#v3dStructBtn")?.addEventListener("click", () => {
+      const btn = $("#v3dStructBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      window.Trivien3DViewer?.setOptions({ showStructural: next });
+      showToast(next ? "🧱 내력벽·거실 못나니 기둥 강조 표시 ON" : "내력벽·기둥 강조 표시 OFF");
+    });
+
     // 2D Blueprint floor underlay cycle (0 -> 55% -> 92% -> 0)
     $("#v3dBlueprintBtn")?.addEventListener("click", () => {
       if (!window.Trivien3DViewer) return;
@@ -1880,6 +1907,17 @@
         window.Trivien3DViewer.selectItem(selEl.dataset.objSelect);
         return;
       }
+      const structBtn = e.target.closest("[data-obj-struct]");
+      if (structBtn && window.Trivien3DViewer) {
+        const draft = getActive3DDraft();
+        const it = draft?.items.find((x) => x.id === structBtn.dataset.objStruct);
+        if (it) {
+          const nextSt = !it.structural;
+          window.Trivien3DViewer.updateItemById(it.id, { structural: nextSt, locked: nextSt ? true : false }, true);
+          showToast(nextSt ? `🏛️ '${it.label}'을(를) 내력벽·기둥으로 고정했습니다.` : `🔓 '${it.label}' 내력벽·기둥 고정을 해제했습니다.`);
+        }
+        return;
+      }
       const hideBtn = e.target.closest("[data-obj-hide]");
       if (hideBtn && window.Trivien3DViewer) {
         const draft = getActive3DDraft();
@@ -1891,13 +1929,16 @@
       if (lockBtn && window.Trivien3DViewer) {
         const draft = getActive3DDraft();
         const it = draft?.items.find((x) => x.id === lockBtn.dataset.objLock);
-        if (it) window.Trivien3DViewer.updateItemById(it.id, { locked: !it.locked }, true);
+        if (it) {
+          if (it.structural) return showToast("🏛️ 내력벽·기둥으로 고정된 요소입니다. 먼저 🏛️ 버튼을 눌러 해제하세요.");
+          window.Trivien3DViewer.updateItemById(it.id, { locked: !it.locked }, true);
+        }
         return;
       }
       const delBtn = e.target.closest("[data-obj-del]");
       if (delBtn && window.Trivien3DViewer) {
-        window.Trivien3DViewer.deleteItemById(delBtn.dataset.objDel);
-        showToast("🗑️ 요소를 삭제했습니다.");
+        const ok = window.Trivien3DViewer.deleteItemById(delBtn.dataset.objDel);
+        showToast(ok ? "🗑️ 요소를 삭제했습니다." : "🔒 내력벽·기둥 또는 잠긴 요소는 삭제할 수 없습니다.");
       }
     });
 
@@ -2187,7 +2228,14 @@
         window.Trivien3DViewer.selectItem(null);
         return;
       }
+      if (e.target.closest("#v3dInspStruct") && v3dSelectedItem) {
+        const nextSt = !v3dSelectedItem.structural;
+        window.Trivien3DViewer.updateSelected({ structural: nextSt, locked: nextSt ? true : false }, true);
+        showToast(nextSt ? `🏛️ '${v3dSelectedItem.label}' 내력벽·기둥 고정 완료! (이동·삭제 불가)` : `🔓 내력벽·기둥 고정을 해제했습니다.`);
+        return;
+      }
       if (e.target.closest("#v3dInspLock") && v3dSelectedItem) {
+        if (v3dSelectedItem.structural) return;
         window.Trivien3DViewer.updateSelected({ locked: !v3dSelectedItem.locked }, true);
         return;
       }
@@ -2201,8 +2249,8 @@
         return;
       }
       if (e.target.closest("#v3dInspDel")) {
-        window.Trivien3DViewer.deleteSelected();
-        showToast("🗑️ 요소를 삭제했습니다.");
+        const ok = window.Trivien3DViewer.deleteSelected();
+        showToast(ok ? "🗑️ 요소를 삭제했습니다." : "🔒 내력벽·기둥 또는 잠긴 요소는 삭제할 수 없습니다.");
         return;
       }
       const nudgeBtn = e.target.closest("[data-nudge]");
@@ -2327,8 +2375,8 @@
         window.Trivien3DViewer.rotateSelected(e.shiftKey ? 15 : 90);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        window.Trivien3DViewer.deleteSelected();
-        showToast("🗑️ 요소를 삭제했습니다.");
+        const ok = window.Trivien3DViewer.deleteSelected();
+        showToast(ok ? "🗑️ 요소를 삭제했습니다." : "🔒 내력벽·기둥 또는 잠긴 요소는 삭제할 수 없습니다.");
       }
     });
 

@@ -62,6 +62,13 @@ const ROOM_LABELS = [
   { id: "common", text: "공용부 (E/V홀)", px: 552, py: 185, y: 0.35, subtle: true }
 ];
 
+const STRUCTURAL_LABELS = [
+  { id: "st-col1", text: "🏛️ 못나니 기둥 ① (철거불가)", px: 241, py: 302, y: 1.6 },
+  { id: "st-col2", text: "🏛️ 못나니 기둥 ② (철거불가)", px: 363, py: 302, y: 1.6 },
+  { id: "st-wing", text: "🧱 날개·내력벽 (고정)", px: 202, py: 448, y: 1.5 },
+  { id: "st-mainwall", text: "🧱 안방 내력벽 (고정)", px: 320, py: 448, y: 1.5 }
+];
+
 const ITEM_TEMPLATES = {
   // 건축 · 벽 · 문
   wall: { label: "일반 가벽", cat: "arch", kind: "wall", w: 1.6, d: 0.12, h: 2.2, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
@@ -471,6 +478,7 @@ class Trivien3DApp {
       wallMode: "cutaway", // cutaway | full | low
       flippedV: true,
       showLabels: true,
+      showStructural: true, // 내력벽·거실 못나니 기둥 강조 표시
       editMode: false,
       measureMode: false,
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
@@ -498,6 +506,7 @@ class Trivien3DApp {
 
     this.callbacks = { onSelect: null, onChange: null, onMeasure: null };
     this.labelEls = [];
+    this.structLabelEls = [];
 
     this._onResize = this.resize.bind(this);
     this._onPointerDown = this.handlePointerDown.bind(this);
@@ -692,7 +701,7 @@ class Trivien3DApp {
     return this.addBox(parent, b.w, 0.05, b.d, b.cx, yTop - 0.025, b.cz, mat, false, true);
   }
 
-  addWallSegment(parent, x1, y1, x2, y2, wallH, thickness = WALL_THICK, color = 0xf5f1ea, yBase = 0) {
+  addWallSegment(parent, x1, y1, x2, y2, wallH, thickness = WALL_THICK, color = 0xf5f1ea, yBase = 0, isStructural = true) {
     const ax = this.wx(x1);
     const az = this.wz(y1);
     const bx = this.wx(x2);
@@ -702,7 +711,12 @@ class Trivien3DApp {
     const len = Math.hypot(dx, dz);
     if (len < 0.02) return;
 
-    const wallMat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.02 });
+    const highlight = isStructural && this.options.showStructural;
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: highlight ? 0xeae2d7 : color,
+      roughness: 0.85,
+      metalness: 0.02
+    });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, wallH, thickness), wallMat);
     mesh.position.set((ax + bx) / 2, yBase + wallH / 2, (az + bz) / 2);
     mesh.rotation.y = -Math.atan2(dz, dx);
@@ -710,9 +724,10 @@ class Trivien3DApp {
     mesh.receiveShadow = true;
     parent.add(mesh);
 
-    const capMat = new THREE.MeshStandardMaterial({ color: 0xc9bfb1, roughness: 0.7 });
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.005, 0.02, thickness + 0.006), capMat);
-    cap.position.set((ax + bx) / 2, yBase + wallH + 0.01, (az + bz) / 2);
+    const capColor = highlight ? 0xc84b31 : 0xc9bfb1;
+    const capMat = new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.55 });
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.008, highlight ? 0.032 : 0.02, thickness + 0.01), capMat);
+    cap.position.set((ax + bx) / 2, yBase + wallH + (highlight ? 0.016 : 0.01), (az + bz) / 2);
     cap.rotation.y = mesh.rotation.y;
     parent.add(cap);
   }
@@ -839,14 +854,30 @@ class Trivien3DApp {
     this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor);
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
-    // 거실 확장창 + 돌출 기둥 2개
+    // 거실 확장창 + 북측벽 돌출 '못나니 기둥' 2개 (철거 불가 구조 기둥 강조)
     this.addWindowWall(g, 187, 295, 187, 448, wallH);
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
-    const col1 = this.rectBounds(235, 295, 252, 305);
-    this.addBox(g, col1.w, wallH, col1.d, col1.cx, wallH / 2, col1.cz, matStoneWall);
-    const col2 = this.rectBounds(354, 295, 371, 305);
-    this.addBox(g, col2.w, wallH, col2.d, col2.cx, wallH / 2, col2.cz, matStoneWall);
+    const structColMat = new THREE.MeshStandardMaterial({
+      color: this.options.showStructural ? 0xd9bfb2 : 0xe9e2d6,
+      roughness: 0.68
+    });
+    const structCapMat = new THREE.MeshStandardMaterial({
+      color: this.options.showStructural ? 0xc84b31 : 0xc9bfb1,
+      roughness: 0.5
+    });
+    const addStructuralPillar = (x1, y1, x2, y2) => {
+      const b = this.rectBounds(x1, y1, x2, y2);
+      this.addBox(g, b.w, wallH, b.d, b.cx, wallH / 2, b.cz, structColMat);
+      this.addBox(g, b.w + 0.016, 0.04, b.d + 0.016, b.cx, wallH + 0.02, b.cz, structCapMat, false, false);
+      if (this.options.showStructural) {
+        // 바닥 외곽선 표시 (실제 돌출 면적 확인용)
+        const baseMat = new THREE.MeshBasicMaterial({ color: 0xc84b31, transparent: true, opacity: 0.32 });
+        this.addBox(g, b.w + 0.06, 0.014, b.d + 0.06, b.cx, 0.018, b.cz, baseMat, false, false);
+      }
+    };
+    addStructuralPillar(232, 295, 252, 310); // 못나니 기둥 ① (창가 쪽)
+    addStructuralPillar(353, 295, 373, 310); // 못나니 기둥 ② (복도 쪽)
 
     // 안방 · 발코니 · 부부욕실 · 침실2 외벽
     this.addWindowWall(g, 207, 448, 207, 592, wallH);
@@ -1122,13 +1153,22 @@ class Trivien3DApp {
       case "wall": {
         this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
         if (item.finish !== "glass") {
-          const capMat = new THREE.MeshStandardMaterial({ color: 0xc9bfb1, roughness: 0.7 });
-          this.addBox(grp, w + 0.008, 0.02, d + 0.008, 0, h + 0.01, 0, capMat, false, false);
+          const capCol = item.structural ? 0xc84b31 : 0xc9bfb1;
+          const capMat = new THREE.MeshStandardMaterial({ color: capCol, roughness: 0.58 });
+          this.addBox(grp, w + 0.01, item.structural ? 0.036 : 0.02, d + 0.01, 0, h + (item.structural ? 0.018 : 0.01), 0, capMat, false, false);
+        }
+        if (item.structural) {
+          const baseMat = new THREE.MeshBasicMaterial({ color: 0xc84b31, transparent: true, opacity: 0.3 });
+          this.addBox(grp, w + 0.05, 0.014, d + 0.05, 0, 0.015, 0, baseMat, false, false);
         }
         break;
       }
       default: {
         this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
+        if (item.structural) {
+          const capMat = new THREE.MeshStandardMaterial({ color: 0xc84b31, roughness: 0.55 });
+          this.addBox(grp, w + 0.01, 0.032, d + 0.01, 0, h + 0.016, 0, capMat, false, false);
+        }
         break;
       }
     }
@@ -1172,7 +1212,7 @@ class Trivien3DApp {
     const grp = this.itemMeshMap.get(this.selectedId);
     if (!grp) return;
     const item = this.items.find((x) => x.id === this.selectedId);
-    const col = item && item.locked ? 0x6b7280 : 0xd97706;
+    const col = item && item.structural ? 0xc84b31 : item && item.locked ? 0x6b7280 : 0xd97706;
     const helper = new THREE.BoxHelper(grp, col);
     this.selectionHelper = helper;
     this.scene.add(helper);
@@ -1275,7 +1315,7 @@ class Trivien3DApp {
       if (hitId) {
         this.selectItem(hitId);
         const item = this.items.find((x) => x.id === hitId);
-        if (item && !item.locked) {
+        if (item && !item.locked && !item.structural) {
           const planeHit = new THREE.Vector3();
           if (this.raycaster.ray.intersectPlane(this.dragPlane, planeHit)) {
             const fz = this.options.flippedV ? -1 : 1;
@@ -1418,7 +1458,7 @@ class Trivien3DApp {
   nudgeSelected(screenDx, screenDz) {
     if (!this.selectedId) return;
     const item = this.items.find((x) => x.id === this.selectedId);
-    if (!item || item.locked) return;
+    if (!item || item.locked || item.structural) return;
     const fz = this.options.flippedV ? -1 : 1;
     item.x = Number((item.x + screenDx).toFixed(2));
     item.z = Number((item.z + screenDz * fz).toFixed(2));
@@ -1429,7 +1469,7 @@ class Trivien3DApp {
   rotateSelected(deltaDeg) {
     if (!this.selectedId) return;
     const item = this.items.find((x) => x.id === this.selectedId);
-    if (!item || item.locked) return;
+    if (!item || item.locked || item.structural) return;
     item.rotY = ((Math.round(item.rotY || 0) + deltaDeg) % 360 + 360) % 360;
     this.rebuildEditableItems();
     this.emitChange(true);
@@ -1446,6 +1486,7 @@ class Trivien3DApp {
       x: Number((item.x + 0.35).toFixed(2)),
       z: Number((item.z + 0.35).toFixed(2)),
       locked: false,
+      structural: false,
       hidden: false
     };
     this.items.push(copy);
@@ -1456,18 +1497,17 @@ class Trivien3DApp {
 
   deleteItemById(id) {
     const item = this.items.find((x) => x.id === id);
-    if (!item) return;
+    if (!item || item.structural || item.locked) return false;
     this.items = this.items.filter((x) => x.id !== id);
     if (this.selectedId === id) this.selectedId = null;
     this.rebuildEditableItems();
     this.emitChange(true);
+    return true;
   }
 
   deleteSelected() {
-    if (!this.selectedId) return;
-    const item = this.items.find((x) => x.id === this.selectedId);
-    if (!item || item.locked) return;
-    this.deleteItemById(this.selectedId);
+    if (!this.selectedId) return false;
+    return this.deleteItemById(this.selectedId);
   }
 
   // Labels & Floating CAD Badges
@@ -1477,6 +1517,15 @@ class Trivien3DApp {
     this.labelEls = ROOM_LABELS.map((item) => {
       const el = document.createElement("div");
       el.className = "v3d-room-label" + (item.subtle ? " subtle" : "");
+      el.textContent = item.text;
+      this.labelLayer.appendChild(el);
+      return { item, el };
+    });
+
+    // 내력벽 · 거실 못나니 기둥 구조 표시 라벨
+    this.structLabelEls = STRUCTURAL_LABELS.map((item) => {
+      const el = document.createElement("div");
+      el.className = "v3d-struct-label";
       el.textContent = item.text;
       this.labelLayer.appendChild(el);
       return { item, el };
@@ -1522,6 +1571,21 @@ class Trivien3DApp {
       }
     }
 
+    // Structural load-bearing wall & protruding pillar labels
+    for (const { item, el } of this.structLabelEls) {
+      if (!this.options.showStructural) {
+        el.style.opacity = "0";
+        continue;
+      }
+      const pt = this.projectToScreen(this.wx(item.px), item.y, this.wz(item.py), w, h);
+      if (!pt) {
+        el.style.opacity = "0";
+      } else {
+        el.style.opacity = "1";
+        el.style.transform = `translate(-50%, -50%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+      }
+    }
+
     // Measure distance badge
     if (this.measureBadgeEl) {
       if (this.measurePtA && this.measurePtB) {
@@ -1551,7 +1615,7 @@ class Trivien3DApp {
           const wCm = Math.round((selItem.w || 0.6) * 100);
           const dCm = Math.round((selItem.d || 0.6) * 100);
           const hCm = Math.round((selItem.h || 0.8) * 100);
-          this.selBadgeEl.textContent = `${selItem.locked ? "🔒 " : ""}${selItem.label} · ${wCm}×${dCm}×${hCm}cm`;
+          this.selBadgeEl.textContent = `${selItem.structural ? "🏛️ 내력/기둥고정 · " : selItem.locked ? "🔒 " : ""}${selItem.label} · ${wCm}×${dCm}×${hCm}cm`;
           this.selBadgeEl.style.opacity = "1";
           this.selBadgeEl.style.transform = `translate(-50%, -100%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
         } else {
@@ -1588,10 +1652,11 @@ class Trivien3DApp {
     const prevEdit = this.options.editMode;
     const prevBp = this.options.blueprintOpacity;
     const prevMeas = this.options.measureMode;
+    const prevStruct = this.options.showStructural;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
-    if (prevFlip !== this.options.flippedV || prevWall !== this.options.wallMode) {
+    if (prevFlip !== this.options.flippedV || prevWall !== this.options.wallMode || prevStruct !== this.options.showStructural) {
       this.rebuildShell();
       this.rebuildEditableItems();
     }
