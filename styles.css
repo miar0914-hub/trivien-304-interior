@@ -2032,3 +2032,67 @@ button {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+
+/* 1인칭 사람 눈높이 워크스루 UI */
+.v3d-mode-btn.active[data-mode="walk"] {
+  background: #2563EB;
+}
+
+.v3d-walk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.v3d-walk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.v3d-walk-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1E40AF;
+  min-width: 66px;
+}
+
+.v3d-walk-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.v3d-walk-pad {
+  position: absolute;
+  left: 12px;
+  bottom: 42px;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(3, 38px);
+  gap: 4px;
+  user-select: none;
+  touch-action: none;
+}
+
+.v3d-wpad-btn {
+  width: 38px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(39, 35, 30, 0.72);
+  color: #FFF;
+  font-size: 14px;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.v3d-wpad-btn:active {
+  background: #2563EB;
+  transform: scale(0.95);
+}

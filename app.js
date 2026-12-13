@@ -1793,18 +1793,29 @@
       render3DDraftsUI();
     }
 
+    let v3dWalkMode = false;
     function set3DStudioMode(mode) {
       v3dEditMode = mode === "edit";
+      v3dWalkMode = mode === "walk";
       const isMeasure = mode === "measure";
       $$("#v3dModeSeg .v3d-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       const pal = $("#v3dEditPalette");
       const hint = $("#v3dEditHintPill");
       const mbar = $("#v3dMeasureBar");
+      const wbar = $("#v3dWalkBar");
+      const wpad = $("#v3dWalkPad");
+      const whint = $("#v3dWalkHintPill");
       if (pal) pal.style.display = v3dEditMode ? "block" : "none";
       if (hint) hint.style.display = v3dEditMode ? "block" : "none";
       if (mbar) mbar.style.display = isMeasure ? "flex" : "none";
+      if (wbar) wbar.style.display = v3dWalkMode ? "flex" : "none";
+      if (wpad) wpad.style.display = v3dWalkMode ? "grid" : "none";
+      if (whint) whint.style.display = v3dWalkMode ? "block" : "none";
       if (window.Trivien3DViewer) {
-        window.Trivien3DViewer.setOptions({ editMode: v3dEditMode, measureMode: isMeasure });
+        window.Trivien3DViewer.setOptions({ editMode: v3dEditMode, measureMode: isMeasure, fpMode: v3dWalkMode });
+      }
+      if (v3dWalkMode) {
+        setTimeout(() => $("#v3dCanvasHost")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
       }
       if (!v3dEditMode) render3DInspector(null);
     }
@@ -1982,17 +1993,47 @@
     });
     window.addEventListener("scroll", close3DContextMenu, true);
 
-    // Mode switch (👀 보기 / ✏️ 편집 / 📏 실측자)
+    // Mode switch (👀 조감도 / 🚶 사람시점 / ✏️ 편집 / 📏 실측자)
     $("#v3dModeSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-mode]");
       if (!btn) return;
       set3DStudioMode(btn.dataset.mode);
       const msgs = {
-        view: "👀 보기 모드: 자유롭게 회전·확대할 수 있습니다.",
+        view: "👀 조감도 모드: 전체 배치를 회전·확대해서 볼 수 있습니다.",
+        walk: "🚶 사람 눈높이 모드: 드래그로 360° 둘러보고, WASD/방향키/좌측 패드로 걸어보세요!",
         edit: "✏️ 편집 모드: 3D 요소나 📋 목록을 눌러 이동·회전·치수·색상을 수정하세요!",
         measure: "📏 실측 자 모드: 바닥의 두 지점을 클릭하면 실제 거리(cm)가 표시됩니다."
       };
       showToast(msgs[btn.dataset.mode] || "");
+    });
+
+    // 1인칭 눈높이 변경 (168cm / 155cm / 110cm / 35cm 고양이)
+    $("#v3dEyeHeightSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-eye]");
+      if (!btn) return;
+      $$("#v3dEyeHeightSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      window.Trivien3DViewer?.setFPEyeHeight(Number(btn.dataset.eye));
+    });
+
+    // 1인칭 공간별 바로 서기
+    $("#v3dWalkSpots")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fp-spot]");
+      if (!btn) return;
+      window.Trivien3DViewer?.teleportFP(btn.dataset.fpSpot);
+    });
+
+    // 1인칭 모바일/마우스 걷기 패드 (누르고 있는 동안 이동)
+    $$("#v3dWalkPad [data-fp-dir]").forEach((btn) => {
+      const dir = btn.dataset.fpDir;
+      const startMove = (ev) => {
+        ev.preventDefault();
+        window.Trivien3DViewer?.setFPMove(dir, true);
+      };
+      const stopMove = () => window.Trivien3DViewer?.setFPMove(dir, false);
+      btn.addEventListener("pointerdown", startMove);
+      btn.addEventListener("pointerup", stopMove);
+      btn.addEventListener("pointerleave", stopMove);
+      btn.addEventListener("pointercancel", stopMove);
     });
 
     // Fullscreen CAD studio toggle
@@ -2475,11 +2516,37 @@
       }
     });
 
-    // PC Keyboard shortcuts inside 3D CAD Studio
+    // PC Keyboard controls for 1st-person walkthrough (WASD / Arrow keys) & CAD Edit shortcuts
+    const fpKeyMap = {
+      w: "forward",
+      arrowup: "forward",
+      s: "back",
+      arrowdown: "back",
+      a: "left",
+      arrowleft: "left",
+      d: "right",
+      arrowright: "right"
+    };
+
+    document.addEventListener("keyup", (e) => {
+      if (!v3dWalkMode || !window.Trivien3DViewer) return;
+      const dir = fpKeyMap[e.key.toLowerCase()];
+      if (dir) window.Trivien3DViewer.setFPMove(dir, false);
+    });
+
     document.addEventListener("keydown", (e) => {
       const tab3d = $("#tab-3d");
       if (!tab3d || !tab3d.classList.contains("active")) return;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+      if (v3dWalkMode && window.Trivien3DViewer) {
+        const dir = fpKeyMap[e.key.toLowerCase()];
+        if (dir) {
+          e.preventDefault();
+          window.Trivien3DViewer.setFPMove(dir, true);
+          return;
+        }
+      }
 
       if (e.key === "Escape") {
         const card = $("#v3dStudioCard");

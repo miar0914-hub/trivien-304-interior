@@ -38,6 +38,15 @@ function resolveColorHex(val) {
   return COLOR_MAP[val] || "#C29B70";
 }
 
+const FP_SPOTS = {
+  entry: { label: "🚪 현관 입구", from: [568, 292], to: [460, 342] },
+  living: { label: "🛋️ 거실 진입", from: [418, 348], to: [220, 385] },
+  sofa: { label: "📺 소파→TV", from: [308, 336], to: [315, 442] },
+  kitchen: { label: "🍳 주방·다이닝", from: [425, 415], to: [595, 432] },
+  master: { label: "🛏️ 안방", from: [368, 474], to: [270, 535] },
+  bath: { label: "🛁 공용욕실", from: [446, 286], to: [518, 255] }
+};
+
 const CAMERA_PRESETS = {
   overview: { label: "전체 조감도", pos: [0.4, 13.8, 11.8], target: [0.1, 0.2, 0.35], keepCameraSide: true },
   top: { label: "탑뷰 (2D설계)", pos: [0.1, 16.4, 0.25], target: [0.1, 0.0, 0.05], keepCameraSide: true },
@@ -481,10 +490,25 @@ class Trivien3DApp {
       showStructural: true, // 내력벽·거실 기둥 강조 표시
       editMode: false,
       measureMode: false,
+      fpMode: false, // 1인칭 사람 눈높이 워크스루 모드
+      fpEyeHeight: 1.65, // 1.68(남편) | 1.55(아내) | 1.10(앉음) | 0.35(고양이)
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
       blueprintOpacity: 0, // 0 | 0.55 | 0.92
       activePreset: "overview"
     };
+    this.prevWallModeBeforeFP = "cutaway";
+    this.prevOrbitPos = new THREE.Vector3();
+    this.prevOrbitTarget = new THREE.Vector3();
+    this.ceilingGroup = null;
+
+    // 1st-person walkthrough state
+    this.fpPos = new THREE.Vector3(0.3, 1.65, 0.2);
+    this.fpYaw = Math.PI / 2;
+    this.fpPitch = -0.05;
+    this.fpLooking = false;
+    this.fpLastPtr = { x: 0, y: 0 };
+    this.fpMove = { forward: false, back: false, left: false, right: false };
+    this.lastFrameTime = performance.now();
     this.items = createDefaultItems("A", "sliding");
     this.selectedId = null;
     this.itemMeshMap = new Map();
@@ -946,6 +970,67 @@ class Trivien3DApp {
 
     this.scene.add(g);
     this.syncBlueprintTransform();
+    this.rebuildCeiling();
+  }
+
+  // 1인칭 사람 눈높이 모드 전용 실내 천장 (곡선 우물천장 간접등 + 실내 조명, 실링팬 없음)
+  rebuildCeiling() {
+    this.disposeGroup(this.ceilingGroup);
+    if (!this.options.fpMode) return;
+    const g = new THREE.Group();
+    this.ceilingGroup = g;
+
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.9, side: THREE.DoubleSide });
+    const unitRect = this.rectBounds(185, 177, 620, 594);
+    const slab = new THREE.Mesh(new THREE.PlaneGeometry(unitRect.w, unitRect.d), ceilMat);
+    slab.rotation.x = Math.PI / 2;
+    slab.position.set(unitRect.cx, 2.29, unitRect.cz);
+    g.add(slab);
+
+    // 거실 곡선 우물천장 간접등 프레임 & 마그네틱 레일 라인 (실링팬 X)
+    const cove = this.rectBounds(225, 316, 400, 428);
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe8c2, side: THREE.DoubleSide });
+    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, 2.26, cove.cz - cove.d / 2, glowMat, false, false);
+    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, 2.26, cove.cz + cove.d / 2, glowMat, false, false);
+    this.addBox(g, 0.04, 0.02, cove.d, cove.cx - cove.w / 2, 2.26, cove.cz, glowMat, false, false);
+    this.addBox(g, 0.04, 0.02, cove.d, cove.cx + cove.w / 2, 2.26, cove.cz, glowMat, false, false);
+
+    // 매립 블랙 마그네틱 레일 라인
+    const trackMat = new THREE.MeshBasicMaterial({ color: 0x22201e });
+    this.addBox(g, cove.w * 0.78, 0.015, 0.04, cove.cx, 2.27, cove.cz - cove.d * 0.25, trackMat, false, false);
+
+    // 실내 천장 보조 조명 (거실·주방·전실 밝고 자연스럽게)
+    const livingLight = new THREE.PointLight(0xfff6ea, 0.85, 12);
+    livingLight.position.set(this.wx(306), 2.15, this.wz(368));
+    g.add(livingLight);
+    const kitchenLight = new THREE.PointLight(0xfff6ea, 0.75, 11);
+    kitchenLight.position.set(this.wx(515), 2.15, this.wz(425));
+    g.add(kitchenLight);
+    const entryLight = new THREE.PointLight(0xfff4e2, 0.55, 8);
+    entryLight.position.set(this.wx(540), 2.15, this.wz(335));
+    g.add(entryLight);
+
+    this.scene.add(g);
+  }
+
+  teleportFP(spotKey = "living") {
+    const spot = FP_SPOTS[spotKey] || FP_SPOTS.living;
+    const fx = this.wx(spot.from[0]);
+    const fz = this.wz(spot.from[1]);
+    const tx = this.wx(spot.to[0]);
+    const tz = this.wz(spot.to[1]);
+    this.fpPos.set(fx, this.options.fpEyeHeight || 1.65, fz);
+    this.fpYaw = Math.atan2(-(tx - fx), -(tz - fz));
+    this.fpPitch = -0.05;
+  }
+
+  setFPMove(dir, active) {
+    if (dir in this.fpMove) this.fpMove[dir] = !!active;
+  }
+
+  setFPEyeHeight(meters) {
+    this.options.fpEyeHeight = Math.max(0.3, Math.min(2.0, Number(meters) || 1.65));
+    this.fpPos.y = this.options.fpEyeHeight;
   }
 
   // ============================================================
@@ -1287,6 +1372,14 @@ class Trivien3DApp {
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
 
+    // 1인칭 모드: 좌클릭/터치 드래그로 360° 고개 돌리기
+    if (this.options.fpMode) {
+      this.fpLooking = true;
+      this.fpLastPtr = { x: ev.clientX, y: ev.clientY };
+      this.renderer.domElement.style.cursor = "grabbing";
+      return;
+    }
+
     // 2-point ruler mode
     if (this.options.measureMode) {
       const ndc = this.getPointerNDC(ev);
@@ -1339,6 +1432,14 @@ class Trivien3DApp {
   }
 
   handlePointerMove(ev) {
+    if (this.options.fpMode && this.fpLooking) {
+      const dx = ev.clientX - this.fpLastPtr.x;
+      const dy = ev.clientY - this.fpLastPtr.y;
+      this.fpLastPtr = { x: ev.clientX, y: ev.clientY };
+      this.fpYaw += dx * 0.0048;
+      this.fpPitch = Math.max(-1.05, Math.min(0.95, this.fpPitch + dy * 0.0038));
+      return;
+    }
     if (!this.draggingItemId || !this.options.editMode) return;
     const ndc = this.getPointerNDC(ev);
     this.pointer.set(ndc.x, ndc.y);
@@ -1367,6 +1468,11 @@ class Trivien3DApp {
   }
 
   handlePointerUp(ev) {
+    if (this.fpLooking) {
+      this.fpLooking = false;
+      if (this.renderer) this.renderer.domElement.style.cursor = "grab";
+      return;
+    }
     if (this.draggingItemId) {
       const moved = this.didMoveDrag;
       this.draggingItemId = null;
@@ -1609,9 +1715,9 @@ class Trivien3DApp {
     const w = this.renderer.domElement.clientWidth;
     const h = this.renderer.domElement.clientHeight;
 
-    // Room labels
+    // Room labels (1인칭 모드에서는 시야 방해 없도록 자동 숨김)
     for (const { item, el } of this.labelEls) {
-      if (!this.options.showLabels) {
+      if (!this.options.showLabels || this.options.fpMode) {
         el.style.opacity = "0";
         continue;
       }
@@ -1626,7 +1732,7 @@ class Trivien3DApp {
 
     // Structural load-bearing wall & protruding pillar labels
     for (const { item, el } of this.structLabelEls) {
-      if (!this.options.showStructural) {
+      if (!this.options.showStructural || this.options.fpMode) {
         el.style.opacity = "0";
         continue;
       }
@@ -1706,9 +1812,41 @@ class Trivien3DApp {
     const prevBp = this.options.blueprintOpacity;
     const prevMeas = this.options.measureMode;
     const prevStruct = this.options.showStructural;
+    const prevFP = this.options.fpMode;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
+
+    // 1인칭 사람 눈높이 모드 진입/해제 처리
+    if (prevFP !== this.options.fpMode) {
+      if (this.options.fpMode) {
+        this.prevOrbitPos.copy(this.camera.position);
+        this.prevOrbitTarget.copy(this.controls.target);
+        this.prevWallModeBeforeFP = prevWall;
+        this.options.wallMode = "full";
+        this.controls.enabled = false;
+        this.animatingCamera = false;
+        this.camera.fov = 64;
+        this.camera.updateProjectionMatrix();
+        this.teleportFP("living");
+        this.rebuildShell();
+        this.rebuildEditableItems();
+        this.renderer.domElement.style.cursor = "grab";
+        return;
+      } else {
+        this.options.wallMode = this.prevWallModeBeforeFP || "cutaway";
+        this.fpMove = { forward: false, back: false, left: false, right: false };
+        this.controls.enabled = true;
+        this.camera.fov = 42;
+        this.camera.updateProjectionMatrix();
+        this.camera.position.copy(this.prevOrbitPos);
+        this.controls.target.copy(this.prevOrbitTarget);
+        this.controls.update();
+        this.rebuildShell();
+        this.rebuildEditableItems();
+      }
+    }
+
     if (prevFlip !== this.options.flippedV || prevWall !== this.options.wallMode || prevStruct !== this.options.showStructural) {
       this.rebuildShell();
       this.rebuildEditableItems();
@@ -1718,7 +1856,8 @@ class Trivien3DApp {
     }
     if (prevFlip !== this.options.flippedV) {
       this.clearMeasure();
-      this.setPreset(this.options.activePreset || "overview");
+      if (this.options.fpMode) this.teleportFP("living");
+      else this.setPreset(this.options.activePreset || "overview");
     }
     if (prevMeas !== this.options.measureMode) {
       if (!this.options.measureMode) this.clearMeasure();
@@ -1742,16 +1881,59 @@ class Trivien3DApp {
   }
 
   startLoop() {
+    const lookTarget = new THREE.Vector3();
     const tick = (now) => {
       this.rafId = requestAnimationFrame(tick);
-      if (this.animatingCamera) {
-        const t = Math.min(1, (now - this.camStartTime) / this.camDuration);
-        const ease = 1 - Math.pow(1 - t, 3);
-        this.camera.position.lerpVectors(this.camFromPos, this.camToPos, ease);
-        this.controls.target.lerpVectors(this.camFromTarget, this.camToTarget, ease);
-        if (t >= 1) this.animatingCamera = false;
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+      this.lastFrameTime = now;
+
+      if (this.options.fpMode) {
+        const speed = 2.4 * dt;
+        const fwdX = -Math.sin(this.fpYaw);
+        const fwdZ = -Math.cos(this.fpYaw);
+        const rgtX = Math.cos(this.fpYaw);
+        const rgtZ = -Math.sin(this.fpYaw);
+
+        if (this.fpMove.forward) {
+          this.fpPos.x += fwdX * speed;
+          this.fpPos.z += fwdZ * speed;
+        }
+        if (this.fpMove.back) {
+          this.fpPos.x -= fwdX * speed;
+          this.fpPos.z -= fwdZ * speed;
+        }
+        if (this.fpMove.right) {
+          this.fpPos.x += rgtX * speed;
+          this.fpPos.z += rgtZ * speed;
+        }
+        if (this.fpMove.left) {
+          this.fpPos.x -= rgtX * speed;
+          this.fpPos.z -= rgtZ * speed;
+        }
+        // Keep eye inside apartment bounds
+        this.fpPos.x = Math.max(-5.3, Math.min(5.3, this.fpPos.x));
+        this.fpPos.z = Math.max(-5.0, Math.min(5.0, this.fpPos.z));
+        this.fpPos.y = this.options.fpEyeHeight || 1.65;
+
+        const cosP = Math.cos(this.fpPitch);
+        const dirX = -Math.sin(this.fpYaw) * cosP;
+        const dirY = Math.sin(this.fpPitch);
+        const dirZ = -Math.cos(this.fpYaw) * cosP;
+
+        this.camera.position.copy(this.fpPos);
+        lookTarget.set(this.fpPos.x + dirX, this.fpPos.y + dirY, this.fpPos.z + dirZ);
+        this.camera.lookAt(lookTarget);
+      } else {
+        if (this.animatingCamera) {
+          const t = Math.min(1, (now - this.camStartTime) / this.camDuration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          this.camera.position.lerpVectors(this.camFromPos, this.camToPos, ease);
+          this.controls.target.lerpVectors(this.camFromTarget, this.camToTarget, ease);
+          if (t >= 1) this.animatingCamera = false;
+        }
+        this.controls.update();
       }
-      this.controls.update();
+
       this.renderer.render(this.scene, this.camera);
       this.updateLabels();
     };
@@ -1779,6 +1961,9 @@ window.Trivien3DViewer = {
   deleteSelected: () => instance.deleteSelected(),
   deleteItemById: (id) => instance.deleteItemById(id),
   clearMeasure: () => instance.clearMeasure(),
+  teleportFP: (spotKey) => instance.teleportFP(spotKey),
+  setFPMove: (dir, active) => instance.setFPMove(dir, active),
+  setFPEyeHeight: (m) => instance.setFPEyeHeight(m),
   createDefaultItems,
   ITEM_TEMPLATES,
   COLOR_PRESETS,
