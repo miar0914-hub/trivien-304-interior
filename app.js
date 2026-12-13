@@ -2812,8 +2812,9 @@
           <label class="field-label">시작 구성 선택</label>
           <select id="ndBase" class="select">
             <option value="clone">현재 가안 그대로 복사해서 시작</option>
-            <option value="A">304호 기본 A안 (안방벽 TV + 슬라이드 중문)</option>
-            <option value="B">304호 기본 B안 (기둥사이 TV + 슬라이드 중문)</option>
+            <option value="A">304호 기본 A안 (안방벽 TV + 주방 확장)</option>
+            <option value="B">304호 기본 B안 (기둥사이 TV + 주방 확장)</option>
+            <option value="C">304호 기본 C안 (주방 베란다 유지 + RF85 뚱냉)</option>
             <option value="empty">빈 집 (고정 벽체만 두고 직접 배치)</option>
           </select>
         </div>
@@ -2836,6 +2837,10 @@
             } else if (base === "B") {
               items = window.Trivien3DViewer.createDefaultItems("B", "sliding");
               baseTemplate = "B";
+              baseDoor = "sliding";
+            } else if (base === "C") {
+              items = window.Trivien3DViewer.createDefaultItems("C", "sliding");
+              baseTemplate = "C";
               baseDoor = "sliding";
             }
             const now = new Date().toISOString();

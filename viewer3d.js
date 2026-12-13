@@ -398,7 +398,7 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
     }
   ];
 
-  if (livingLayout === "A") {
+  if (livingLayout === "A" || livingLayout === "C") {
     items.push(
       {
         id: "it-tv",
@@ -485,6 +485,97 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         y: 0,
         rotY: 180,
         color: "#8D8A84",
+        finish: "matte"
+      }
+    );
+  }
+
+  // C안: 원본 도면 기준 주방 베란다 유지(폭 117cm × 길이 270cm) + 삼성 비스포크 뚱냉 RF85A91033Y (91.2×93×185.3cm) 실측 배치!
+  if (livingLayout === "C") {
+    const sink = items.find((x) => x.id === "it-kitchen-sink");
+    if (sink) {
+      sink.x = pxToX(498);
+      sink.w = 2.95;
+    }
+    const dining = items.find((x) => x.id === "it-dining");
+    if (dining) {
+      dining.x = pxToX(496);
+      dining.z = pyToZ(448);
+    }
+    const part = items.find((x) => x.id === "it-partition");
+    if (part) {
+      part.x = pxToX(510);
+      part.w = 2.95;
+      part.d = 0.56;
+    }
+    const fridge = items.find((x) => x.id === "it-fridge");
+    if (fridge) {
+      fridge.label = "삼성 비스포크 뚱냉 RF85A91033Y (91×93×185)";
+      fridge.x = pxToX(594.5);
+      fridge.z = pyToZ(462.5);
+      fridge.w = 0.91;
+      fridge.d = 0.93;
+      fridge.h = 1.85;
+      fridge.rotY = 180;
+      fridge.color = "#E8E3DA";
+      fridge.finish = "satin";
+    }
+    items.push(
+      {
+        id: "it-kb-floor",
+        label: "주방 발코니 타일 바닥 (폭 117cm)",
+        kind: "box",
+        x: pxToX(594.5),
+        z: pyToZ(428),
+        w: 1.12,
+        d: 2.84,
+        h: 0.03,
+        y: 0,
+        rotY: 0,
+        color: "#C9C6C0",
+        finish: "matte",
+        locked: true
+      },
+      {
+        id: "it-kb-door",
+        label: "주방↔발코니 분합창 (2짝 슬라이딩)",
+        kind: "door_sliding",
+        x: pxToX(571),
+        z: pyToZ(428),
+        w: 0.12,
+        d: 2.8,
+        h: 2.12,
+        y: 0,
+        rotY: 0,
+        color: "#E8E4DC",
+        finish: "satin"
+      },
+      {
+        id: "it-kb-southwall",
+        label: "주방 발코니↔침실2 경계벽",
+        kind: "wall",
+        x: pxToX(594.5),
+        z: pyToZ(486),
+        w: 1.16,
+        d: 0.14,
+        h: 2.25,
+        y: 0,
+        rotY: 0,
+        color: "#ECE6DC",
+        finish: "matte"
+      },
+      {
+        id: "it-kb-boiler",
+        label: "주방 발코니 보일러·배관존",
+        kind: "box",
+        x: pxToX(595),
+        z: pyToZ(381),
+        w: 0.72,
+        d: 0.42,
+        h: 1.95,
+        y: 0,
+        rotY: 0,
+        color: "#DDD8CE",
         finish: "matte"
       }
     );
@@ -2382,6 +2473,31 @@ class Trivien3DApp {
       case "floating_cab": {
         this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
         this.addBox(grp, w * 0.72, 0.03, d * 0.9, 0, -0.02, 0, matGlow, false, false);
+        break;
+      }
+      case "appliance": {
+        // 삼성 비스포크 4도어 냉장고 디테일 (정면 4도어 분할선 + 매립 핸들 + 동선체크 시 90° 양문 개폐 가이드!)
+        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
+        if (h >= 1.4 && w >= 0.7) {
+          const seamMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.5 });
+          const frontZ = fz * (d / 2 + 0.006);
+          this.addBox(grp, 0.016, h * 0.96, 0.012, 0, h * 0.5, frontZ, seamMat, false, false);
+          this.addBox(grp, w * 0.96, 0.028, 0.014, 0, h * 0.44, frontZ, seamMat, false, false);
+          this.addBox(grp, w * 0.98, 0.05, 0.012, 0, 0.025, frontZ, seamMat, false, false);
+          if (this.options.showFlow) {
+            const doorR = w * 0.48;
+            const swingMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
+            const swingEdgeMat = new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+            const swingBox = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, doorR), swingMat);
+            swingBox.rotation.x = -Math.PI / 2;
+            swingBox.position.set(0, 0.032, fz * (d / 2 + doorR / 2));
+            grp.add(swingBox);
+            const frontLine = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, 0.03), swingEdgeMat);
+            frontLine.rotation.x = -Math.PI / 2;
+            frontLine.position.set(0, 0.035, fz * (d / 2 + doorR));
+            grp.add(frontLine);
+          }
+        }
         break;
       }
       case "washer": {
