@@ -3267,22 +3267,87 @@ class Trivien3DApp {
         fTip.position.set(sinkX, h + 0.268, fauZ + fz * 0.185);
         grp.add(fTip);
 
-        // 화이트 무광 상부장 + 4000K 상부장 하부 LED 간접등 + 빌트인 후드 (전체벽/1인칭 시점 표시!)
-        if (wallH >= 1.9) {
+        // 화이트 무광 상부장 + 미드웨이 타일 + 4000K 하부 LED 간접등 + 매립 후드 + 여닫이 도어 개폐 (조감도·1인칭 모두 표시!)
+        if (wallH >= 1.0) {
           const upY0 = 1.5;
-          const upH = Math.min(0.76, wallH - upY0);
-          const upD = Math.min(0.35, d * 0.58);
+          const upH = 0.74; // 바닥 150cm ~ 224cm (천장 228cm 맞춤!)
+          const upD = Math.min(0.36, d * 0.6);
           const upZ = -fz * (d / 2 - upD / 2);
-          this.addBox(grp, w, upH, upD, 0, upY0 + upH / 2, upZ, upperMat, false, true);
-          // 상부장 도어 라인
-          for (let i = 1; i < doors; i++) {
-            const dx = -w / 2 + (w * i) / doors;
-            this.addBox(grp, 0.006, upH - 0.02, 0.006, dx, upY0 + upH / 2, upZ + fz * (upD / 2 + 0.002), new THREE.MeshStandardMaterial({ color: 0xd6d0c6 }), false, false);
+          const backZ = -fz * (d / 2 - 0.01);
+          const sign = fz; // 북측 주방벽 → 주방 실내(+Z * fz) 정면!
+
+          // 1) 주방 미드웨이 포세린 타일 백스플래시 (상판 88cm ~ 상부장 하단 150cm)
+          const midH = upY0 - h;
+          const midTex = this.options.texturesOn ? this.getScaledTex("stoneFloor", w / 1.15, midH / 1.15) : null;
+          const midMat = new THREE.MeshStandardMaterial({
+            color: midTex ? 0xfaf7f2 : 0xefeae2,
+            map: midTex || null,
+            bumpMap: midTex || null,
+            bumpScale: midTex ? 0.008 : 0,
+            roughness: 0.48
+          });
+          this.addBox(grp, w, midH, 0.018, 0, h + midH / 2, backZ, midMat, false, true);
+
+          // 2) 상부장 몸통 (후면·좌·우·상·하) + 내부 선반 + 식기 포인트
+          const t = 0.022;
+          const doorT = 0.02;
+          const bodyD = upD - doorT;
+          const bodyZ = upZ - sign * (doorT / 2);
+          const innerMat = new THREE.MeshStandardMaterial({ color: 0xeae3d8, roughness: 0.78 });
+          const dishMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22 });
+          this.addBox(grp, w, upH, t, 0, upY0 + upH / 2, bodyZ - sign * (bodyD / 2 - t / 2), upperMat, false, true);
+          this.addBox(grp, t, upH, bodyD, -w / 2 + t / 2, upY0 + upH / 2, bodyZ, upperMat, true, true);
+          this.addBox(grp, t, upH, bodyD, w / 2 - t / 2, upY0 + upH / 2, bodyZ, upperMat, true, true);
+          this.addBox(grp, w, t, bodyD, 0, upY0 + upH - t / 2, bodyZ, upperMat, true, true);
+          this.addBox(grp, w, t, bodyD, 0, upY0 + t / 2, bodyZ, upperMat, false, true);
+          // 내부 선반 + 접시·머그컵 소품 (문을 열면 보임!)
+          this.addBox(grp, w - t * 2, 0.018, bodyD - t * 1.4, 0, upY0 + upH * 0.48, bodyZ, innerMat, false, false);
+          for (let di = 0; di < 3; di++) {
+            const px = w * (0.08 + di * 0.12);
+            const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.045, 16), dishMat);
+            plate.position.set(px, upY0 + t + 0.024, bodyZ);
+            grp.add(plate);
+            const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.085, 12), dishMat);
+            mug.position.set(px - 0.05, upY0 + upH * 0.48 + 0.052, bodyZ);
+            grp.add(mug);
           }
-          // 상부장 하부 4000K LED 간접등 라인
-          this.addBox(grp, w - 0.08, 0.016, 0.025, 0, upY0 - 0.008, upZ - fz * (upD * 0.25), matGlow, false, false);
-          // 인덕션 위 빌트인 매립 후드 흡입구
-          this.addBox(grp, 0.64, 0.024, upD * 0.85, indX, upY0 - 0.012, upZ, steelMat, false, false);
+
+          // 3) 상부장 핸들리스 여닫이 도어 (E/F/클릭 · 🗄️ 가구문 연동 개폐!)
+          const upDoorId = `${item.id}-upper`;
+          const isUpOpen = this.furnitureOpenMap.has(upDoorId) ? this.furnitureOpenMap.get(upDoorId) : !!this.options.furnDoorsOpen;
+          const upPanels = [];
+          const upDoors = Math.max(4, Math.min(6, Math.round(w / 0.52)));
+          const slotW = w / upDoors;
+          const doorZ = upZ + sign * (upD / 2 - doorT / 2);
+          for (let i = 0; i < upDoors; i++) {
+            const isRightHinge = i % 2 === 1;
+            const leftEdge = -w / 2 + i * slotW;
+            const pw = slotW - 0.008;
+            const pivot = new THREE.Group();
+            pivot.position.set(isRightHinge ? leftEdge + slotW - 0.004 : leftEdge + 0.004, upY0 + upH / 2, doorZ);
+            const leafOffX = isRightHinge ? -pw / 2 : pw / 2;
+            const leaf = this.addBox(pivot, pw, upH - 0.01, doorT, leafOffX, 0, 0, upperMat, true, true);
+            leaf.userData.furnDoorId = upDoorId;
+            // 미세 핑거풀 하단 그루브 라인
+            this.addBox(pivot, pw - 0.01, 0.006, 0.004, leafOffX, -upH / 2 + 0.016, sign * (doorT / 2 + 0.002), new THREE.MeshStandardMaterial({ color: 0xd8d2c8 }), false, false);
+            const openRotY = (isRightHinge ? 1 : -1) * sign * 1.45;
+            pivot.rotation.y = isUpOpen ? openRotY : 0;
+            grp.add(pivot);
+            upPanels.push({ pivot, openRotY });
+          }
+          this.furnitureDoorControllers.push({
+            id: upDoorId,
+            name: "주방 상부장",
+            isOpen: isUpOpen,
+            progress: isUpOpen ? 1 : 0,
+            panels: upPanels,
+            drawers: []
+          });
+
+          // 4) 상부장 하부 4000K LED 간접등 라인 + 인덕션 위 빌트인 매립 후드
+          this.addBox(grp, w - 0.08, 0.016, 0.025, 0, upY0 - 0.008, upZ - sign * (upD * 0.25), matGlow, false, false);
+          this.addBox(grp, 0.66, 0.026, upD * 0.86, indX, upY0 - 0.013, upZ, steelMat, false, false);
+          this.addBox(grp, 0.52, 0.008, upD * 0.56, indX, upY0 - 0.027, upZ, sinkInnerMat, false, false);
         }
         break;
       }
