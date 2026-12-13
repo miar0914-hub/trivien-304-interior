@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="stylesheet" href="styles.css?v=42" />
   <script type="importmap">
   {
     "imports": {
@@ -156,6 +156,7 @@
               <button class="v3d-seg-btn" data-light="night" type="button">🌙 저녁등</button>
             </div>
             <div class="v3d-mini-actions">
+              <button id="v3dSunPanelBtn" class="layer-chip active" type="button" title="221동 304호 시간대·계절별 태양 채광 및 바깥 전망">☀️ 221동 채광·전망</button>
               <button id="v3dCollisionBtn" class="layer-chip active" type="button" title="벽·가구 침범 방지 (반 이상 밀면 옆방 통과)">🛡️ 충돌방지</button>
               <button id="v3dDoorsBtn" class="layer-chip active" type="button" title="전체 문 열기/닫기 (조감도·사람시점에서 문 직접 클릭 가능)">🚪 문 열림</button>
               <button id="v3dFlowBtn" class="layer-chip" type="button" title="문 회전반경 간섭 및 생활 동선 체크">🧭 동선체크</button>
@@ -165,6 +166,31 @@
               <button id="v3dFlipVBtn" class="layer-chip active" type="button">↕️ 상하반전</button>
               <button id="v3dLabelBtn" class="layer-chip active" type="button">🏷️ 공간명</button>
               <button id="v3dListToggleBtn" class="layer-chip" type="button">📋 목록</button>
+            </div>
+          </div>
+
+          <!-- ☀️ 창원 트리비앙 221동 304호(3층) 실시간 채광 · 태양 궤적 · 바깥 전망 시뮬레이터 -->
+          <div id="v3dSunBar" class="v3d-sun-bar">
+            <div class="v3d-sun-row">
+              <span class="v3d-sun-title">☀️ 221동 304호(3층) 채광</span>
+              <div class="v3d-seg" id="v3dSeasonSeg">
+                <button class="v3d-seg-btn active" data-season="spring" type="button">🌸 봄·가을</button>
+                <button class="v3d-seg-btn" data-season="summer" type="button">☀️ 여름(하지)</button>
+                <button class="v3d-seg-btn" data-season="winter" type="button">❄️ 겨울(동지)</button>
+              </div>
+              <select id="v3dBearingSelect" class="select v3d-bearing-select" title="거실 창문 기준 향">
+                <option value="215" selected>🧭 남서향 (221동 기본)</option>
+                <option value="180">🧭 정남향 (180°)</option>
+                <option value="135">🧭 남동향 (135°)</option>
+                <option value="90">🧭 동향 (90°)</option>
+                <option value="270">🧭 서향 (270°)</option>
+              </select>
+              <button id="v3dExteriorBtn" class="layer-chip active" type="button" title="트리비앙 221동 3층 조경수·인접동·창원 산 능선 바깥전망">🌳 3층 바깥전망</button>
+            </div>
+            <div class="v3d-sun-row">
+              <button id="v3dSunPlayBtn" class="btn btn-accent btn-sm" type="button">▶ 하루 채광 재생</button>
+              <input id="v3dSunSlider" class="v3d-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" />
+              <span id="v3dSunReadout" class="v3d-sun-readout">☀️ 14:30 · 고도 44° · 남서(225°)</span>
             </div>
           </div>
 
@@ -263,6 +289,8 @@
             </div>
             <div class="v3d-fs-group">
               <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
+              <button id="v3dFsExteriorBtn" class="v3d-fs-pill active" type="button" title="221동 3층 바깥전망 ON/OFF">🌳 전망</button>
+              <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">☀️ 하루채광</button>
               <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
               <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
               <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
@@ -648,9 +676,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=41"></script>
-  <script src="data-defaults.js?v=41"></script>
-  <script type="module" src="viewer3d.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="firebase-config.js?v=42"></script>
+  <script src="data-defaults.js?v=42"></script>
+  <script type="module" src="viewer3d.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>

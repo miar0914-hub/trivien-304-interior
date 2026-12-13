@@ -41,6 +41,33 @@ function resolveColorHex(val) {
 const ROOM_WALL_LINES_X = [187, 207, 255, 378, 387, 428, 450, 502, 526, 618];
 const ROOM_WALL_LINES_Y = [179, 237, 272, 295, 307, 370, 448, 486, 503, 592];
 
+// 창원시 성산구 반림동 트리비앙 221동 (위도 35.234°N, 경도 128.672°E, KST UTC+9) 실제 천문 태양 고도/방위 계산
+function computeChangwonSun(hourKST = 13.5, season = "spring") {
+  const latRad = THREE.MathUtils.degToRad(35.234);
+  const declDeg = season === "summer" ? 23.44 : season === "winter" ? -23.44 : 0;
+  const declRad = THREE.MathUtils.degToRad(declDeg);
+  // 창원 경도 128.672°E vs 한국표준시 기준경도 135°E → 약 -25분 시차 (태양 남중 시각 ≈ 12:25 KST)
+  const solarHour = hourKST + (128.672 - 135) / 15;
+  const H = THREE.MathUtils.degToRad((solarHour - 12) * 15);
+
+  const sinAlt = Math.sin(latRad) * Math.sin(declRad) + Math.cos(latRad) * Math.cos(declRad) * Math.cos(H);
+  const altRad = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  const altDeg = THREE.MathUtils.radToDeg(altRad);
+
+  const cosAlt = Math.max(0.0001, Math.cos(altRad));
+  const cosAz = (Math.sin(declRad) - Math.sin(latRad) * sinAlt) / (Math.cos(latRad) * cosAlt);
+  let azDeg = THREE.MathUtils.radToDeg(Math.acos(Math.max(-1, Math.min(1, cosAz))));
+  if (Math.sin(H) > 0) azDeg = 360 - azDeg; // 오후(서쪽)
+
+  return { altDeg, azDeg, altRad };
+}
+
+function compassLabelKR(deg) {
+  const dirs = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return dirs[idx];
+}
+
 const LIGHTING_PRESETS = {
   day: { bg: "#F3EFE8", sunPos: [-7, 13, 8], sunColor: 0xfff7ea, sunInt: 1.15, hemiInt: 0.88, fillInt: 0.42, exposure: 1.06, moodOn: false },
   morning: { bg: "#F6EFE6", sunPos: [11, 7.5, -6], sunColor: 0xffdfb8, sunInt: 1.25, hemiInt: 0.72, fillInt: 0.3, exposure: 1.02, moodOn: false },
@@ -485,6 +512,12 @@ class Trivien3DApp {
     this.measureGroup = null;
     this.flowGroup = null;
     this.moodLightsGroup = null;
+    this.studioGroundGroup = null;
+    this.exteriorGroup = null;
+    this.sunVisualGroup = null;
+    this.sunOrbMesh = null;
+    this.sunArcLine = null;
+    this.skyDomeMat = null;
     this.wallColliders = []; // 고정 건축 벽체 AABB 충돌 박스 목록
     this.doorControllers = []; // 개폐 애니메이션 + 문 간섭 체크용 여닫이 문 목록
     this.slidingDoorControllers = []; // 3연동 슬라이드 중문 부드러운 개폐 애니메이션 목록
@@ -518,6 +551,10 @@ class Trivien3DApp {
       dropCeilingOn: false, // 시스템에어컨 단내림(212cm) 체감 시뮬레이션
       ortho2D: false, // 진짜 CAD 2D 직교 평면 투영
       lighting: "day", // day | morning | sunset | night
+      sunHour: 14.5, // 창원 221동 실시간 태양 시각 (KST 6.0 ~ 21.0)
+      sunSeason: "spring", // spring(봄·가을) | summer(여름 하지) | winter(겨울 동지)
+      livingBearing: 215, // 221동 거실 창 기준 향 (215° 남서향 기본 / 180 남 / 135 남동 / 90 동 / 270 서)
+      showExterior: true, // 221동 3층 실제 바깥전망 (조경수·중앙공원·인접동·창원 산 능선·하늘·태양)
       collisionOn: true, // 벽·가구 침범 방지 (반 이상 밀면 옆방 통과)
       doorsOpen: true, // 전체 문 열림/닫힘 상태
       showFlowCheck: false, // 문 회전반경 간섭 + 생활 동선 체크 오버레이
@@ -564,7 +601,7 @@ class Trivien3DApp {
     this.fpRadarDot = null;
     this.fpRadarCone = null;
 
-    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null, onFlowStatus: null, onDoorToggle: null, onFPLockChange: null };
+    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null, onFlowStatus: null, onDoorToggle: null, onFPLockChange: null, onSunUpdate: null };
     this.labelEls = [];
     this.structLabelEls = [];
 
@@ -584,6 +621,7 @@ class Trivien3DApp {
     if (callbacks.onFlowStatus) this.callbacks.onFlowStatus = callbacks.onFlowStatus;
     if (callbacks.onDoorToggle) this.callbacks.onDoorToggle = callbacks.onDoorToggle;
     if (callbacks.onFPLockChange) this.callbacks.onFPLockChange = callbacks.onFPLockChange;
+    if (callbacks.onSunUpdate) this.callbacks.onSunUpdate = callbacks.onSunUpdate;
     if (!containerEl) return;
 
     if (this.mounted && this.container === containerEl) {
@@ -600,7 +638,7 @@ class Trivien3DApp {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#F3EFE8");
 
-    this.perspCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 80);
+    this.perspCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 280);
     this.perspCamera.position.set(...CAMERA_PRESETS.overview.pos);
 
     const aspect = w / h;
@@ -647,9 +685,11 @@ class Trivien3DApp {
     this.setupLights();
     this.setupGround();
     this.setupBlueprintUnderlay();
+    this.rebuildExterior();
     this.rebuildShell();
     this.rebuildEditableItems();
     this.buildLabels();
+    this.applySolarState();
 
     window.addEventListener("resize", this._onResize);
     this.mounted = true;
@@ -666,8 +706,8 @@ class Trivien3DApp {
     sun.shadow.mapSize.width = 2048;
     sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 36;
-    const d = 10;
+    sun.shadow.camera.far = 65;
+    const d = 12;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -679,23 +719,307 @@ class Trivien3DApp {
     this.fillLight = new THREE.DirectionalLight(0xeef4ff, 0.42);
     this.fillLight.position.set(9, 8, -7);
     this.scene.add(this.fillLight);
+  }
 
-    this.applyLightingPreset(this.options.lighting || "day");
+  // 나침반 방위각(북0°·동90°·남180°·서270°) → 304호 3D 월드 단위벡터 변환
+  compassToWorldDir(azDeg) {
+    const fz = this.options.flippedV ? -1 : 1;
+    const delta = THREE.MathUtils.degToRad(azDeg - (this.options.livingBearing || 215));
+    return {
+      x: -Math.cos(delta),
+      z: Math.sin(delta) * fz
+    };
+  }
+
+  // 창원 트리비앙 221동 실시간 태양 위치·채광·하늘색·태양 궤적 아크 업데이트!
+  applySolarState() {
+    if (!this.scene || !this.sunLight) return;
+    const hour = Number(this.options.sunHour ?? 14.5);
+    const season = this.options.sunSeason || "spring";
+    const { altDeg, azDeg, altRad } = computeChangwonSun(hour, season);
+    const dir = this.compassToWorldDir(azDeg);
+
+    const isNight = altDeg <= 0.5;
+    const isGolden = !isNight && altDeg < 18;
+    const sunDist = 26;
+    const horiz = Math.cos(Math.max(0.06, altRad)) * sunDist;
+    const sx = dir.x * horiz;
+    const sy = Math.max(2.2, Math.sin(Math.max(0.06, altRad)) * sunDist);
+    const sz = dir.z * horiz;
+
+    let skyHex = "#BFDDF7";
+    let sunHex = 0xfff7e8;
+    let sunInt = 1.25;
+    let hemiInt = 0.85;
+    let fillInt = 0.4;
+    let exposure = 1.06;
+
+    if (isNight) {
+      skyHex = "#151D30";
+      sunHex = 0x6f8bb8;
+      sunInt = 0.18;
+      hemiInt = 0.24;
+      fillInt = 0.12;
+      exposure = 0.96;
+    } else if (isGolden) {
+      const t = Math.max(0, Math.min(1, altDeg / 18));
+      skyHex = t < 0.45 ? "#E9A984" : "#E8C9A6";
+      sunHex = t < 0.45 ? 0xff9b54 : 0xffbe7b;
+      sunInt = 0.72 + t * 0.58;
+      hemiInt = 0.46 + t * 0.34;
+      fillInt = 0.22 + t * 0.15;
+      exposure = 1.0 + t * 0.05;
+    } else {
+      const t = Math.min(1, (altDeg - 18) / 45);
+      skyHex = this.options.showExterior && !this.options.ortho2D ? (t > 0.5 ? "#A9D3F5" : "#C5DFF6") : "#F3EFE8";
+      sunHex = 0xfff8eb;
+      sunInt = 1.15 + t * 0.22;
+      hemiInt = 0.82 + t * 0.12;
+      fillInt = 0.38;
+      exposure = 1.06;
+    }
+
+    const useSkyBg = this.options.showExterior && !this.options.ortho2D;
+    this.scene.background = new THREE.Color(useSkyBg ? skyHex : isNight ? "#1E1C1A" : isGolden ? "#ECE2D6" : "#F3EFE8");
+    if (this.scene.fog) {
+      this.scene.fog.color.set(useSkyBg ? skyHex : "#F3EFE8");
+    }
+
+    this.sunLight.position.set(sx, sy, sz);
+    this.sunLight.color.setHex(sunHex);
+    this.sunLight.intensity = sunInt;
+    if (this.hemiLight) {
+      this.hemiLight.color.set(isNight ? 0x6882b0 : isGolden ? 0xffe2be : 0xfffaf2);
+      this.hemiLight.intensity = hemiInt;
+    }
+    if (this.fillLight) this.fillLight.intensity = fillInt;
+    if (this.renderer) this.renderer.toneMappingExposure = exposure;
+    this.rebuildMoodLights(isNight || (isGolden && altDeg < 10));
+
+    // 하늘 위 실제 3D 태양 구슬 & 하루 태양 궤적 아크 업데이트
+    this.updateSunVisual(sx, sy, sz, altDeg, sunHex, isNight);
+
+    if (this.callbacks.onSunUpdate) {
+      const hh = Math.floor(hour);
+      const mm = Math.round((hour - hh) * 60);
+      this.callbacks.onSunUpdate({
+        hour,
+        timeLabel: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+        season,
+        altDeg: Math.round(altDeg),
+        azDeg: Math.round(azDeg),
+        compassKR: compassLabelKR(azDeg),
+        livingBearing: this.options.livingBearing,
+        isNight,
+        isGolden
+      });
+    }
+  }
+
+  updateSunVisual(sx, sy, sz, altDeg, sunHex, isNight) {
+    this.disposeGroup(this.sunVisualGroup);
+    if (!this.scene || this.options.ortho2D) return;
+    const g = new THREE.Group();
+    this.sunVisualGroup = g;
+
+    // 1) 하늘 위 빛나는 태양 구슬 (멀리 배치해 1인칭 창밖에서도 실제 해가 보임!)
+    if (!isNight) {
+      const scaleFar = 3.2;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6, 20, 16),
+        new THREE.MeshBasicMaterial({ color: sunHex })
+      );
+      orb.position.set(sx * scaleFar, Math.max(3, sy * scaleFar), sz * scaleFar);
+      g.add(orb);
+
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(4.4, 18, 14),
+        new THREE.MeshBasicMaterial({ color: sunHex, transparent: true, opacity: 0.24 })
+      );
+      halo.position.copy(orb.position);
+      g.add(halo);
+    }
+
+    // 2) 조감도에서 한눈에 보이는 오늘의 태양 궤적 아크 + 현재 해 마커 (1인칭에서는 시야 방해 없게 숨김)
+    if (!this.options.fpMode) {
+      const arcPts = [];
+      const arcR = 11.2;
+      for (let h = 5.5; h <= 19.5; h += 0.35) {
+        const s = computeChangwonSun(h, this.options.sunSeason || "spring");
+        if (s.altDeg <= 0) continue;
+        const d = this.compassToWorldDir(s.azDeg);
+        const hr = Math.cos(s.altRad) * arcR;
+        arcPts.push(new THREE.Vector3(d.x * hr, Math.sin(s.altRad) * arcR, d.z * hr));
+      }
+      if (arcPts.length >= 2) {
+        const arcCurve = new THREE.CatmullRomCurve3(arcPts);
+        const arcTube = new THREE.Mesh(
+          new THREE.TubeGeometry(arcCurve, 40, 0.055, 6, false),
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72 })
+        );
+        g.add(arcTube);
+      }
+
+      // 현재 시각 태양 위치 인디케이터 (아크 위 황금 구슬 + 채광 방향선)
+      if (!isNight) {
+        const cur = computeChangwonSun(this.options.sunHour ?? 14.5, this.options.sunSeason || "spring");
+        const cd = this.compassToWorldDir(cur.azDeg);
+        const chr = Math.cos(cur.altRad) * arcR;
+        const px = cd.x * chr;
+        const py = Math.sin(cur.altRad) * arcR;
+        const pz = cd.z * chr;
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 16, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffb703 })
+        );
+        marker.position.set(px, py, pz);
+        g.add(marker);
+
+        const rayGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(px, py, pz),
+          new THREE.Vector3(0, 0.2, 0)
+        ]);
+        g.add(new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.48 })));
+      }
+    }
+
+    this.scene.add(g);
+  }
+
+  // 창원 성산구 반림동 트리비앙 221동 304호(3층 높이 ≈ 지상 7.5m) 실제 단지 주변 전망 환경!
+  rebuildExterior() {
+    this.disposeGroup(this.exteriorGroup);
+    if (!this.scene) return;
+    const show = this.options.showExterior && !this.options.ortho2D;
+    if (this.studioGroundGroup) this.studioGroundGroup.visible = !show;
+    if (!show) {
+      this.scene.fog = null;
+      return;
+    }
+
+    this.scene.fog = new THREE.FogExp2(0xc5dff6, 0.0052);
+    const g = new THREE.Group();
+    this.exteriorGroup = g;
+    const groundY = -7.5; // 304호(3층) 바닥 y=0 기준 → 단지 지상 바닥은 약 7.5m 아래!
+
+    // 1) 221동 3층 하부 구조체 슬래브 & 아래층(1~2층) 외벽 (공중에 뜬 느낌 방지)
+    const lowerWallMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.88 });
+    const unitB = this.rectBounds(187, 179, 618, 592);
+    this.addBox(g, unitB.w + 0.12, 7.42, unitB.d + 0.12, unitB.cx, -3.77, unitB.cz, lowerWallMat, false, true);
+
+    // 2) 트리비앙 단지 지상 녹지 대지 & 산책로
+    const lawn = new THREE.Mesh(
+      new THREE.CircleGeometry(155, 48),
+      new THREE.MeshStandardMaterial({ color: 0x8ea97a, roughness: 0.96 })
+    );
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = groundY;
+    lawn.receiveShadow = true;
+    g.add(lawn);
+
+    // 단지 중앙 산책로 & 광장 포장 (거실·전실 앞 단지 공원길)
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xcbc4b8, roughness: 0.92 });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 110), pathMat);
+    p1.rotation.x = -Math.PI / 2;
+    p1.position.set(-18, groundY + 0.04, 0);
+    g.add(p1);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(110, 4.8), pathMat);
+    p2.rotation.x = -Math.PI / 2;
+    p2.position.set(10, groundY + 0.04, 24);
+    g.add(p2);
+
+    // 3) 3층 창문 눈높이에 걸리는 트리비앙 단지 조경수 (느티나무·소나무·벚나무 수관 뷰!)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5340, roughness: 0.9 });
+    const crownMats = [
+      new THREE.MeshStandardMaterial({ color: 0x4f7d46, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ color: 0x5f8f50, roughness: 0.85 }),
+      new THREE.MeshStandardMaterial({ color: 0x3e6b3a, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x739c58, roughness: 0.84 })
+    ];
+    const treeCoords = [
+      // 거실·안방 앞쪽(서측 -X) 3층 초록 나무 뷰 (창 양옆을 액자처럼 감싸고 중앙으로는 앞동·하늘·산 능선이 시원하게 보이도록 배치!)
+      [-13.5, -7.8, 8.2, 2.5], [-14.8, 6.2, 8.6, 2.7], [-12.5, 12.0, 8.0, 2.4],
+      [-22.5, -11.5, 9.2, 3.0], [-24.0, -3.8, 7.6, 2.3], [-23.0, 8.5, 9.0, 2.9],
+      [-16.5, -15.5, 8.4, 2.6], [-17.0, 16.5, 8.6, 2.7],
+      // 주방·침실2 바깥(동측 +X) 단지 중앙공원 녹지
+      [14.0, -6.5, 8.4, 2.6], [15.5, 5.8, 8.8, 2.8], [13.5, 13.8, 8.2, 2.5],
+      [23.0, -10.0, 9.4, 3.1], [24.5, 2.2, 8.4, 2.7], [23.5, 11.5, 8.8, 2.8],
+      // 북·남측 산책로 수목
+      [-4.0, -16.5, 8.2, 2.5], [5.5, -18.0, 8.6, 2.7],
+      [-3.5, 18.0, 8.4, 2.6], [6.5, 18.5, 8.8, 2.8]
+    ];
+    treeCoords.forEach(([tx, tz, totalH, rad], idx) => {
+      const trunkH = totalH * 0.56;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, trunkH, 7), trunkMat);
+      trunk.position.set(tx, groundY + trunkH / 2, tz);
+      g.add(trunk);
+      const cMat = crownMats[idx % crownMats.length];
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), cMat);
+      c1.scale.set(1.05, 0.78, 1.05);
+      c1.position.set(tx, groundY + trunkH + rad * 0.42, tz);
+      g.add(c1);
+    });
+
+    // 4) 창원 트리비앙 실제 주변 인접 아파트 동 (아이보리 외벽 + 테라코타 지붕, 동간거리 약 40~55m)
+    const bldgBodyMat = new THREE.MeshStandardMaterial({ color: 0xebe4d8, roughness: 0.82 });
+    const bldgRoofMat = new THREE.MeshStandardMaterial({ color: 0xb85c42, roughness: 0.72 }); // 트리비앙 특유 테라코타 지붕!
+    const bldgWinMat = new THREE.MeshStandardMaterial({ color: 0x6b8299, roughness: 0.25, metalness: 0.2 });
+
+    const addTrivienBlock = (cx, cz, w, d, floors, rotDeg = 0) => {
+      const bh = floors * 2.85;
+      const blk = new THREE.Group();
+      blk.position.set(cx, groundY, cz);
+      blk.rotation.y = THREE.MathUtils.degToRad(rotDeg);
+      // 본체
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, bh, d), bldgBodyMat);
+      body.position.y = bh / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      blk.add(body);
+      // 테라코타 경사 지붕 캡
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1.6, d + 0.6), bldgRoofMat);
+      roof.position.y = bh + 0.8;
+      blk.add(roof);
+      // 창문 띠 디테일 (층별 유리대)
+      for (let f = 1; f < floors; f += 1) {
+        const fy = f * 2.85 + 1.3;
+        const winFront = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 1.25, d + 0.14), bldgWinMat);
+        winFront.position.y = fy;
+        blk.add(winFront);
+      }
+      g.add(blk);
+    };
+
+    // 카카오 위성지도(kakao-221-sky) 기반 221동 주변 실제 배치 (앞동 211·212동 / 측후면 220·222·227동)
+    addTrivienBlock(-44, -6, 13, 36, 15, 6);   // 211동 방향 (거실 창 밖 ~42m 동간거리)
+    addTrivienBlock(-42, 34, 13, 32, 15, -10); // 212동 방향 (남서측)
+    addTrivienBlock(48, 8, 13, 40, 15, -5);    // 222동/중앙광장 건너편 (~46m)
+    addTrivienBlock(44, -36, 13, 32, 14, 14);  // 227동 방향
+    addTrivienBlock(-4, -44, 36, 13, 15, 18);  // 220동 방향 (북측)
+    addTrivienBlock(4, 48, 38, 13, 15, -8);    // 남측 인접동
+
+    // 5) 원경 창원 산 능선 (비음산 · 정병산 · 불모산 실루엣)
+    const mtnMat = new THREE.MeshBasicMaterial({ color: 0x7b9882, side: THREE.DoubleSide });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 132 + (i % 3) * 10;
+      const mh = 22 + (i % 4) * 9;
+      const mw = 48 + (i % 3) * 14;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(mw, mh, 5), mtnMat);
+      cone.position.set(Math.cos(a) * r, groundY + mh / 2 - 2, Math.sin(a) * r);
+      g.add(cone);
+    }
+
+    this.scene.add(g);
   }
 
   applyLightingPreset(mode = "day") {
     this.options.lighting = mode;
-    const p = LIGHTING_PRESETS[mode] || LIGHTING_PRESETS.day;
-    if (this.scene) this.scene.background = new THREE.Color(p.bg);
-    if (this.sunLight) {
-      this.sunLight.position.set(...p.sunPos);
-      this.sunLight.color.setHex(p.sunColor);
-      this.sunLight.intensity = p.sunInt;
+    const hourMap = { morning: 8.5, day: 13.5, sunset: 17.5, night: 20.5 };
+    if (mode in hourMap) {
+      this.options.sunHour = hourMap[mode];
     }
-    if (this.hemiLight) this.hemiLight.intensity = p.hemiInt;
-    if (this.fillLight) this.fillLight.intensity = p.fillInt;
-    if (this.renderer) this.renderer.toneMappingExposure = p.exposure;
-    this.rebuildMoodLights(p.moodOn);
+    this.applySolarState();
   }
 
   rebuildMoodLights(on) {
@@ -718,16 +1042,19 @@ class Trivien3DApp {
   }
 
   setupGround() {
+    const g = new THREE.Group();
+    this.studioGroundGroup = g;
     const planeMat = new THREE.MeshStandardMaterial({ color: 0xeee9e0, roughness: 0.96 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), planeMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.06;
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    g.add(ground);
 
     const grid = new THREE.GridHelper(28, 56, 0xd4cabd, 0xe5dfd5);
     grid.position.y = -0.054;
-    this.scene.add(grid);
+    g.add(grid);
+    this.scene.add(g);
   }
 
   // Exact 1:1 2D Blueprint Floor Underlay (clean-orig-304.png calibrated to 40px = 1m)
@@ -1159,7 +1486,7 @@ class Trivien3DApp {
     this.scene.add(g);
     this.syncBlueprintTransform();
     this.rebuildCeiling();
-    this.applyLightingPreset(this.options.lighting || "day");
+    this.applySolarState();
   }
 
   // 1인칭 사람 눈높이 모드 전용 실내 천장 (2006년 트리비앙 표준 천장고 228cm · 우물천장 236cm · 시스템에어컨 단내림 212cm 비교!)
@@ -2776,12 +3103,29 @@ class Trivien3DApp {
     const prevLight = this.options.lighting;
     const prevFlow = this.options.showFlowCheck;
     const prevDrop = this.options.dropCeilingOn;
+    const prevHour = this.options.sunHour;
+    const prevSeason = this.options.sunSeason;
+    const prevBearing = this.options.livingBearing;
+    const prevExt = this.options.showExterior;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
 
     if (prevDrop !== this.options.dropCeilingOn && this.options.fpMode) {
       this.rebuildCeiling();
+    }
+    if (prevExt !== this.options.showExterior || prevOrtho !== this.options.ortho2D) {
+      this.rebuildExterior();
+      this.applySolarState();
+    }
+    if (
+      prevHour !== this.options.sunHour ||
+      prevSeason !== this.options.sunSeason ||
+      prevBearing !== this.options.livingBearing ||
+      prevFlip !== this.options.flippedV ||
+      prevFP !== this.options.fpMode
+    ) {
+      this.applySolarState();
     }
 
     if (prevFlow !== this.options.showFlowCheck) {

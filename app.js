@@ -1907,6 +1907,17 @@
                   : "🎮 3D 화면 클릭 → FPS 자유시점 (클릭 없이 마우스 회전 · WASD 이동 · Shift 빠르기 · E/클릭 문열기 · ESC 해제)";
               }
             },
+            onSunUpdate: (sun) => {
+              const out = $("#v3dSunReadout");
+              const sld = $("#v3dSunSlider");
+              if (sld && document.activeElement !== sld) sld.value = String(sun.hour);
+              if (out) {
+                const icon = sun.isNight ? "🌙" : sun.isGolden ? "🌇" : "☀️";
+                out.textContent = sun.isNight
+                  ? `${icon} ${sun.timeLabel} · 야간(실내 무드등)`
+                  : `${icon} ${sun.timeLabel} · 고도 ${sun.altDeg}° · ${sun.compassKR}(${sun.azDeg}°)`;
+              }
+            },
             onContextMenu: (ctx) => open3DContextMenu(ctx)
           });
           syncActiveDraftToViewer(false);
@@ -2202,6 +2213,87 @@
       window.Trivien3DViewer?.setOptions({ snapStep });
       if (v3dSelectedItem) render3DInspector(v3dSelectedItem);
     });
+
+    // ☀️ 창원 트리비앙 221동 304호(3층) 실시간 태양 채광 · 바깥전망 컨트롤
+    let v3dSunTimer = null;
+    function stopSunPlay() {
+      if (v3dSunTimer) {
+        clearInterval(v3dSunTimer);
+        v3dSunTimer = null;
+      }
+      const btn = $("#v3dSunPlayBtn");
+      const fsBtn = $("#v3dFsSunPlayBtn");
+      if (btn) btn.textContent = "▶ 하루 채광 재생";
+      if (fsBtn) {
+        fsBtn.classList.remove("active");
+        fsBtn.textContent = "☀️ 하루채광";
+      }
+    }
+
+    $("#v3dSunPanelBtn")?.addEventListener("click", () => {
+      const bar = $("#v3dSunBar");
+      const btn = $("#v3dSunPanelBtn");
+      if (!bar || !btn) return;
+      const show = bar.style.display === "none";
+      bar.style.display = show ? "flex" : "none";
+      btn.classList.toggle("active", show);
+    });
+
+    $("#v3dSeasonSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-season]");
+      if (!btn || !window.Trivien3DViewer) return;
+      $$("#v3dSeasonSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      window.Trivien3DViewer.setOptions({ sunSeason: btn.dataset.season });
+    });
+
+    $("#v3dBearingSelect")?.addEventListener("change", (e) => {
+      const deg = Number(e.target.value) || 215;
+      window.Trivien3DViewer?.setOptions({ livingBearing: deg });
+      showToast(`🧭 221동 거실 기준 방향을 ${e.target.selectedOptions[0]?.textContent || deg + "°"}로 맞췄습니다.`);
+    });
+
+    $("#v3dSunSlider")?.addEventListener("input", (e) => {
+      stopSunPlay();
+      window.Trivien3DViewer?.setOptions({ sunHour: Number(e.target.value) });
+    });
+
+    $("#v3dSunPlayBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      if (v3dSunTimer) {
+        stopSunPlay();
+        return;
+      }
+      const btn = $("#v3dSunPlayBtn");
+      const fsBtn = $("#v3dFsSunPlayBtn");
+      if (btn) btn.textContent = "⏸ 일시정지";
+      if (fsBtn) {
+        fsBtn.classList.add("active");
+        fsBtn.textContent = "⏸ 정지";
+      }
+      let curH = Number($("#v3dSunSlider")?.value || 6.5);
+      if (curH >= 20.5) curH = 6.25;
+      v3dSunTimer = setInterval(() => {
+        curH += 0.15;
+        if (curH > 20.5) curH = 6.25;
+        window.Trivien3DViewer?.setOptions({ sunHour: Number(curH.toFixed(2)) });
+      }, 95);
+    });
+    $("#v3dFsSunPlayBtn")?.addEventListener("click", () => $("#v3dSunPlayBtn")?.click());
+
+    $("#v3dExteriorBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dExteriorBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      $("#v3dFsExteriorBtn")?.classList.toggle("active", next);
+      window.Trivien3DViewer.setOptions({ showExterior: next });
+      showToast(
+        next
+          ? "🌳 트리비앙 221동 3층 바깥전망 ON (단지 조경수 · 인접동 · 창원 산 능선)"
+          : "바깥전망 OFF (깔끔한 CAD 스튜디오 배경)"
+      );
+    });
+    $("#v3dFsExteriorBtn")?.addEventListener("click", () => $("#v3dExteriorBtn")?.click());
 
     // ☀️ 채광·시간대 조명 시뮬레이션
     $("#v3dLightSeg")?.addEventListener("click", (e) => {

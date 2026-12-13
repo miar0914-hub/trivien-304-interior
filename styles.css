@@ -2396,3 +2396,55 @@ body.v3d-pure-fs #v3dFlowBar {
   height: 2px;
   transform: translateY(-50%);
 }
+
+/* 221-dong Real-Time Solar Path & 3F Exterior View Control Bar */
+.v3d-sun-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #FFFDF7 0%, #FEF7E7 100%);
+  border: 1.5px solid #F2D29B;
+}
+
+.v3d-sun-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.v3d-sun-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400E;
+  white-space: nowrap;
+}
+
+.v3d-bearing-select {
+  width: auto !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  background: #FFF;
+}
+
+.v3d-sun-slider {
+  flex: 1;
+  min-width: 150px;
+  accent-color: #D97706;
+  cursor: pointer;
+}
+
+.v3d-sun-readout {
+  font-size: 12px;
+  font-weight: 800;
+  color: #78350F;
+  background: rgba(255, 255, 255, 0.78);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #F3D9A4;
+  white-space: nowrap;
+}
