@@ -49,7 +49,7 @@ const LIGHTING_PRESETS = {
 };
 
 const FP_SPOTS = {
-  entry: { label: "🚪 현관 입구", from: [568, 292], to: [460, 342] },
+  entry: { label: "🚪 현관 입구", from: [562, 336], to: [430, 342] },
   living: { label: "🛋️ 거실 진입", from: [418, 348], to: [220, 385] },
   sofa: { label: "📺 소파→TV", from: [308, 336], to: [315, 442] },
   kitchen: { label: "🍳 주방·다이닝", from: [425, 415], to: [595, 432] },
@@ -535,7 +535,8 @@ class Trivien3DApp {
     this.fpPitch = -0.05;
     this.fpLooking = false;
     this.fpLastPtr = { x: 0, y: 0 };
-    this.fpMove = { forward: false, back: false, left: false, right: false };
+    this.fpMove = { forward: false, back: false, left: false, right: false, sprint: false };
+    this.fpPointerLocked = false;
     this.lastFrameTime = performance.now();
     this.items = createDefaultItems("A", "sliding");
     this.selectedId = null;
@@ -562,7 +563,7 @@ class Trivien3DApp {
     this.fpRadarDot = null;
     this.fpRadarCone = null;
 
-    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null, onFlowStatus: null, onDoorToggle: null };
+    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null, onFlowStatus: null, onDoorToggle: null, onFPLockChange: null };
     this.labelEls = [];
     this.structLabelEls = [];
 
@@ -571,6 +572,7 @@ class Trivien3DApp {
     this._onPointerMove = this.handlePointerMove.bind(this);
     this._onPointerUp = this.handlePointerUp.bind(this);
     this._onContextMenu = this.handleContextMenu.bind(this);
+    this._onPointerLockChange = this.handlePointerLockChange.bind(this);
   }
 
   mount(containerEl, labelLayerEl, callbacks = {}) {
@@ -580,6 +582,7 @@ class Trivien3DApp {
     if (callbacks.onContextMenu) this.callbacks.onContextMenu = callbacks.onContextMenu;
     if (callbacks.onFlowStatus) this.callbacks.onFlowStatus = callbacks.onFlowStatus;
     if (callbacks.onDoorToggle) this.callbacks.onDoorToggle = callbacks.onDoorToggle;
+    if (callbacks.onFPLockChange) this.callbacks.onFPLockChange = callbacks.onFPLockChange;
     if (!containerEl) return;
 
     if (this.mounted && this.container === containerEl) {
@@ -638,6 +641,7 @@ class Trivien3DApp {
     window.addEventListener("pointermove", this._onPointerMove);
     window.addEventListener("pointerup", this._onPointerUp);
     window.addEventListener("pointercancel", this._onPointerUp);
+    document.addEventListener("pointerlockchange", this._onPointerLockChange);
 
     this.setupLights();
     this.setupGround();
@@ -1210,6 +1214,106 @@ class Trivien3DApp {
 
   setFPMove(dir, active) {
     if (dir in this.fpMove) this.fpMove[dir] = !!active;
+  }
+
+  requestFPLock() {
+    if (!this.options.fpMode || !this.renderer?.domElement) return;
+    try {
+      const p = this.renderer.domElement.requestPointerLock?.();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
+  exitFPLock() {
+    if (document.pointerLockElement === this.renderer?.domElement) {
+      try {
+        document.exitPointerLock?.();
+      } catch (_) {}
+    }
+  }
+
+  handlePointerLockChange() {
+    const locked = !!(this.renderer?.domElement && document.pointerLockElement === this.renderer.domElement);
+    this.fpPointerLocked = locked;
+    if (!locked) {
+      this.fpLooking = false;
+    }
+    if (this.callbacks.onFPLockChange) {
+      this.callbacks.onFPLockChange(locked);
+    }
+  }
+
+  // FPS 중앙 조준점 또는 마우스 지점에서 문(여닫이 + 3연동 중문) 열기/닫기
+  interactDoorAtNDC(ndcX, ndcY, maxDist = Infinity) {
+    this.pointer.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+
+    if (this.editableGroup) {
+      const slideHits = this.raycaster.intersectObjects(this.editableGroup.children, true);
+      if (slideHits.length > 0 && slideHits[0].distance <= maxDist) {
+        let cur = slideHits[0].object;
+        while (cur) {
+          if (cur.userData && cur.userData.slidingDoorId) {
+            this.toggleSlidingDoorById(cur.userData.slidingDoorId);
+            return true;
+          }
+          cur = cur.parent;
+        }
+      }
+    }
+
+    if (this.shellGroup) {
+      const doorHits = this.raycaster.intersectObjects(this.shellGroup.children, true);
+      if (doorHits.length > 0 && doorHits[0].distance <= maxDist) {
+        let cur = doorHits[0].object;
+        while (cur) {
+          if (cur.userData && cur.userData.doorId) {
+            this.toggleDoorById(cur.userData.doorId);
+            return true;
+          }
+          cur = cur.parent;
+        }
+      }
+    }
+
+    // FPS 근접 문 자동 감지 (열린 문 사이로 조준점이 통과했을 때도 E/F/클릭으로 가장 가까운 앞 문 여닫기!)
+    if (this.options.fpMode && Number.isFinite(maxDist)) {
+      let best = { dist: 2.2, type: null, id: null };
+      const fz = this.options.flippedV ? -1 : 1;
+      for (const sc of this.slidingDoorControllers) {
+        const it = this.items.find((x) => x.id === sc.id);
+        if (!it) continue;
+        const d = Math.hypot(it.x - this.fpPos.x, it.z * fz - this.fpPos.z);
+        if (d < best.dist) best = { dist: d, type: "slide", id: sc.id };
+      }
+      for (const dc of this.doorControllers) {
+        const mx = (dc.swingBox.minX + dc.swingBox.maxX) / 2;
+        const mz = (dc.swingBox.minZ + dc.swingBox.maxZ) / 2;
+        const d = Math.hypot(mx - this.fpPos.x, mz - this.fpPos.z);
+        if (d < best.dist) best = { dist: d, type: "hinge", id: dc.id };
+      }
+      if (best.type === "slide") {
+        this.toggleSlidingDoorById(best.id);
+        return true;
+      }
+      if (best.type === "hinge") {
+        this.toggleDoorById(best.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // FPS 벽 미끄러짐 충돌 검사 (문 사이는 부드럽게 통과, 벽은 막고 옆으로 슬라이드!)
+  canFPStandAt(wx, wz) {
+    if (!this.options.collisionOn) return true;
+    const r = 0.17;
+    for (const wall of this.wallColliders) {
+      if (wx + r > wall.minX && wx - r < wall.maxX && wz + r > wall.minZ && wz - r < wall.maxZ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   setFPEyeHeight(meters) {
@@ -1997,58 +2101,27 @@ class Trivien3DApp {
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
 
-    // 1인칭 또는 조감도 모드에서 문(여닫이문 + 슬라이드 중문) 클릭 시 개별 문 열기/닫기!
-    if (!this.options.editMode && !this.options.measureMode) {
-      const ndc = this.getPointerNDC(ev);
-      this.pointer.set(ndc.x, ndc.y);
-      this.raycaster.setFromCamera(this.pointer, this.camera);
-
-      // 슬라이드 중문 클릭 체크
-      if (this.editableGroup) {
-        const slideHits = this.raycaster.intersectObjects(this.editableGroup.children, true);
-        if (slideHits.length > 0) {
-          let cur = slideHits[0].object;
-          let hitSlideId = null;
-          while (cur) {
-            if (cur.userData && cur.userData.slidingDoorId) {
-              hitSlideId = cur.userData.slidingDoorId;
-              break;
-            }
-            cur = cur.parent;
-          }
-          if (hitSlideId) {
-            this.toggleSlidingDoorById(hitSlideId);
-            return;
-          }
-        }
-      }
-
-      if (this.shellGroup) {
-        const doorHits = this.raycaster.intersectObjects(this.shellGroup.children, true);
-        if (doorHits.length > 0) {
-          let cur = doorHits[0].object;
-          let hitDoorId = null;
-          while (cur) {
-            if (cur.userData && cur.userData.doorId) {
-              hitDoorId = cur.userData.doorId;
-              break;
-            }
-            cur = cur.parent;
-          }
-          if (hitDoorId) {
-            this.toggleDoorById(hitDoorId);
-            return;
-          }
-        }
-      }
-    }
-
-    // 1인칭 모드: 좌클릭/터치 드래그로 360° 고개 돌리기
+    // 1인칭 FPS 모드:
+    // - PC 마우스: 클릭하면 FPS 포인터 잠금 진입 (클릭 없이 마우스만으로 360° 시점 회전! 이미 잠금 상태면 조준점 앞 문 열기/닫기)
+    // - 모바일 터치: 손가락 드래그로 자연스러운 시점 회전
     if (this.options.fpMode) {
+      if (ev.pointerType !== "touch") {
+        if (this.fpPointerLocked) {
+          this.interactDoorAtNDC(0, 0, 3.6);
+          return;
+        }
+        this.requestFPLock();
+        return;
+      }
       this.fpLooking = true;
       this.fpLastPtr = { x: ev.clientX, y: ev.clientY };
-      this.renderer.domElement.style.cursor = "grabbing";
       return;
+    }
+
+    // 조감도 모드에서 문(여닫이문 + 3연동 슬라이드 중문) 클릭 시 개별 문 열기/닫기!
+    if (!this.options.editMode && !this.options.measureMode) {
+      const ndc = this.getPointerNDC(ev);
+      if (this.interactDoorAtNDC(ndc.x, ndc.y)) return;
     }
 
     // 2-point ruler mode
@@ -2103,12 +2176,21 @@ class Trivien3DApp {
   }
 
   handlePointerMove(ev) {
+    // FPS 포인터 잠금 시: 클릭 없이 마우스 이동만으로 즉시 360° 시점 회전! (오른쪽 이동→오른쪽 보기, 위→위 보기)
+    if (this.options.fpMode && this.fpPointerLocked) {
+      const dx = Math.max(-120, Math.min(120, ev.movementX || 0));
+      const dy = Math.max(-120, Math.min(120, ev.movementY || 0));
+      this.fpYaw -= dx * 0.0024;
+      this.fpPitch = Math.max(-1.25, Math.min(1.15, this.fpPitch - dy * 0.0022));
+      return;
+    }
+    // 모바일 터치 드래그 시점 회전 (자연스러운 FPS 방향)
     if (this.options.fpMode && this.fpLooking) {
       const dx = ev.clientX - this.fpLastPtr.x;
       const dy = ev.clientY - this.fpLastPtr.y;
       this.fpLastPtr = { x: ev.clientX, y: ev.clientY };
-      this.fpYaw += dx * 0.0048;
-      this.fpPitch = Math.max(-1.05, Math.min(0.95, this.fpPitch + dy * 0.0038));
+      this.fpYaw -= dx * 0.0045;
+      this.fpPitch = Math.max(-1.2, Math.min(1.1, this.fpPitch - dy * 0.0038));
       return;
     }
     if (!this.draggingItemId || !this.options.editMode) return;
@@ -2720,11 +2802,12 @@ class Trivien3DApp {
         this.teleportFP("living");
         this.rebuildShell();
         this.rebuildEditableItems();
-        this.renderer.domElement.style.cursor = "grab";
+        this.renderer.domElement.style.cursor = "crosshair";
         return;
       } else {
+        this.exitFPLock();
         this.options.wallMode = this.prevWallModeBeforeFP || "cutaway";
-        this.fpMove = { forward: false, back: false, left: false, right: false };
+        this.fpMove = { forward: false, back: false, left: false, right: false, sprint: false };
         this.controls.enabled = true;
         this.perspCamera.fov = 42;
         this.perspCamera.updateProjectionMatrix();
@@ -2786,31 +2869,44 @@ class Trivien3DApp {
       this.lastFrameTime = now;
 
       if (this.options.fpMode) {
-        const speed = 2.4 * dt;
+        const baseSpeed = this.fpMove.sprint ? 4.1 : 2.45;
+        const speed = baseSpeed * dt;
         const fwdX = -Math.sin(this.fpYaw);
         const fwdZ = -Math.cos(this.fpYaw);
         const rgtX = Math.cos(this.fpYaw);
         const rgtZ = -Math.sin(this.fpYaw);
 
+        let mx = 0;
+        let mz = 0;
         if (this.fpMove.forward) {
-          this.fpPos.x += fwdX * speed;
-          this.fpPos.z += fwdZ * speed;
+          mx += fwdX;
+          mz += fwdZ;
         }
         if (this.fpMove.back) {
-          this.fpPos.x -= fwdX * speed;
-          this.fpPos.z -= fwdZ * speed;
+          mx -= fwdX;
+          mz -= fwdZ;
         }
         if (this.fpMove.right) {
-          this.fpPos.x += rgtX * speed;
-          this.fpPos.z += rgtZ * speed;
+          mx += rgtX;
+          mz += rgtZ;
         }
         if (this.fpMove.left) {
-          this.fpPos.x -= rgtX * speed;
-          this.fpPos.z -= rgtZ * speed;
+          mx -= rgtX;
+          mz -= rgtZ;
+        }
+        const mLen = Math.hypot(mx, mz);
+        if (mLen > 0.001) {
+          const stepX = (mx / mLen) * speed;
+          const stepZ = (mz / mLen) * speed;
+          // FPS 축별 분리 충돌 (벽 앞에서 자연스럽게 미끄러지고 문은 부드럽게 통과!)
+          const candX = this.fpPos.x + stepX;
+          if (this.canFPStandAt(candX, this.fpPos.z)) this.fpPos.x = candX;
+          const candZ = this.fpPos.z + stepZ;
+          if (this.canFPStandAt(this.fpPos.x, candZ)) this.fpPos.z = candZ;
         }
         // Keep eye strictly inside 304 apartment interior polygon (외벽·공용부 이탈 불가)
         const fz = this.options.flippedV ? -1 : 1;
-        const fpClamped = this.clampInsideUnit(this.fpPos.x, this.fpPos.z * fz, 0.24, 0.24);
+        const fpClamped = this.clampInsideUnit(this.fpPos.x, this.fpPos.z * fz, 0.2, 0.2);
         this.fpPos.x = fpClamped.x;
         this.fpPos.z = fpClamped.z * fz;
         this.fpPos.y = this.options.fpEyeHeight || 1.65;
@@ -2886,6 +2982,10 @@ window.Trivien3DViewer = {
   teleportFP: (spotKey) => instance.teleportFP(spotKey),
   setFPMove: (dir, active) => instance.setFPMove(dir, active),
   setFPEyeHeight: (m) => instance.setFPEyeHeight(m),
+  requestFPLock: () => instance.requestFPLock(),
+  exitFPLock: () => instance.exitFPLock(),
+  isFPLocked: () => !!instance.fpPointerLocked,
+  interactCenterDoor: () => instance.interactDoorAtNDC(0, 0, 3.6),
   createDefaultItems,
   ITEM_TEMPLATES,
   COLOR_PRESETS,

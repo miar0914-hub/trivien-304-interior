@@ -1897,6 +1897,16 @@
             },
             onFlowStatus: (st) => render3DFlowBar(st),
             onDoorToggle: (d) => showToast(`🚪 ${d.name} ${d.isOpen ? "열림" : "닫힘"}`),
+            onFPLockChange: (locked) => {
+              const ch = $("#v3dFpsCrosshair");
+              const hint = $("#v3dWalkHintPill");
+              if (ch) ch.style.display = locked ? "block" : "none";
+              if (hint && v3dWalkMode) {
+                hint.textContent = locked
+                  ? "🎮 FPS 시점 ON · 마우스: 둘러보기 · WASD: 이동 · Shift: 빠르게 · 클릭/E: 앞 문 열기 · ESC: 커서 해제"
+                  : "🎮 3D 화면 클릭 → FPS 자유시점 (클릭 없이 마우스 회전 · WASD 이동 · Shift 빠르기 · E/클릭 문열기 · ESC 해제)";
+              }
+            },
             onContextMenu: (ctx) => open3DContextMenu(ctx)
           });
           syncActiveDraftToViewer(false);
@@ -2058,7 +2068,7 @@
       set3DStudioMode(btn.dataset.mode);
       const msgs = {
         view: "👀 조감도 모드: 전체 배치를 회전·확대해서 볼 수 있습니다.",
-        walk: "🚶 사람 눈높이 모드: 드래그로 360° 둘러보고, WASD/방향키/좌측 패드로 걸어보세요!",
+        walk: "🎮 FPS 사람시점: 3D 화면을 한 번 클릭하면 클릭 없이 마우스로 둘러보고 WASD로 걸을 수 있어요! (ESC 커서 해제)",
         edit: "✏️ 편집 모드: 3D 요소나 📋 목록을 눌러 이동·회전·치수·색상을 수정하세요!",
         measure: "📏 실측 자 모드: 바닥의 두 지점을 클릭하면 실제 거리(cm)가 표시됩니다."
       };
@@ -2780,21 +2790,30 @@
       }
     });
 
-    // PC Keyboard controls for 1st-person walkthrough (WASD / Arrow keys) & CAD Edit shortcuts
-    const fpKeyMap = {
-      w: "forward",
-      arrowup: "forward",
-      s: "back",
-      arrowdown: "back",
-      a: "left",
-      arrowleft: "left",
-      d: "right",
-      arrowright: "right"
+    // PC Keyboard controls for 1st-person FPS walkthrough (e.code 기준 → 한글 키보드 상태에서도 WASD/E/F 완벽 작동!)
+    const fpCodeMap = {
+      KeyW: "forward",
+      ArrowUp: "forward",
+      KeyS: "back",
+      ArrowDown: "back",
+      KeyA: "left",
+      ArrowLeft: "left",
+      KeyD: "right",
+      ArrowRight: "right"
     };
+
+    window.addEventListener("blur", () => {
+      if (!window.Trivien3DViewer) return;
+      ["forward", "back", "left", "right", "sprint"].forEach((k) => window.Trivien3DViewer.setFPMove(k, false));
+    });
 
     document.addEventListener("keyup", (e) => {
       if (!v3dWalkMode || !window.Trivien3DViewer) return;
-      const dir = fpKeyMap[e.key.toLowerCase()];
+      if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+        window.Trivien3DViewer.setFPMove("sprint", false);
+        return;
+      }
+      const dir = fpCodeMap[e.code];
       if (dir) window.Trivien3DViewer.setFPMove(dir, false);
     });
 
@@ -2804,7 +2823,16 @@
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
 
       if (v3dWalkMode && window.Trivien3DViewer) {
-        const dir = fpKeyMap[e.key.toLowerCase()];
+        if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
+          window.Trivien3DViewer.setFPMove("sprint", true);
+          return;
+        }
+        if (e.code === "KeyE" || e.code === "KeyF") {
+          e.preventDefault();
+          window.Trivien3DViewer.interactCenterDoor();
+          return;
+        }
+        const dir = fpCodeMap[e.code];
         if (dir) {
           e.preventDefault();
           window.Trivien3DViewer.setFPMove(dir, true);
@@ -2813,7 +2841,9 @@
       }
 
       if (e.key === "Escape") {
-        if ($("#v3dStageWrap")?.classList.contains("pure-fullscreen")) {
+        if (window.Trivien3DViewer?.isFPLocked()) {
+          window.Trivien3DViewer.exitFPLock();
+        } else if ($("#v3dStageWrap")?.classList.contains("pure-fullscreen")) {
           setPure3DFullscreen(false);
         } else {
           window.Trivien3DViewer?.selectItem(null);
