@@ -1475,7 +1475,7 @@
         } else if (attempt < 25) {
           setTimeout(() => tryMount(attempt + 1), 120);
         } else {
-          host.innerHTML = `<div class="v3d-loading" style="padding:20px;text-align:center;">3D 엔진을 불러오지 못했습니다. 네트워크를 확인하거나 아래 실사 투시도 4장을 참고해 주세요.</div>`;
+          host.innerHTML = `<div class="v3d-loading" style="padding:20px;text-align:center;">3D 엔진을 불러오지 못했습니다. 네트워크 연결을 확인 후 새로고침해 주세요.</div>`;
         }
       };
       requestAnimationFrame(() => tryMount(0));
@@ -1514,12 +1514,12 @@
       }
     });
 
-    $("#v3dMirrorBtn")?.addEventListener("click", () => {
-      const btn = $("#v3dMirrorBtn");
+    $("#v3dFlipVBtn")?.addEventListener("click", () => {
+      const btn = $("#v3dFlipVBtn");
       const next = !btn.classList.contains("active");
       btn.classList.toggle("active", next);
       if (window.Trivien3DViewer) {
-        window.Trivien3DViewer.setOptions({ mirrored: next });
+        window.Trivien3DViewer.setOptions({ flippedV: next });
       }
     });
 

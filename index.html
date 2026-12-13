@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <script type="importmap">
   {
     "imports": {
@@ -130,7 +130,7 @@
               <button class="v3d-seg-btn" data-wall="low" type="button">낮은 벽</button>
             </div>
             <div class="v3d-mini-actions">
-              <button id="v3dMirrorBtn" class="layer-chip" type="button">↔️ 좌우반전</button>
+              <button id="v3dFlipVBtn" class="layer-chip" type="button">↕️ 상하반전</button>
               <button id="v3dLabelBtn" class="layer-chip active" type="button">🏷️ 공간명</button>
             </div>
           </div>
@@ -147,6 +147,7 @@
         <!-- 카메라 시점 프리셋 -->
         <div class="chip-row v3d-presets" id="v3dPresetBar">
           <button class="chip active" data-preset="overview" type="button">🏠 전체 조감도</button>
+          <button class="chip" data-preset="top" type="button">🗺️ 탑뷰</button>
           <button class="chip" data-preset="living" type="button">🛋️ 거실 시점</button>
           <button class="chip" data-preset="kitchen" type="button">🍳 주방·다이닝</button>
           <button class="chip" data-preset="entry" type="button">🚪 전실·복도</button>
@@ -156,45 +157,6 @@
 
         <!-- 현재 선택 옵션 요약 가이드 -->
         <div id="v3dOptionNote" class="v3d-option-note"></div>
-      </div>
-
-      <!-- 304호 3D 실사 투시도 (4장) -->
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">🖼️ 304호 3D 실사 투시도 (구상안)</h2>
-          <span style="font-size:12px;color:var(--text-muted);">사진 탭 → 확대</span>
-        </div>
-        <p class="section-desc">현재까지 정리된 304호 스펙(실링팬 X, 곡선 우물천장, 욕조 X 좌식 샤워벤치, 그레이 전실, 투인원+리터로봇4)을 반영한 3D 렌더링입니다.</p>
-        <div class="render-gallery">
-          <figure class="render-card">
-            <img src="assets/render-3d-isometric.jpg?v=21" alt="304호 전체 3D 아이소메트릭 조감도" data-lightbox="1" loading="lazy" />
-            <figcaption>
-              <strong>① 전체 3D 조감도 (아이소메트릭)</strong>
-              <span>확장 거실·그레이 전실·수납 가벽·욕조 없는 샤워존·발코니 캣존까지 304호 전체 동선</span>
-            </figcaption>
-          </figure>
-          <figure class="render-card">
-            <img src="assets/render-3d-living.jpg?v=21" alt="304호 거실 3D 투시도" data-lightbox="1" loading="lazy" />
-            <figcaption>
-              <strong>② 거실 (TV 반매립 · 우물천장 · 캣도어)</strong>
-              <span>아이보리 스톤 라운드 벽체 + 곡선 간접등·마그네틱 조명(실링팬 X) + 터닝도어 하단 캣도어</span>
-            </figcaption>
-          </figure>
-          <figure class="render-card">
-            <img src="assets/render-3d-kitchen.jpg?v=21" alt="304호 주방 다이닝 3D 투시도" data-lightbox="1" loading="lazy" />
-            <figcaption>
-              <strong>③ 주방·다이닝 (베란다 확장 · 수납 가벽)</strong>
-              <span>확장부 빌트인 냉장고·보일러 히든도어 + 화이트·오크 일자 싱크 + 다이닝 분리 & 수납 가벽</span>
-            </figcaption>
-          </figure>
-          <figure class="render-card">
-            <img src="assets/render-3d-bath.jpg?v=21" alt="304호 공용욕실 3D 투시도" data-lightbox="1" loading="lazy" />
-            <figcaption>
-              <strong>④ 공용욕실 (욕조 X · 좌식/입식 샤워존)</strong>
-              <span>600각 베이지 타일 + 조적 하프파티션·앉아서 쓰는 샤워 벤치 + 투피스 양변기·우드 슬라이드장</span>
-            </figcaption>
-          </figure>
-        </div>
       </div>
 
       <!-- 오늘의집 25평 레퍼런스 & 3D 인테리어 바로가기 -->
@@ -487,9 +449,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=21"></script>
-  <script src="data-defaults.js?v=21"></script>
-  <script type="module" src="viewer3d.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="firebase-config.js?v=22"></script>
+  <script src="data-defaults.js?v=22"></script>
+  <script type="module" src="viewer3d.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

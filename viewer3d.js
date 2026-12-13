@@ -17,7 +17,14 @@ const CAMERA_PRESETS = {
   overview: {
     label: "전체 조감도",
     pos: [0.4, 13.8, 11.8],
-    target: [0.1, 0.2, 0.35]
+    target: [0.1, 0.2, 0.35],
+    keepCameraSide: true
+  },
+  top: {
+    label: "탑뷰 (2D비교)",
+    pos: [0.1, 16.2, 0.4],
+    target: [0.1, 0.0, 0.1],
+    keepCameraSide: true
   },
   living: {
     label: "거실 시점",
@@ -83,7 +90,7 @@ class Trivien3DApp {
       livingLayout: "A", // "A": 안방벽 TV / 북측벽 소파, "B": 북측벽 기둥사이 TV / 안방벽 소파
       middleDoor: "sliding", // "sliding": 슬라이드 중문, "swing": 비대칭 양개형 스윙도어
       wallMode: "cutaway", // "cutaway" (1.35m), "full" (2.3m), "low" (0.45m)
-      mirrored: false,
+      flippedV: false,
       showLabels: true,
       activePreset: "overview"
     };
@@ -185,12 +192,12 @@ class Trivien3DApp {
 
   // Pixel (923x676) -> World meters
   wx(px) {
-    const m = (px - ORIGIN_X) / SCALE;
-    return this.options.mirrored ? -m : m;
+    return (px - ORIGIN_X) / SCALE;
   }
 
   wz(py) {
-    return (py - ORIGIN_Y) / SCALE;
+    const m = (py - ORIGIN_Y) / SCALE;
+    return this.options.flippedV ? -m : m;
   }
 
   rectBounds(x1, y1, x2, y2) {
@@ -433,28 +440,28 @@ class Trivien3DApp {
       this.addBox(g, 0.07, 0.06, door.d + 0.08, door.cx, doorH, door.cz, matChampagne);
     } else {
       // 비대칭 양개형 스윙도어 (큰문 80cm + 작은문 40cm) + 바닥 개폐 반경 경고 아크
+      const fz = this.options.flippedV ? -1 : 1;
       const bigX = this.wx(502);
       const bigZ = this.wz(315);
       const smallZ = this.wz(366);
-      const dir = this.options.mirrored ? -1 : 1;
 
-      // 큰문 (약간 열림 35도)
+      // 큰문 (전실 쪽으로 약 35도 열림)
       const bigLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, doorH, 0.82), matFabricGlass);
-      bigLeaf.position.set(bigX + dir * 0.24, doorH / 2, bigZ + 0.36);
-      bigLeaf.rotation.y = dir * 0.6;
+      bigLeaf.position.set(bigX + 0.24, doorH / 2, bigZ + fz * 0.36);
+      bigLeaf.rotation.y = fz * 0.6;
       g.add(bigLeaf);
 
       // 작은 보조문 (닫힘)
       const smallLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, doorH, 0.44), matFabricGlass);
-      smallLeaf.position.set(bigX, doorH / 2, smallZ - 0.22);
+      smallLeaf.position.set(bigX, doorH / 2, smallZ - fz * 0.22);
       g.add(smallLeaf);
 
-      // 스윙 반경(전실 쪽 간섭 체크 아크)
-      const arcGeo = new THREE.RingGeometry(0.76, 0.84, 24, 1, 0, Math.PI / 2);
-      const arcMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+      // 스윙 반경(전실 벤치 쪽 간섭 체크 아크)
+      const thetaStart = fz === 1 ? -Math.PI / 2 : 0;
+      const arcGeo = new THREE.RingGeometry(0.76, 0.84, 24, 1, thetaStart, Math.PI / 2);
+      const arcMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
       const arc = new THREE.Mesh(arcGeo, arcMat);
       arc.rotation.x = -Math.PI / 2;
-      arc.rotation.z = this.options.mirrored ? Math.PI : 0;
       arc.position.set(bigX, 0.025, bigZ);
       g.add(arc);
     }
@@ -579,12 +586,14 @@ class Trivien3DApp {
     // 8. ⑥ 안방 (퀸 침대 + 하단 붙박이장 재설치) & ⑦ 침실2 드레스룸
     // ============================================================
     // 안방 퀸 침대
+    const fz = this.options.flippedV ? -1 : 1;
     const bed = this.rectBounds(268, 476, 336, 554);
     this.addBox(g, bed.w, 0.28, bed.d, bed.cx, 0.14, bed.cz, matOak);
     this.addBox(g, bed.w - 0.08, 0.24, bed.d - 0.08, bed.cx, 0.38, bed.cz, matIvoryCab);
     // 베개 2개
-    this.addBox(g, 0.55, 0.12, 0.32, bed.cx - 0.36, 0.54, bed.cz - bed.d / 2 + 0.28, matCeramic);
-    this.addBox(g, 0.55, 0.12, 0.32, bed.cx + 0.36, 0.54, bed.cz - bed.d / 2 + 0.28, matCeramic);
+    const pillowZ = bed.cz - fz * (bed.d / 2 - 0.28);
+    this.addBox(g, 0.55, 0.12, 0.32, bed.cx - 0.36, 0.54, pillowZ, matCeramic);
+    this.addBox(g, 0.55, 0.12, 0.32, bed.cx + 0.36, 0.54, pillowZ, matCeramic);
 
     // 안방 하단 붙박이장 (재설치)
     const masterWard = this.rectBounds(260, 568, 382, 588);
@@ -628,11 +637,11 @@ class Trivien3DApp {
     // 드럼 원형 도어 2단 (워시타워/올인원 느낌)
     const drum1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 24), matDarkMetal);
     drum1.rotation.x = Math.PI / 2;
-    drum1.position.set(wdPos.cx, 0.45, wdPos.cz - 0.41);
+    drum1.position.set(wdPos.cx, 0.45, wdPos.cz - fz * 0.41);
     g.add(drum1);
     const drum2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 24), matDarkMetal);
     drum2.rotation.x = Math.PI / 2;
-    drum2.position.set(wdPos.cx, 1.12, wdPos.cz - 0.41);
+    drum2.position.set(wdPos.cx, 1.12, wdPos.cz - fz * 0.41);
     g.add(drum2);
 
     // 리터로봇4 (56 × 68.6 × 75cm, 중간 배치)
@@ -644,7 +653,7 @@ class Trivien3DApp {
     g.add(globe);
     const lrOpening = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20), matDarkMetal);
     lrOpening.rotation.x = Math.PI / 2;
-    lrOpening.position.set(lrPos.cx, 0.46, lrPos.cz - 0.25);
+    lrOpening.position.set(lrPos.cx, 0.46, lrPos.cz - fz * 0.25);
     g.add(lrOpening);
 
     this.scene.add(g);
@@ -652,11 +661,12 @@ class Trivien3DApp {
 
   addSofa(parent, x1, y1, x2, y2, facing, mat) {
     const b = this.rectBounds(x1, y1, x2, y2);
+    const fz = this.options.flippedV ? -1 : 1;
     // Seat base
     this.addBox(parent, b.w, 0.42, b.d, b.cx, 0.21, b.cz, mat);
-    // Backrest
-    const backZ = facing === "south" ? b.cz - b.d / 2 + 0.11 : b.cz + b.d / 2 - 0.11;
-    this.addBox(parent, b.w, 0.42, 0.22, b.cx, 0.63, backZ, mat);
+    // Backrest (flips cleanly with flippedV)
+    const backOffset = (facing === "south" ? -1 : 1) * fz * (b.d / 2 - 0.11);
+    this.addBox(parent, b.w, 0.42, 0.22, b.cx, 0.63, b.cz + backOffset, mat);
     // Armrests
     this.addBox(parent, 0.18, 0.26, b.d, b.cx - b.w / 2 + 0.09, 0.52, b.cz, mat);
     this.addBox(parent, 0.18, 0.26, b.d, b.cx + b.w / 2 - 0.09, 0.52, b.cz, mat);
@@ -701,21 +711,28 @@ class Trivien3DApp {
   setPreset(presetKey) {
     const preset = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.overview;
     this.options.activePreset = presetKey;
-    const mx = this.options.mirrored ? -1 : 1;
+    const fz = this.options.flippedV ? -1 : 1;
 
     this.camFromPos.copy(this.camera.position);
-    this.camToPos.set(preset.pos[0] * mx, preset.pos[1], preset.pos[2]);
     this.camFromTarget.copy(this.controls.target);
-    this.camToTarget.set(preset.target[0] * mx, preset.target[1], preset.target[2]);
+
+    if (preset.keepCameraSide) {
+      // Keep camera on the same viewing side so vertical flip visibly mirrors top↔bottom
+      this.camToPos.set(preset.pos[0], preset.pos[1], preset.pos[2]);
+      this.camToTarget.set(preset.target[0], preset.target[1], preset.target[2] * fz);
+    } else {
+      this.camToPos.set(preset.pos[0], preset.pos[1], preset.pos[2] * fz);
+      this.camToTarget.set(preset.target[0], preset.target[1], preset.target[2] * fz);
+    }
     this.camStartTime = performance.now();
     this.animatingCamera = true;
   }
 
   setOptions(partial) {
-    const prevMirror = this.options.mirrored;
+    const prevFlip = this.options.flippedV;
     Object.assign(this.options, partial);
     this.rebuildModel();
-    if (prevMirror !== this.options.mirrored) {
+    if (prevFlip !== this.options.flippedV) {
       this.setPreset(this.options.activePreset || "overview");
     }
   }
