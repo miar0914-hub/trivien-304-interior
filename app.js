@@ -1822,10 +1822,13 @@
       if (wbar) wbar.style.display = v3dWalkMode ? "flex" : "none";
       if (wpad) wpad.style.display = v3dWalkMode ? "grid" : "none";
       if (whint) whint.style.display = v3dWalkMode ? "block" : "none";
+      $$("#v3dFsModeBar [data-fs-mode]").forEach((b) => b.classList.toggle("active", b.dataset.fsMode === mode));
+      const fsWalkSub = $("#v3dFsWalkSub");
+      if (fsWalkSub) fsWalkSub.style.display = v3dWalkMode ? "inline-flex" : "none";
       if (window.Trivien3DViewer) {
         window.Trivien3DViewer.setOptions({ editMode: v3dEditMode, measureMode: isMeasure, fpMode: v3dWalkMode });
       }
-      if (v3dWalkMode) {
+      if (v3dWalkMode && !$("#v3dStageWrap")?.classList.contains("pure-fullscreen")) {
         setTimeout(() => $("#v3dCanvasHost")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
       }
       if (!v3dEditMode) render3DInspector(null);
@@ -2053,14 +2056,51 @@
       btn.addEventListener("pointercancel", stopMove);
     });
 
-    // Fullscreen CAD studio toggle
-    $("#v3dFullscreenBtn")?.addEventListener("click", () => {
-      const card = $("#v3dStudioCard");
+    // Pure 100% 3D Viewport Fullscreen toggle (입체 화면만 100% 전체화면)
+    function setPure3DFullscreen(on) {
+      const stage = $("#v3dStageWrap");
+      const hud = $("#v3dPureFsHud");
       const btn = $("#v3dFullscreenBtn");
-      if (!card) return;
-      const isFs = card.classList.toggle("fullscreen");
-      if (btn) btn.textContent = isFs ? "✕ 축소" : "⛶ 크게";
-      setTimeout(() => window.Trivien3DViewer?.resize(), 60);
+      if (!stage) return;
+      stage.classList.toggle("pure-fullscreen", !!on);
+      if (hud) hud.style.display = on ? "flex" : "none";
+      if (btn) btn.textContent = on ? "✕ 전체화면 닫기" : "⛶ 입체 전체화면";
+      document.body.style.overflow = on ? "hidden" : "";
+      setTimeout(() => window.Trivien3DViewer?.resize(), 50);
+    }
+
+    $("#v3dFullscreenBtn")?.addEventListener("click", () => {
+      const isOn = $("#v3dStageWrap")?.classList.contains("pure-fullscreen");
+      setPure3DFullscreen(!isOn);
+    });
+    $("#v3dStageExpandBtn")?.addEventListener("click", () => setPure3DFullscreen(true));
+    $("#v3dPureFsCloseBtn")?.addEventListener("click", () => setPure3DFullscreen(false));
+
+    // Pure Fullscreen Mini HUD controls
+    $("#v3dFsModeBar")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fs-mode]");
+      if (btn) set3DStudioMode(btn.dataset.fsMode);
+    });
+    $("#v3dFsOrthoBtn")?.addEventListener("click", () => {
+      $("#v3dOrthoBtn")?.click();
+      $("#v3dFsOrthoBtn")?.classList.toggle("active", $("#v3dOrthoBtn")?.classList.contains("active"));
+    });
+    $("#v3dFsNightBtn")?.addEventListener("click", () => {
+      const isNight = window.Trivien3DViewer?.getOptions()?.lighting === "night";
+      const target = isNight ? "day" : "night";
+      $(`#v3dLightSeg [data-light="${target}"]`)?.click();
+      $("#v3dFsNightBtn")?.classList.toggle("active", target === "night");
+    });
+    $("#v3dFsUndoBtn")?.addEventListener("click", () => $("#v3dUndoBtn")?.click());
+    $("#v3dFsCapBtn")?.addEventListener("click", () => $("#v3dCaptureBtn")?.click());
+    $("#v3dFsWalkSub")?.addEventListener("click", (e) => {
+      const eyeBtn = e.target.closest("[data-fs-eye]");
+      if (eyeBtn) {
+        window.Trivien3DViewer?.setFPEyeHeight(Number(eyeBtn.dataset.fsEye));
+        return;
+      }
+      const spotBtn = e.target.closest("[data-fs-spot]");
+      if (spotBtn) window.Trivien3DViewer?.teleportFP(spotBtn.dataset.fsSpot);
     });
 
     $("#v3dClearMeasureBtn")?.addEventListener("click", () => {
@@ -2679,11 +2719,8 @@
       }
 
       if (e.key === "Escape") {
-        const card = $("#v3dStudioCard");
-        if (card?.classList.contains("fullscreen")) {
-          card.classList.remove("fullscreen");
-          if ($("#v3dFullscreenBtn")) $("#v3dFullscreenBtn").textContent = "⛶ 크게";
-          setTimeout(() => window.Trivien3DViewer?.resize(), 60);
+        if ($("#v3dStageWrap")?.classList.contains("pure-fullscreen")) {
+          setPure3DFullscreen(false);
         } else {
           window.Trivien3DViewer?.selectItem(null);
         }

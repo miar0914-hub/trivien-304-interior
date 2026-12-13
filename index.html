@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=34" />
+  <link rel="stylesheet" href="styles.css?v=35" />
   <script type="importmap">
   {
     "imports": {
@@ -110,7 +110,7 @@
               <button class="v3d-mode-btn" data-mode="edit" type="button">✏️ 편집</button>
               <button class="v3d-mode-btn" data-mode="measure" type="button">📏 실측자</button>
             </div>
-            <button id="v3dFullscreenBtn" class="btn btn-soft btn-sm" type="button" title="전체화면 작업">⛶ 크게</button>
+            <button id="v3dFullscreenBtn" class="btn btn-soft btn-sm" type="button" title="입체 화면만 100% 전체화면으로 보기">⛶ 입체 전체화면</button>
           </div>
         </div>
 
@@ -233,11 +233,39 @@
         </div>
 
         <!-- 3D WebGL 캔버스 스테이지 -->
-        <div class="v3d-stage-wrap">
+        <div class="v3d-stage-wrap" id="v3dStageWrap">
           <div id="v3dCanvasHost" class="v3d-canvas-host">
             <div class="v3d-loading">3D 모델 불러오는 중...</div>
           </div>
           <div id="v3dLabelLayer" class="v3d-label-layer"></div>
+          <!-- 우측 하단 빠른 입체 전체화면 버튼 (일반 모드 표시) -->
+          <button id="v3dStageExpandBtn" class="v3d-stage-expand-btn" type="button" title="입체 화면만 전체화면">⛶ 전체화면</button>
+          <!-- 입체 전용 100% 전체화면 상단 미니 HUD -->
+          <div id="v3dPureFsHud" class="v3d-pure-fs-hud" style="display:none;">
+            <button id="v3dPureFsCloseBtn" class="v3d-fs-pill close" type="button">✕ 닫기 (ESC)</button>
+            <div class="v3d-fs-group" id="v3dFsModeBar">
+              <button class="v3d-fs-pill active" data-fs-mode="view" type="button">👀 조감도</button>
+              <button class="v3d-fs-pill" data-fs-mode="walk" type="button">🚶 사람시점</button>
+              <button class="v3d-fs-pill" data-fs-mode="edit" type="button">✏️ 편집</button>
+              <button class="v3d-fs-pill" data-fs-mode="measure" type="button">📏 실측</button>
+            </div>
+            <div class="v3d-fs-group">
+              <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
+              <button id="v3dFsNightBtn" class="v3d-fs-pill" type="button">🌙 저녁등</button>
+              <button id="v3dFsUndoBtn" class="v3d-fs-pill" type="button">↩️</button>
+              <button id="v3dFsCapBtn" class="v3d-fs-pill" type="button">📷 캡처</button>
+            </div>
+            <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
+              <button class="v3d-fs-pill" data-fs-eye="1.68" type="button">168cm</button>
+              <button class="v3d-fs-pill" data-fs-eye="1.55" type="button">155cm</button>
+              <button class="v3d-fs-pill" data-fs-eye="1.10" type="button">앉음</button>
+              <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35cm</button>
+              <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
+              <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
+              <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
+              <button class="v3d-fs-pill" data-fs-spot="bath" type="button">🛁욕실</button>
+            </div>
+          </div>
           <div id="v3dEditHintPill" class="v3d-edit-hint" style="display:none;">✏️ 좌클릭 드래그 이동 · 🖱️ 우클릭: 이 위치에 바로 추가 / 회전 / 삭제</div>
           <div id="v3dWalkHintPill" class="v3d-edit-hint" style="display:none;">🚶 드래그: 360° 둘러보기 · WASD / 방향키 / 좌측 패드: 걸어다니기</div>
           <!-- 모바일·마우스용 1인칭 걷기 패드 -->
@@ -601,9 +629,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=34"></script>
-  <script src="data-defaults.js?v=34"></script>
-  <script type="module" src="viewer3d.js?v=34"></script>
-  <script src="app.js?v=34"></script>
+  <script src="firebase-config.js?v=35"></script>
+  <script src="data-defaults.js?v=35"></script>
+  <script type="module" src="viewer3d.js?v=35"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>
