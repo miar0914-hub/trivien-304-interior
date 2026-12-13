@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=52" />
+  <link rel="stylesheet" href="styles.css?v=53" />
   <script type="importmap">
   {
     "imports": {
@@ -221,6 +221,7 @@
               </label>
               <button id="v3dDropCeilBtn" class="layer-chip active" type="button" title="시스템에어컨 3대(거실·안방·침실2) + 단내림 212cm 비교">❄️ 시에컨 3대(단내림)</button>
               <button id="v3dWalkFanBtn" class="layer-chip active" type="button" title="거실 우물천장 48인치 회전 실링팬 비교">🌀 실링팬</button>
+              <button id="v3dFurnDoorsBtn" class="layer-chip" type="button" title="붙박이장·신발장·냉장고·워시콤보 가구 문 전체 열기/닫기 (E/클릭으로 개별 개폐 가능)">🗄️ 가구문 전체열기</button>
             </div>
             <div class="v3d-walk-row">
               <span class="v3d-walk-lbl">📍 바로 서기</span>
@@ -324,6 +325,7 @@
               <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35</button>
               <button id="v3dFsDropCeilBtn" class="v3d-fs-pill active" type="button" title="시스템에어컨 3대 + 단내림 212cm 체험">❄️시에컨3</button>
               <button id="v3dFsFanBtn" class="v3d-fs-pill active" type="button" title="거실 실링팬 ON/OFF">🌀실링팬</button>
+              <button id="v3dFsFurnDoorsBtn" class="v3d-fs-pill" type="button" title="붙박이장·신발장·냉장고·워시콤보 문 전체 열기/닫기">🗄️가구문</button>
               <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
               <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
               <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
@@ -331,7 +333,7 @@
             </div>
           </div>
           <div id="v3dEditHintPill" class="v3d-edit-hint" style="display:none;">✏️ 좌클릭 드래그 이동 · 🖱️ 우클릭: 이 위치에 바로 추가 / 회전 / 삭제</div>
-          <div id="v3dWalkHintPill" class="v3d-edit-hint" style="display:none;">🎮 3D 화면 클릭 → FPS 자유시점 (클릭 없이 마우스 회전 · WASD 이동 · Shift 빠르기 · E/클릭 문열기 · ESC 해제)</div>
+          <div id="v3dWalkHintPill" class="v3d-edit-hint" style="display:none;">🎮 3D 화면 클릭 → FPS 자유시점 (마우스 회전 · WASD 이동 · E/클릭: 방문·붙박이·신발장·냉장고 문열기 · ESC 해제)</div>
           <div id="v3dFpsCrosshair" class="v3d-fps-crosshair" style="display:none;"></div>
           <!-- 모바일·마우스용 1인칭 걷기 패드 -->
           <div id="v3dWalkPad" class="v3d-walk-pad" style="display:none;">
@@ -695,9 +697,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=52"></script>
-  <script src="data-defaults.js?v=52"></script>
-  <script type="module" src="viewer3d.js?v=52"></script>
-  <script src="app.js?v=52"></script>
+  <script src="firebase-config.js?v=53"></script>
+  <script src="data-defaults.js?v=53"></script>
+  <script type="module" src="viewer3d.js?v=53"></script>
+  <script src="app.js?v=53"></script>
 </body>
 </html>

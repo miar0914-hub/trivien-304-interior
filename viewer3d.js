@@ -611,7 +611,9 @@ class Trivien3DApp {
     this.skyDomeMat = null;
     this.wallColliders = []; // 고정 건축 벽체 AABB 충돌 박스 목록
     this.doorControllers = []; // 개폐 애니메이션 + 문 간섭 체크용 여닫이 문 목록
-    this.slidingDoorControllers = []; // 3연동 슬라이드 중문 부드러운 개폐 애니메이션 목록
+    this.slidingDoorControllers = []; // 슬라이드 중문·분합창 부드러운 개폐 애니메이션 목록
+    this.furnitureDoorControllers = []; // 붙박이장·신발장·냉장고·세탁기 개폐 애니메이션 목록
+    this.furnitureOpenMap = new Map(); // 리빌드 시에도 개별 가구 문 열림 상태 유지
     this.doorInterferences = []; // 실시간 문 간섭 감지 결과
     this.doorWarnEls = [];
     this.hemiLight = null;
@@ -649,6 +651,7 @@ class Trivien3DApp {
       showExterior: true, // 221동 3층 실제 바깥전망 (조경수·중앙공원·인접동·창원 산 능선·하늘·태양)
       collisionOn: true, // 벽·가구 침범 방지 (반 이상 밀면 옆방 통과)
       doorsOpen: true, // 전체 문 열림/닫힘 상태
+      furnDoorsOpen: false, // 붙박이장·신발장·냉장고·세탁기 문 전체 열림 상태
       showFlowCheck: false, // 문 회전반경 간섭 + 생활 동선 체크 오버레이
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
       blueprintOpacity: 0, // 0 | 0.55 | 0.92
@@ -2275,6 +2278,10 @@ class Trivien3DApp {
             this.toggleSlidingDoorById(cur.userData.slidingDoorId);
             return true;
           }
+          if (cur.userData && cur.userData.furnDoorId) {
+            this.toggleFurnitureDoorById(cur.userData.furnDoorId);
+            return true;
+          }
           cur = cur.parent;
         }
       }
@@ -2294,7 +2301,7 @@ class Trivien3DApp {
       }
     }
 
-    // FPS 근접 문 자동 감지 (열린 문 사이로 조준점이 통과했을 때도 E/F/클릭으로 가장 가까운 앞 문 여닫기!)
+    // FPS 근접 문·가구 자동 감지 (열린 문 사이로 조준점이 통과했을 때도 E/F/클릭으로 가장 가까운 앞 문/가구 여닫기!)
     if (this.options.fpMode && Number.isFinite(maxDist)) {
       let best = { dist: 2.2, type: null, id: null };
       const fz = this.options.flippedV ? -1 : 1;
@@ -2310,12 +2317,22 @@ class Trivien3DApp {
         const d = Math.hypot(mx - this.fpPos.x, mz - this.fpPos.z);
         if (d < best.dist) best = { dist: d, type: "hinge", id: dc.id };
       }
+      for (const fc of this.furnitureDoorControllers) {
+        const it = this.items.find((x) => x.id === fc.id);
+        if (!it) continue;
+        const d = Math.hypot(it.x - this.fpPos.x, it.z * fz - this.fpPos.z);
+        if (d < best.dist) best = { dist: d, type: "furn", id: fc.id };
+      }
       if (best.type === "slide") {
         this.toggleSlidingDoorById(best.id);
         return true;
       }
       if (best.type === "hinge") {
         this.toggleDoorById(best.id);
+        return true;
+      }
+      if (best.type === "furn") {
+        this.toggleFurnitureDoorById(best.id);
         return true;
       }
     }
@@ -2471,20 +2488,71 @@ class Trivien3DApp {
         break;
       }
       case "floating_cab": {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
-        this.addBox(grp, w * 0.72, 0.03, d * 0.9, 0, -0.02, 0, matGlow, false, false);
+        this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, matGlow);
         break;
       }
       case "appliance": {
-        // 삼성 비스포크 4도어 냉장고 디테일 (정면 4도어 분할선 + 매립 핸들 + 동선체크 시 90° 양문 개폐 가이드!)
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
+        // 삼성 비스포크 4도어 냉장고 (4짝 개별 여닫이 도어 + 내부 선반 + 동선체크 시 90° 개폐 가이드!)
         if (h >= 1.4 && w >= 0.7) {
+          const isOpen = this.furnitureOpenMap.has(item.id) ? this.furnitureOpenMap.get(item.id) : !!this.options.furnDoorsOpen;
+          const doorT = 0.055;
+          const bodyD = Math.max(0.25, d - doorT);
+          const bodyCenterZ = -fz * (doorT / 2);
+          const innerMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, emissive: 0xdbeafe, emissiveIntensity: 0.25, roughness: 0.35 });
+          const shelfMat = new THREE.MeshStandardMaterial({ color: 0xcbe2f5, roughness: 0.2, metalness: 0.1 });
           const seamMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.5 });
-          const frontZ = fz * (d / 2 + 0.006);
-          this.addBox(grp, 0.016, h * 0.96, 0.012, 0, h * 0.5, frontZ, seamMat, false, false);
-          this.addBox(grp, w * 0.96, 0.028, 0.014, 0, h * 0.44, frontZ, seamMat, false, false);
-          this.addBox(grp, w * 0.98, 0.05, 0.012, 0, 0.025, frontZ, seamMat, false, false);
-          if (this.options.showFlow) {
+
+          // 냉장고 본체 쉘 (후면·좌·우·상·하 + 내부 냉장 선반)
+          const t = 0.04;
+          this.addBox(grp, w, h, t, 0, h / 2, bodyCenterZ - fz * (bodyD / 2 - t / 2), matMain);
+          this.addBox(grp, t, h, bodyD, -w / 2 + t / 2, h / 2, bodyCenterZ, matMain);
+          this.addBox(grp, t, h, bodyD, w / 2 - t / 2, h / 2, bodyCenterZ, matMain);
+          this.addBox(grp, w, t, bodyD, 0, h - t / 2, bodyCenterZ, matMain);
+          this.addBox(grp, w, t, bodyD, 0, t / 2, bodyCenterZ, matMain);
+          this.addBox(grp, w - t * 2, h - t * 2, 0.02, 0, h / 2, bodyCenterZ - fz * (bodyD / 2 - t - 0.015), innerMat, false, false);
+          [0.24, 0.44, 0.64, 0.8].forEach((ry) => {
+            this.addBox(grp, w - t * 2 - 0.02, 0.022, bodyD - t * 2, 0, h * ry, bodyCenterZ, shelfMat, false, false);
+          });
+
+          // 4짝 힌지 도어 (상단 냉장 좌/우 + 하단 냉동 좌/우)
+          const doorZ = fz * (d / 2 - doorT / 2);
+          const splitY = h * 0.44;
+          const halfW = w / 2 - 0.008;
+          const panels = [];
+          const specs = [
+            { side: -1, y0: splitY + 0.014, dh: h - splitY - 0.024 },
+            { side: 1, y0: splitY + 0.014, dh: h - splitY - 0.024 },
+            { side: -1, y0: 0.05, dh: splitY - 0.064 },
+            { side: 1, y0: 0.05, dh: splitY - 0.064 }
+          ];
+          for (const sp of specs) {
+            const pivot = new THREE.Group();
+            const hingeX = sp.side * (w / 2 - 0.01);
+            pivot.position.set(hingeX, sp.y0 + sp.dh / 2, doorZ);
+            const leaf = this.addBox(pivot, halfW, sp.dh, doorT, -sp.side * (halfW / 2), 0, 0, matMain);
+            // 도어 안쪽 포켓 선반 디테일
+            this.addBox(pivot, halfW * 0.86, 0.03, 0.04, -sp.side * (halfW / 2), -sp.dh * 0.2, -fz * (doorT / 2 + 0.02), shelfMat, false, false);
+            // 매립 핸들 라인
+            this.addBox(pivot, halfW * 0.92, 0.016, 0.01, -sp.side * (halfW / 2), sp.y0 > splitY ? -sp.dh / 2 + 0.012 : sp.dh / 2 - 0.012, fz * (doorT / 2 + 0.004), seamMat, false, false);
+            const openRotY = sp.side * fz * 1.62; // 좌측 힌지(-1) → -fz*1.62, 우측 힌지(+1) → +fz*1.62 (항상 바깥으로 열림!)
+            pivot.rotation.y = isOpen ? openRotY : 0;
+            grp.add(pivot);
+            panels.push({ pivot, openRotY });
+          }
+
+          grp.traverse((o) => {
+            o.userData.furnDoorId = item.id;
+          });
+          this.furnitureDoorControllers.push({
+            id: item.id,
+            name: item.label || "냉장고",
+            isOpen,
+            progress: isOpen ? 1 : 0,
+            panels,
+            drawers: []
+          });
+
+          if (this.options.showFlowCheck) {
             const doorR = w * 0.48;
             const swingMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
             const swingEdgeMat = new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
@@ -2497,35 +2565,73 @@ class Trivien3DApp {
             frontLine.position.set(0, 0.035, fz * (d / 2 + doorR));
             grp.add(frontLine);
           }
+        } else {
+          this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
         }
         break;
       }
       case "washer": {
-        // LG 트롬 오브제컬렉션 워시콤보(상단 올인원 드럼 99cm) + 하단 미니워시(서랍형 소형 통돌이 36cm) = 총 135cm!
+        // LG 트롬 오브제컬렉션 워시콤보(상단 여닫이 드럼 도어) + 하단 미니워시(서랍형 소형 통돌이 슬라이드 개폐!)
+        const isOpen = this.furnitureOpenMap.has(item.id) ? this.furnitureOpenMap.get(item.id) : !!this.options.furnDoorsOpen;
         const miniH = h * 0.27;
         const mainH = h - miniH;
         const frontZ = -fz * (d / 2 + 0.008);
         const bezelMat = new THREE.MeshStandardMaterial({ color: 0xb9afa2, roughness: 0.35, metalness: 0.45 });
-        // 하단 미니워시 (서랍형 소형 통돌이)
-        this.addBox(grp, w, miniH - 0.012, d, 0, (miniH - 0.012) / 2, 0, matMain);
+        const tubMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.28, metalness: 0.65 });
+
+        // 하단 미니워시 외함 + 실제 앞으로 슬라이드되는 서랍형 소형 통돌이!
+        this.addBox(grp, w, miniH - 0.012, d * 0.45, 0, (miniH - 0.012) / 2, fz * (d * 0.275), matMain);
+        const drawerGrp = new THREE.Group();
+        this.addBox(drawerGrp, w - 0.014, miniH - 0.018, d * 0.56, 0, (miniH - 0.012) / 2, -fz * (d * 0.22), matMain);
+        this.addBox(drawerGrp, w * 0.42, 0.026, 0.022, 0, miniH - 0.055, frontZ, bezelMat, false, false);
+        const miniTub = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.3, w * 0.28, miniH * 0.6, 20), tubMat);
+        miniTub.position.set(0, miniH * 0.56, -fz * (d * 0.22));
+        drawerGrp.add(miniTub);
+        const slideZ = -fz * 0.44;
+        drawerGrp.position.z = isOpen ? slideZ : 0;
+        grp.add(drawerGrp);
+
+        // 상단 워시콤보 본체 + 실제 105°로 열리는 원형 드럼 도어!
         this.addBox(grp, w * 0.98, 0.02, d + 0.006, 0, miniH, 0, matDark, false, false);
-        this.addBox(grp, w * 0.42, 0.026, 0.022, 0, miniH - 0.055, frontZ, bezelMat, false, false);
-        // 상단 워시콤보 (올인원 세탁+건조 드럼 1구 + 상단 LCD 디스플레이)
         this.addBox(grp, w, mainH - 0.01, d, 0, miniH + mainH / 2, 0, matMain);
         const dr = Math.min(w * 0.36, mainH * 0.32);
         const drumY = miniH + mainH * 0.46;
+        // 드럼 내부 스테인리스 통(문 열면 보임!)
+        const innerDrum = new THREE.Mesh(new THREE.CylinderGeometry(dr * 0.88, dr * 0.88, 0.04, 24), tubMat);
+        innerDrum.rotation.x = Math.PI / 2;
+        innerDrum.position.set(0, drumY, -fz * (d / 2 - 0.01));
+        grp.add(innerDrum);
+        // 좌측 힌지 드럼 도어 피벗
+        const doorPivot = new THREE.Group();
+        doorPivot.position.set(-dr - 0.02, drumY, frontZ);
         const ring = new THREE.Mesh(new THREE.CylinderGeometry(dr + 0.028, dr + 0.028, 0.032, 28), bezelMat);
         ring.rotation.x = Math.PI / 2;
-        ring.position.set(0, drumY, frontZ);
-        grp.add(ring);
+        ring.position.set(dr + 0.02, 0, 0);
+        doorPivot.add(ring);
         const drum = new THREE.Mesh(new THREE.CylinderGeometry(dr, dr, 0.042, 28), matDark);
         drum.rotation.x = Math.PI / 2;
-        drum.position.set(0, drumY, frontZ - fz * 0.006);
-        grp.add(drum);
+        drum.position.set(dr + 0.02, 0, -fz * 0.006);
+        doorPivot.add(drum);
+        const openRotY = fz * 1.78; // frontZ = -fz → left hinge opens toward -fz with +fz * angle!
+        doorPivot.rotation.y = isOpen ? openRotY : 0;
+        grp.add(doorPivot);
+
         // 상단 미니멀 LCD 디스플레이 바
         this.addBox(grp, w * 0.62, 0.055, 0.018, 0, h - 0.085, frontZ, matDark, false, false);
-        // 동선체크 ON 시: 하단 미니워시 서랍 + 드럼 도어 열림 반경(50cm) 표시
-        if (this.options.showFlow) {
+
+        grp.traverse((o) => {
+          o.userData.furnDoorId = item.id;
+        });
+        this.furnitureDoorControllers.push({
+          id: item.id,
+          name: item.label || "LG 워시콤보+미니워시",
+          isOpen,
+          progress: isOpen ? 1 : 0,
+          panels: [{ pivot: doorPivot, openRotY }],
+          drawers: [{ group: drawerGrp, axis: "z", closedPos: 0, openPos: slideZ }]
+        });
+
+        if (this.options.showFlowCheck) {
           const openD = 0.5;
           const clr = new THREE.Mesh(
             new THREE.PlaneGeometry(w + 0.06, openD),
@@ -2694,23 +2800,38 @@ class Trivien3DApp {
         break;
       }
       case "wall": {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
-        if (item.finish !== "glass") {
-          const capCol = item.structural ? 0xc84b31 : 0xc9bfb1;
-          const capMat = new THREE.MeshStandardMaterial({ color: capCol, roughness: 0.58 });
-          this.addBox(grp, w + 0.01, item.structural ? 0.036 : 0.02, d + 0.01, 0, h + (item.structural ? 0.018 : 0.01), 0, capMat, false, false);
-        }
-        if (item.structural) {
-          const baseMat = new THREE.MeshBasicMaterial({ color: 0xc84b31, transparent: true, opacity: 0.3 });
-          this.addBox(grp, w + 0.05, 0.014, d + 0.05, 0, 0.015, 0, baseMat, false, false);
+        const isStorageWall = !item.structural && item.finish !== "glass" && (item.id === "it-partition" || /수납.*가벽|붙박이/.test(item.label || "")) && d >= 0.35;
+        if (isStorageWall) {
+          this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, null);
+        } else {
+          this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
+          if (item.finish !== "glass") {
+            const capCol = item.structural ? 0xc84b31 : 0xc9bfb1;
+            const capMat = new THREE.MeshStandardMaterial({ color: capCol, roughness: 0.58 });
+            this.addBox(grp, w + 0.01, item.structural ? 0.036 : 0.02, d + 0.01, 0, h + (item.structural ? 0.018 : 0.01), 0, capMat, false, false);
+          }
+          if (item.structural) {
+            const baseMat = new THREE.MeshBasicMaterial({ color: 0xc84b31, transparent: true, opacity: 0.3 });
+            this.addBox(grp, w + 0.05, 0.014, d + 0.05, 0, 0.015, 0, baseMat, false, false);
+          }
         }
         break;
       }
       default: {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
-        if (item.structural) {
-          const capMat = new THREE.MeshStandardMaterial({ color: 0xc84b31, roughness: 0.55 });
-          this.addBox(grp, w + 0.01, 0.032, d + 0.01, 0, h + 0.016, 0, capMat, false, false);
+        const isCabinet =
+          !item.structural &&
+          item.finish !== "glass" &&
+          h >= 0.62 &&
+          Math.min(w, d) >= 0.24 &&
+          !/벤치|바닥|보일러|기둥/.test(item.label || "");
+        if (isCabinet) {
+          this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, null);
+        } else {
+          this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
+          if (item.structural) {
+            const capMat = new THREE.MeshStandardMaterial({ color: 0xc84b31, roughness: 0.55 });
+            this.addBox(grp, w + 0.01, 0.032, d + 0.01, 0, h + 0.016, 0, capMat, false, false);
+          }
         }
         break;
       }
@@ -2721,6 +2842,141 @@ class Trivien3DApp {
     return grp;
   }
 
+  // 붙박이장·신발장·히든수납장·상부장·수납가벽: 벽 반대쪽(실내 방향) 자동 판별 + 내부 선반/옷봉 + 여닫이 도어!
+  detectCabinetFrontFace(item, w, d, fz) {
+    // 1) 기본 배치 304호 주요 가구 정밀 지정 (벽 반대쪽 100% 보장)
+    if (item.id === "it-shoe") return { axis: "x", sign: -1 }; // 전실 동측벽 → 서쪽(전실) 열림
+    if (item.id === "it-hall-closet" || item.id === "it-hidden1") return { axis: "z", sign: fz }; // 북측벽 → 남쪽(복도) 열림
+    if (item.id === "it-master-ward" || item.id === "it-hidden2" || item.id === "it-game-cab") return { axis: "z", sign: -fz }; // 남측벽 → 북쪽(방/거실) 열림
+    if (item.id === "it-partition") return { axis: "z", sign: fz }; // 침실2 방향 열림
+
+    // 2) 사용자 신규 추가 가구: 가장 가까운 벽의 반대편(열린 실내) 자동 감지
+    const axis = w < d * 0.72 ? "x" : "z";
+    const rotRad = THREE.MathUtils.degToRad((item.rotY || 0) * fz);
+    const cosR = Math.cos(rotRad);
+    const sinR = Math.sin(rotRad);
+    const probeDist = (axis === "x" ? w : d) / 2 + 0.28;
+    const scoreSide = (sign) => {
+      const lx = axis === "x" ? sign * probeDist : 0;
+      const lz = axis === "z" ? sign * probeDist : 0;
+      const wx = item.x + lx * cosR + lz * sinR;
+      const wz = item.z * fz - lx * sinR + lz * cosR;
+      let blocked = 0;
+      for (const wl of this.wallColliders) {
+        if (wx > wl.minX - 0.12 && wx < wl.maxX + 0.12 && wz > wl.minZ - 0.12 && wz < wl.maxZ + 0.12) {
+          blocked += 10;
+        }
+      }
+      return blocked;
+    };
+    const posBlocked = scoreSide(1);
+    const negBlocked = scoreSide(-1);
+    if (posBlocked !== negBlocked) return { axis, sign: posBlocked < negBlocked ? 1 : -1 };
+    return { axis, sign: axis === "x" ? -1 : fz };
+  }
+
+  buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, matGlow = null) {
+    const isOpen = this.furnitureOpenMap.has(item.id) ? this.furnitureOpenMap.get(item.id) : !!this.options.furnDoorsOpen;
+    const { axis, sign } = this.detectCabinetFrontFace(item, w, d, fz);
+    const t = 0.025;
+    const doorT = 0.022;
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0xe3d8c8, roughness: 0.8 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x5c5349, roughness: 0.4, metalness: 0.45 });
+    const panels = [];
+
+    if (axis === "z") {
+      const bodyD = Math.max(0.14, d - doorT);
+      const bodyZ = -sign * (doorT / 2);
+      // 후면·좌·우·상·하 몸통
+      this.addBox(grp, w, h, t, 0, h / 2, bodyZ - sign * (bodyD / 2 - t / 2), matMain);
+      this.addBox(grp, t, h, bodyD, -w / 2 + t / 2, h / 2, bodyZ, matMain);
+      this.addBox(grp, t, h, bodyD, w / 2 - t / 2, h / 2, bodyZ, matMain);
+      this.addBox(grp, w, t, bodyD, 0, h - t / 2, bodyZ, matMain);
+      this.addBox(grp, w, t, bodyD, 0, t / 2, bodyZ, matMain);
+      // 내부 선반 / 행거 봉
+      const shelfCount = h >= 1.5 ? 3 : 2;
+      for (let i = 1; i <= shelfCount; i++) {
+        const sy = h >= 1.65 && i === 2 ? h * 0.78 : (h * i) / (shelfCount + 1);
+        this.addBox(grp, Math.max(0.1, w - t * 2), 0.02, Math.max(0.1, bodyD - t * 1.5), 0, sy, bodyZ, innerMat, false, false);
+      }
+      if (h >= 1.65) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.max(0.15, w - t * 2 - 0.04), 10), handleMat);
+        rod.rotation.z = Math.PI / 2;
+        rod.position.set(0, h * 0.72, bodyZ);
+        grp.add(rod);
+      }
+      // 여닫이 도어 분할 (폭 ~45~55cm 기준 1~6짝)
+      const doorCount = Math.max(1, Math.min(6, Math.round(w / 0.5)));
+      const slotW = w / doorCount;
+      const doorZ = sign * (d / 2 - doorT / 2);
+      for (let i = 0; i < doorCount; i++) {
+        const isRightHinge = doorCount > 1 && i % 2 === 1;
+        const leftEdge = -w / 2 + i * slotW;
+        const pw = slotW - 0.008;
+        const pivot = new THREE.Group();
+        pivot.position.set(isRightHinge ? leftEdge + slotW - 0.004 : leftEdge + 0.004, h / 2, doorZ);
+        const leafOffX = isRightHinge ? -pw / 2 : pw / 2;
+        this.addBox(pivot, pw, h - 0.012, doorT, leafOffX, 0, 0, matMain);
+        // 미니멀 세로 손잡이
+        const hOffX = isRightHinge ? -pw + 0.04 : pw - 0.04;
+        this.addBox(pivot, 0.014, Math.min(0.24, h * 0.2), 0.018, hOffX, Math.min(0.12, h * 0.08), sign * (doorT / 2 + 0.009), handleMat, false, false);
+        const openRotY = (isRightHinge ? 1 : -1) * sign * 1.6;
+        pivot.rotation.y = isOpen ? openRotY : 0;
+        grp.add(pivot);
+        panels.push({ pivot, openRotY });
+      }
+    } else {
+      const bodyW = Math.max(0.14, w - doorT);
+      const bodyX = -sign * (doorT / 2);
+      // 후면·전·후·상·하 몸통 (X 방향 전면)
+      this.addBox(grp, t, h, d, bodyX - sign * (bodyW / 2 - t / 2), h / 2, 0, matMain);
+      this.addBox(grp, bodyW, h, t, bodyX, h / 2, -d / 2 + t / 2, matMain);
+      this.addBox(grp, bodyW, h, t, bodyX, h / 2, d / 2 - t / 2, matMain);
+      this.addBox(grp, bodyW, t, d, bodyX, h - t / 2, 0, matMain);
+      this.addBox(grp, bodyW, t, d, bodyX, t / 2, 0, matMain);
+      // 신발장·수납장 내부 이동식 다단 선반
+      const shelfCount = h >= 1.4 ? 4 : 2;
+      for (let i = 1; i <= shelfCount; i++) {
+        this.addBox(grp, Math.max(0.1, bodyW - t * 1.5), 0.02, Math.max(0.1, d - t * 2), bodyX, (h * i) / (shelfCount + 1), 0, innerMat, false, false);
+      }
+      // 여닫이 도어 분할 (Z 길이 기준 1~6짝)
+      const doorCount = Math.max(1, Math.min(6, Math.round(d / 0.5)));
+      const slotD = d / doorCount;
+      const doorX = sign * (w / 2 - doorT / 2);
+      for (let i = 0; i < doorCount; i++) {
+        const isPosZHinge = doorCount > 1 && i % 2 === 1;
+        const negEdge = -d / 2 + i * slotD;
+        const pd = slotD - 0.008;
+        const pivot = new THREE.Group();
+        pivot.position.set(doorX, h / 2, isPosZHinge ? negEdge + slotD - 0.004 : negEdge + 0.004);
+        const leafOffZ = isPosZHinge ? -pd / 2 : pd / 2;
+        this.addBox(pivot, doorT, h - 0.012, pd, 0, 0, leafOffZ, matMain);
+        const hOffZ = isPosZHinge ? -pd + 0.04 : pd - 0.04;
+        this.addBox(pivot, 0.018, Math.min(0.24, h * 0.2), 0.014, sign * (doorT / 2 + 0.009), Math.min(0.12, h * 0.08), hOffZ, handleMat, false, false);
+        const openRotY = (isPosZHinge ? -1 : 1) * sign * 1.6;
+        pivot.rotation.y = isOpen ? openRotY : 0;
+        grp.add(pivot);
+        panels.push({ pivot, openRotY });
+      }
+    }
+
+    if (matGlow) {
+      this.addBox(grp, w * 0.72, 0.03, d * 0.9, 0, -0.02, 0, matGlow, false, false);
+    }
+
+    grp.traverse((o) => {
+      o.userData.furnDoorId = item.id;
+    });
+    this.furnitureDoorControllers.push({
+      id: item.id,
+      name: item.label || "수납장",
+      isOpen,
+      progress: isOpen ? 1 : 0,
+      panels,
+      drawers: []
+    });
+  }
+
   rebuildEditableItems() {
     this.disposeGroup(this.editableGroup);
     this.clearSelectionHelper();
@@ -2729,6 +2985,7 @@ class Trivien3DApp {
     this.editableGroup = g;
     this.itemMeshMap.clear();
     this.slidingDoorControllers = [];
+    this.furnitureDoorControllers = [];
 
     for (const item of this.items) {
       if (item.hidden) continue;
@@ -2941,6 +3198,27 @@ class Trivien3DApp {
       this.callbacks.onDoorToggle({ id: sc.id, name: sc.name, isOpen: sc.isOpen });
     }
     return sc;
+  }
+
+  toggleFurnitureDoorById(furnId) {
+    const fc = this.furnitureDoorControllers.find((f) => f.id === furnId);
+    if (!fc) return null;
+    fc.isOpen = !fc.isOpen;
+    this.furnitureOpenMap.set(fc.id, fc.isOpen);
+    if (this.callbacks.onDoorToggle) {
+      this.callbacks.onDoorToggle({ id: fc.id, name: fc.name, isOpen: fc.isOpen });
+    }
+    return fc;
+  }
+
+  toggleAllFurnitureDoors(openState) {
+    const next = typeof openState === "boolean" ? openState : !this.options.furnDoorsOpen;
+    this.options.furnDoorsOpen = next;
+    for (const fc of this.furnitureDoorControllers) {
+      fc.isOpen = next;
+      this.furnitureOpenMap.set(fc.id, next);
+    }
+    return next;
   }
 
   toggleDoorById(doorId) {
@@ -4120,6 +4398,19 @@ class Trivien3DApp {
           }
         }
       }
+      for (const fc of this.furnitureDoorControllers) {
+        const targetP = fc.isOpen ? 1 : 0;
+        if (Math.abs(fc.progress - targetP) > 0.003) {
+          fc.progress += (targetP - fc.progress) * Math.min(1, dt * 10);
+          if (Math.abs(fc.progress - targetP) <= 0.003) fc.progress = targetP;
+          for (const p of fc.panels) {
+            p.pivot.rotation.y = p.openRotY * fc.progress;
+          }
+          for (const d of fc.drawers) {
+            d.group.position[d.axis] = d.closedPos + (d.openPos - d.closedPos) * fc.progress;
+          }
+        }
+      }
 
       // 거실 실링팬 부드러운 저속 회전 애니메이션!
       if (this.ceilingFanRotor) {
@@ -4156,6 +4447,8 @@ window.Trivien3DViewer = {
   snapSelectedToNearestWall: () => instance.snapSelectedToNearestWall(),
   captureSnapshotDataUrl: () => instance.captureSnapshotDataUrl(),
   toggleAllDoors: (openState) => instance.toggleAllDoors(openState),
+  toggleAllFurnitureDoors: (openState) => instance.toggleAllFurnitureDoors(openState),
+  toggleFurnitureDoorById: (id) => instance.toggleFurnitureDoorById(id),
   teleportFP: (spotKey) => instance.teleportFP(spotKey),
   setFPMove: (dir, active) => instance.setFPMove(dir, active),
   setFPEyeHeight: (m) => instance.setFPEyeHeight(m),

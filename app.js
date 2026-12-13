@@ -2109,8 +2109,8 @@
               if (ch) ch.style.display = locked ? "block" : "none";
               if (hint && v3dWalkMode) {
                 hint.textContent = locked
-                  ? "🎮 FPS 시점 ON · 마우스: 둘러보기 · WASD: 이동 · Shift: 빠르게 · 클릭/E: 앞 문 열기 · ESC: 커서 해제"
-                  : "🎮 3D 화면 클릭 → FPS 자유시점 (클릭 없이 마우스 회전 · WASD 이동 · Shift 빠르기 · E/클릭 문열기 · ESC 해제)";
+                  ? "🎮 FPS 시점 ON · 마우스: 둘러보기 · WASD: 이동 · Shift: 빠르게 · 클릭/E: 방문·붙박이·신발장·냉장고 개폐 · ESC: 커서 해제"
+                  : "🎮 3D 화면 클릭 → FPS 자유시점 (마우스 회전 · WASD 이동 · E/클릭: 방문·붙박이·신발장·냉장고 문열기 · ESC 해제)";
               }
             },
             onSunUpdate: (sun) => {
@@ -2652,6 +2652,28 @@
           : "충돌방지 OFF: 자유롭게 벽·가구를 겹쳐 배치할 수 있습니다."
       );
     });
+
+    // 🗄️ 붙박이장·신발장·냉장고·워시콤보 가구 문 전체 열기/닫기 (개별 가구는 사람시점에서 E/클릭으로 바로 개폐!)
+    $("#v3dFurnDoorsBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const opened = window.Trivien3DViewer.toggleAllFurnitureDoors();
+      const b1 = $("#v3dFurnDoorsBtn");
+      const b2 = $("#v3dFsFurnDoorsBtn");
+      if (b1) {
+        b1.classList.toggle("active", opened);
+        b1.textContent = opened ? "🗄️ 가구문 전체열림" : "🗄️ 가구문 전체열기";
+      }
+      if (b2) {
+        b2.classList.toggle("active", opened);
+        b2.textContent = opened ? "🗄️가구열림" : "🗄️가구문";
+      }
+      showToast(
+        opened
+          ? "🗄️ 붙박이장·신발장·냉장고·워시콤보 문을 모두 열었습니다! (사람시점에서 E/클릭으로 개별 개폐 가능)"
+          : "🗄️ 모든 가구 문을 닫았습니다."
+      );
+    });
+    $("#v3dFsFurnDoorsBtn")?.addEventListener("click", () => $("#v3dFurnDoorsBtn")?.click());
 
     // 🚪 전체 문 열기/닫기 (개별 문은 조감도·사람시점에서 직접 클릭해도 여닫힘!)
     $("#v3dDoorsBtn")?.addEventListener("click", () => {
