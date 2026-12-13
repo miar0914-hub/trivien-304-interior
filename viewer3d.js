@@ -131,6 +131,7 @@ const ITEM_TEMPLATES = {
   upper_cab: { label: "벽부착 상부장", cat: "storage", kind: "box", w: 1.4, d: 0.35, h: 0.7, y: 1.45, rotY: 0, color: "#FFFFFF", finish: "matte" },
   kitchen: { label: "일자 싱크대", cat: "storage", kind: "kitchen", w: 2.4, d: 0.62, h: 0.88, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
   island: { label: "아일랜드 식탁", cat: "storage", kind: "island", w: 1.6, d: 0.75, h: 0.88, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  dishwasher: { label: "LG 식세기 (단올림 30cm)", cat: "storage", kind: "dishwasher", w: 0.6, d: 0.6, h: 1.14, y: 0, rotY: 0, color: "#EBE5DA", finish: "satin" },
   appliance: { label: "냉장고·가전", cat: "storage", kind: "appliance", w: 0.92, d: 0.75, h: 1.9, y: 0, rotY: 0, color: "#E6E4E0", finish: "satin" },
   // 가구 · 펫존
   sofa: { label: "소파", cat: "furniture", kind: "sofa", w: 2.4, d: 0.88, h: 0.84, y: 0, rotY: 0, color: "#8D8A84", finish: "matte" },
@@ -3638,14 +3639,92 @@ class Trivien3DApp {
           ? matMain // 밤부하우스: 상·하부장 모두 한솔 메종라이트오크 일자결 우드!
           : new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.52 });
 
-        // 하부 걸레받이(안쪽 리세스) + 오크 하부장 본체 + 도어 분할 라인
-        this.addBox(grp, w - 0.04, kickH, d - 0.08, 0, kickH / 2, -fz * 0.03, matDark, false, true);
-        this.addBox(grp, w, cabH, d, 0, kickH + cabH / 2, 0, matMain);
-        const doors = Math.max(3, Math.round(w / 0.55));
-        for (let i = 1; i < doors; i++) {
-          const dx = -w / 2 + (w * i) / doors;
-          this.addBox(grp, 0.008, cabH - 0.02, 0.008, dx, kickH + cabH / 2, fz * (d / 2 + 0.003), seamMat, false, false);
+        // 하부 걸레받이(안쪽 리세스) + 오크 하부장 본체 + 중앙 LG 디오스 오브제 14인용 빌트인 식기세척기(DUE6BGL1 · 15cm 걸레받이 · 도어 하향 개폐!)
+        const hasBuiltInDW = w >= 2.2;
+        const dwW = 0.6;
+        const dwX = -0.05; // 좌측 인덕션(-0.42) ↔ 우측 언더싱크볼(+0.30) 정중앙 60cm 빌트인!
+        if (hasBuiltInDW) {
+          const leftW = Math.max(0.2, dwX - dwW / 2 - -w / 2);
+          const leftCX = -w / 2 + leftW / 2;
+          const rightW = Math.max(0.2, w / 2 - (dwX + dwW / 2));
+          const rightCX = w / 2 - rightW / 2;
+          // 좌·우 하부장 몸통 & 걸레받이
+          this.addBox(grp, leftW - 0.02, kickH, d - 0.08, leftCX, kickH / 2, -fz * 0.03, matDark, false, true);
+          this.addBox(grp, leftW, cabH, d, leftCX, kickH + cabH / 2, 0, matMain);
+          this.addBox(grp, rightW - 0.02, kickH, d - 0.08, rightCX, kickH / 2, -fz * 0.03, matDark, false, true);
+          this.addBox(grp, rightW, cabH, d, rightCX, kickH + cabH / 2, 0, matMain);
+          // 좌·우 하부장 도어 분할 라인
+          this.addBox(grp, 0.008, cabH - 0.02, 0.008, leftCX, kickH + cabH / 2, fz * (d / 2 + 0.003), seamMat, false, false);
+          this.addBox(grp, 0.008, cabH - 0.02, 0.008, rightCX, kickH + cabH / 2, fz * (d / 2 + 0.003), seamMat, false, false);
+
+          // LG 디오스 오브제컬렉션 14인용 빌트인 식기세척기 (DUE6BGL1 · 598×815×567mm · 15cm 높임 걸레받이)
+          const dwPlinthH = 0.145; // 15cm 걸레받이 살짝 높임 비율!
+          const dwDoorH = h - 0.04 - dwPlinthH;
+          const dwDoorT = 0.034;
+          const dwId = `${item.id}-dishwasher`;
+          const isDwOpen = this.furnitureOpenMap.has(dwId) ? this.furnitureOpenMap.get(dwId) : !!this.options.furnDoorsOpen;
+          const dwPanelMat = new THREE.MeshStandardMaterial({ color: isBambooKit ? 0xefece6 : 0xebe5da, roughness: 0.36, metalness: 0.08 });
+          const dwTubMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ab, roughness: 0.28, metalness: 0.72 });
+          const dwRackMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.55 });
+          const dwLedMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+
+          // 하단 15cm 어두운 걸레받이 리세스
+          this.addBox(grp, dwW - 0.01, dwPlinthH, d - 0.1, dwX, dwPlinthH / 2, -fz * 0.04, matDark, false, true);
+          // 내부 스테인리스 터브 + 상·중단 랙
+          const tubD = d - dwDoorT - 0.02;
+          const tubZ = -fz * (dwDoorT / 2 + 0.01);
+          this.addBox(grp, dwW - 0.02, dwDoorH, 0.02, dwX, dwPlinthH + dwDoorH / 2, tubZ - fz * (tubD / 2), dwTubMat, false, false);
+          this.addBox(grp, 0.02, dwDoorH, tubD, dwX - dwW / 2 + 0.01, dwPlinthH + dwDoorH / 2, tubZ, dwTubMat, false, false);
+          this.addBox(grp, 0.02, dwDoorH, tubD, dwX + dwW / 2 - 0.01, dwPlinthH + dwDoorH / 2, tubZ, dwTubMat, false, false);
+          this.addBox(grp, dwW - 0.06, 0.018, tubD - 0.08, dwX, dwPlinthH + dwDoorH * 0.58, tubZ, dwRackMat, false, false);
+          this.addBox(grp, dwW - 0.06, 0.014, tubD - 0.08, dwX, dwPlinthH + dwDoorH * 0.84, tubZ, dwRackMat, false, false);
+
+          // 슬라이딩 하단 식기 바스켓 + 흰 접시 4장 (문 열면 앞으로 슬라이드!)
+          const rackGrp = new THREE.Group();
+          const rackClosedZ = tubZ;
+          const rackOpenZ = tubZ + fz * 0.36;
+          rackGrp.position.set(dwX, dwPlinthH + 0.11, isDwOpen ? rackOpenZ : rackClosedZ);
+          this.addBox(rackGrp, dwW - 0.07, 0.05, tubD - 0.1, 0, 0, 0, dwRackMat, false, false);
+          for (let pi = -1.5; pi <= 1.5; pi += 1) {
+            const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.014, 16), matWhite);
+            pl.rotation.z = Math.PI / 2;
+            pl.position.set(pi * 0.075, 0.085, 0);
+            rackGrp.add(pl);
+          }
+          grp.add(rackGrp);
+
+          // 하단 힌지 기준 앞으로 82° 젖혀지는 LG 오브제 식세기 도어 (히든 포켓 손잡이 + 진행 LED 바)
+          const dwPivot = new THREE.Group();
+          dwPivot.position.set(dwX, dwPlinthH, fz * (d / 2 - dwDoorT / 2));
+          const dwDoorMesh = this.addBox(dwPivot, dwW - 0.008, dwDoorH - 0.006, dwDoorT, 0, dwDoorH / 2, 0, dwPanelMat, true, true);
+          dwDoorMesh.userData.furnDoorId = dwId;
+          // 상단 히든 포켓 손잡이 그루브 + LG 오브제 상태 LED
+          this.addBox(dwPivot, dwW - 0.08, 0.026, 0.012, 0, dwDoorH - 0.028, fz * (dwDoorT / 2 + 0.002), matDark, false, false);
+          this.addBox(dwPivot, 0.14, 0.008, 0.006, 0, dwDoorH - 0.068, fz * (dwDoorT / 2 + 0.003), dwLedMat, false, false);
+          // 도어 내측 스테인리스 라이너 & 세제 투입구
+          this.addBox(dwPivot, dwW - 0.05, dwDoorH - 0.05, 0.008, 0, dwDoorH / 2, -fz * (dwDoorT / 2 + 0.002), dwTubMat, false, false);
+          const openRotX = fz * 1.42;
+          dwPivot.rotation.x = isDwOpen ? openRotX : 0;
+          grp.add(dwPivot);
+
+          this.furnitureDoorControllers.push({
+            id: dwId,
+            name: "LG 오브제 식기세척기",
+            isOpen: isDwOpen,
+            progress: isDwOpen ? 1 : 0,
+            panels: [{ pivot: dwPivot, axis: "x", openRotX, openRotY: 0 }],
+            drawers: [{ group: rackGrp, axis: "z", closedPos: rackClosedZ, openPos: rackOpenZ }]
+          });
+        } else {
+          this.addBox(grp, w - 0.04, kickH, d - 0.08, 0, kickH / 2, -fz * 0.03, matDark, false, true);
+          this.addBox(grp, w, cabH, d, 0, kickH + cabH / 2, 0, matMain);
+          const doors = Math.max(3, Math.round(w / 0.55));
+          for (let i = 1; i < doors; i++) {
+            const dx = -w / 2 + (w * i) / doors;
+            this.addBox(grp, 0.008, cabH - 0.02, 0.008, dx, kickH + cabH / 2, fz * (d / 2 + 0.003), seamMat, false, false);
+          }
         }
+        const doors = Math.max(3, Math.round(w / 0.55));
 
         // 12T 화이트 세라믹 상판 + 백스플래시
         this.addBox(grp, w + 0.02, 0.036, d + 0.03, 0, h - 0.018, fz * 0.01, matWhite);
@@ -3765,6 +3844,40 @@ class Trivien3DApp {
       case "island": {
         this.addBox(grp, w, Math.max(0.1, h - 0.05), d, 0, (h - 0.05) / 2, 0, matMain);
         this.addBox(grp, w + 0.04, 0.05, d + 0.04, 0, h - 0.025, 0, matWhite);
+        break;
+      }
+      case "dishwasher": {
+        // 독립 배치용 LG 오브제 식기세척기 단올림 키높이장 (하부 30cm 서랍 단올림 + 상부 80cm LG 식세기 · 도어 하향 개폐!)
+        const pedH = Math.max(0.15, h - 0.84);
+        const dwH = h - pedH - 0.035;
+        const isOpen = this.furnitureOpenMap.has(item.id) ? this.furnitureOpenMap.get(item.id) : !!this.options.furnDoorsOpen;
+        const pedMat = new THREE.MeshStandardMaterial({ color: this.options.materialTheme === "bamboo" ? 0xc2ac90 : 0xd8cec0, roughness: 0.58 });
+        const dwTubMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ab, roughness: 0.28, metalness: 0.72 });
+        const dwLedMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+        // 하부 단올림 서랍 받침대 + 상판 세라믹 마감
+        this.addBox(grp, w, pedH, d, 0, pedH / 2, 0, pedMat);
+        this.addBox(grp, w - 0.06, 0.016, 0.012, 0, pedH - 0.03, fz * (d / 2 + 0.003), matDark, false, false);
+        this.addBox(grp, w + 0.02, 0.035, d + 0.02, 0, h - 0.0175, 0, matWhite);
+        // 내부 스텐 터브
+        this.addBox(grp, w - 0.04, dwH, d - 0.06, 0, pedH + dwH / 2, -fz * 0.02, dwTubMat, true, true);
+        // 전면 하향 개폐 도어
+        const dwPivot = new THREE.Group();
+        dwPivot.position.set(0, pedH, fz * (d / 2 - 0.02));
+        const dMesh = this.addBox(dwPivot, w - 0.008, dwH - 0.006, 0.036, 0, dwH / 2, 0, matMain);
+        dMesh.userData.furnDoorId = item.id;
+        this.addBox(dwPivot, w - 0.08, 0.026, 0.012, 0, dwH - 0.028, fz * 0.02, matDark, false, false);
+        this.addBox(dwPivot, 0.14, 0.008, 0.006, 0, dwH - 0.068, fz * 0.021, dwLedMat, false, false);
+        const openRotX = fz * 1.42;
+        dwPivot.rotation.x = isOpen ? openRotX : 0;
+        grp.add(dwPivot);
+        this.furnitureDoorControllers.push({
+          id: item.id,
+          name: item.label || "LG 식세기 (단올림)",
+          isOpen,
+          progress: isOpen ? 1 : 0,
+          panels: [{ pivot: dwPivot, axis: "x", openRotX, openRotY: 0 }],
+          drawers: []
+        });
         break;
       }
       case "bed": {
@@ -5993,7 +6106,8 @@ class Trivien3DApp {
           fc.progress += (targetP - fc.progress) * Math.min(1, dt * 10);
           if (Math.abs(fc.progress - targetP) <= 0.003) fc.progress = targetP;
           for (const p of fc.panels) {
-            p.pivot.rotation.y = p.openRotY * fc.progress;
+            if (p.axis === "x") p.pivot.rotation.x = p.openRotX * fc.progress;
+            else p.pivot.rotation.y = p.openRotY * fc.progress;
           }
           for (const d of fc.drawers) {
             d.group.position[d.axis] = d.closedPos + (d.openPos - d.closedPos) * fc.progress;

@@ -2286,6 +2286,7 @@
           ["dining_round", "🍽️ 원형 식탁"],
           ["dining_rect", "🍽️ 사각 식탁"],
           ["island", "🏝️ 아일랜드"],
+          ["dishwasher", "🍽️ LG 식세기(단올림)"],
           ["bed", "🛏️ 침대 (사이즈 ▸)"],
           ["desk", "🖥️ 책상"],
           ["cat_tower", "🐱 캣타워"],
