@@ -2084,18 +2084,76 @@
       showToast("↩️ 이전 단계로 되돌렸습니다.");
     });
 
-    // 🔄 304호 기본 배치 복구
+    // 🏠 304호 초기 기본 배치 언제든 불러오기 (현재 가안 덮어쓰기 또는 새 가안으로 불러오기)
     $("#v3dResetDraftBtn")?.addEventListener("click", () => {
+      const l3 = ensureLayout3DState();
       const draft = getActive3DDraft();
-      if (!draft || !window.Trivien3DViewer) return;
-      if (!confirm(`'${draft.name}'을(를) 304호 초기 기본 배치로 되돌릴까요?`)) return;
-      push3DUndo(draft.id, draft.items);
-      draft.items = window.Trivien3DViewer.createDefaultItems(draft.baseTemplate || "A", draft.baseDoor || "sliding");
-      draft.updatedAt = new Date().toISOString();
-      render3DInspector(null);
-      syncActiveDraftToViewer(false);
-      saveState(true);
-      showToast("🔄 304호 기본 배치로 복원했습니다.");
+      if (!l3 || !draft || !window.Trivien3DViewer) return;
+
+      openFormModal(
+        "🏠 304호 초기 기본 배치 불러오기",
+        `
+        <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;line-height:1.5;">
+          처음 세팅해 둔 304호 원본 배치는 언제든 깨끗하게 다시 불러올 수 있습니다.
+          (덮어쓰기를 눌러도 <strong>↩️ 되돌리기</strong>로 직전 작업으로 돌아갈 수 있어요!)
+        </p>
+        <div class="field-row">
+          <label class="field-label">1) 불러올 초기 304호 기준안</label>
+          <select id="rsPresetType" class="select">
+            <option value="A" ${(draft.baseTemplate || "A") === "A" ? "selected" : ""}>초기 A안 · 안방벽 TV 반매립 + 패브릭 슬라이드 중문</option>
+            <option value="B" ${draft.baseTemplate === "B" ? "selected" : ""}>초기 B안 · 북측벽 기둥사이 TV + 비대칭 양개형 중문</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <button id="rsOverwriteBtn" class="btn btn-primary" type="button">🔄 현재 가안 [${esc(draft.name)}]을(를) 초기 배치로 복구</button>
+          <button id="rsNewDraftBtn" class="btn btn-accent" type="button">➕ 현재 작업은 유지하고, 초기 배치를 '새 가안'으로 불러오기</button>
+        </div>
+      `,
+        (box) => {
+          const getPresetItems = () => {
+            const type = box.querySelector("#rsPresetType").value;
+            const door = type === "B" ? "swing" : "sliding";
+            return { type, door, items: window.Trivien3DViewer.createDefaultItems(type, door) };
+          };
+
+          box.querySelector("#rsOverwriteBtn").addEventListener("click", () => {
+            const { type, door, items } = getPresetItems();
+            push3DUndo(draft.id, draft.items);
+            draft.baseTemplate = type;
+            draft.baseDoor = door;
+            draft.items = deepClone(items);
+            draft.updatedAt = new Date().toISOString();
+            render3DInspector(null);
+            syncActiveDraftToViewer(false);
+            saveState(true);
+            closeFormModal();
+            showToast(`🏠 [${draft.name}]을(를) 304호 초기 ${type}안으로 깨끗하게 복구했습니다!`);
+          });
+
+          box.querySelector("#rsNewDraftBtn").addEventListener("click", () => {
+            const { type, door, items } = getPresetItems();
+            const now = new Date().toISOString();
+            const label = type === "B" ? `초기 원본 B안 (기둥사이 TV)` : `초기 원본 A안 (안방벽 TV)`;
+            const fresh = {
+              id: uid("draft"),
+              name: label,
+              baseTemplate: type,
+              baseDoor: door,
+              items: deepClone(items),
+              savedSnapshot: deepClone(items),
+              savedAt: now,
+              updatedAt: now
+            };
+            l3.drafts.push(fresh);
+            l3.activeDraftId = fresh.id;
+            render3DInspector(null);
+            syncActiveDraftToViewer(false);
+            saveState(true);
+            closeFormModal();
+            showToast(`➕ '${label}'을(를) 새 가안으로 불러왔습니다!`);
+          });
+        }
+      );
     });
 
     // 🗑️ 가안 삭제
