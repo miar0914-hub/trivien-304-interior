@@ -120,7 +120,7 @@ const ITEM_TEMPLATES = {
   wall: { label: "일반 가벽", cat: "arch", kind: "wall", w: 1.6, d: 0.12, h: 2.2, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
   glass_wall: { label: "유리 파티션", cat: "arch", kind: "wall", w: 1.2, d: 0.06, h: 2.1, y: 0, rotY: 0, color: "#D9E8F2", finish: "glass" },
   door_room: { label: "여닫이 방문", cat: "arch", kind: "door_room", w: 0.85, d: 0.08, h: 2.05, y: 0, rotY: 0, color: "#F4EFE7", finish: "satin" },
-  door_sliding: { label: "슬라이드 중문", cat: "arch", kind: "door_sliding", w: 0.1, d: 1.46, h: 2.08, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
+  door_sliding: { label: "원슬라이딩 중문", cat: "arch", kind: "door_sliding", w: 0.1, d: 1.46, h: 2.08, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
   door_swing: { label: "양개형 중문", cat: "arch", kind: "door_swing", w: 0.1, d: 1.46, h: 2.08, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
   pillar: { label: "기둥", cat: "arch", kind: "wall", w: 0.4, d: 0.4, h: 2.3, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
   // 수납 · 주방
@@ -184,9 +184,9 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
     },
     {
       id: "it-mid-door",
-      label: middleDoor === "swing" ? "비대칭 양개형 중문" : "패브릭 슬라이드 중문",
+      label: middleDoor === "swing" ? "비대칭 양개형 중문" : "패브릭 원슬라이딩 중문",
       kind: middleDoor === "swing" ? "door_swing" : "door_sliding",
-      x: pxToX(502),
+      x: pxToX(527),
       z: pyToZ(338.5),
       w: 0.1,
       d: 1.46,
@@ -1369,9 +1369,9 @@ class Trivien3DApp {
     const stair = this.rectBounds(618, 75, 735, 272);
     this.addBox(g, stair.w, 0.02, stair.d, stair.cx, -0.04, stair.cz, commonPadMat, false, true);
 
-    // 10개 실측 공간 바닥
+    // 10개 실측 공간 바닥 (전실 그레이 타일은 원슬라이딩 중문선 x=526까지, 안쪽 복도는 마루!)
     this.addFloorRect(g, 526, 272, 618, 368, 0xb2b0ab, 0.0);
-    this.addFloorRect(g, 502, 307, 526, 368, 0xb2b0ab, 0.0);
+    this.addFloorRect(g, 502, 307, 526, 370, 0xdfd7ca, 0.01);
     this.addFloorRect(g, 434, 310, 502, 370, 0xdfd7ca, 0.01);
     this.addFloorRect(g, 187, 295, 434, 448, 0xdfd7ca, 0.01);
     this.addFloorRect(g, 378, 240, 428, 295, 0xdfd7ca, 0.01);
@@ -1856,66 +1856,90 @@ class Trivien3DApp {
         break;
       }
       case "door_sliding": {
-        // 실제 한국 아파트 3연동 패브릭 슬라이드 중문 (벽 뚫림 ZERO · 컷어웨이 높이 자동 맞춤 · 3단 레일 수납)
+        // 실제 원슬라이딩 패브릭 중문 (1장 통도어 + 상부 슬림 레일 + 하부 무레일!)
+        // - 전실↔복도 코너(x≈3.05, 공용욕실 외벽 연장선)에 배치 시: 공용욕실 외벽(전실 쪽 면)으로 1장 통도어(100cm)가 부드럽게 슬라이드 (벽 뚫림 ZERO!)
+        // - 그 외 일반 위치 배치 시: 고정 픽스창(48%) + 원슬라이딩 1짝(54%) 자립형으로 문틀 안에서 깔끔하게 슬라이드!
         const doorH = Math.min(h, Math.max(1.05, this.getWallHeight()));
-        const frameT = Math.max(0.09, w);
-        const jambW = 0.036;
-        const innerSpan = Math.max(0.45, d - jambW * 2);
-        const panelLen = innerSpan / 3 + 0.022;
-        const stile = 0.03;
-        const paneH = Math.max(0.2, doorH - 0.12);
-
-        // 외곽 문틀 (상부 레일 + 양쪽 세로 문선 + 얇은 하부 가이드)
-        this.addBox(grp, frameT + 0.015, 0.055, d, 0, doorH - 0.025, 0, matMain);
-        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, -d / 2 + jambW / 2, matMain);
-        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, d / 2 - jambW / 2, matMain);
-        this.addBox(grp, frameT * 0.75, 0.012, d, 0, 0.006, 0, matMain, false, true);
-
-        // 3연동 패널: 북측(복도 붙박이장 쪽 = -fz 방향)으로 3장이 깔끔하게 겹쳐 열리고, 닫히면 전체 폭을 빈틈없이 밀폐!
-        const parkZ = -fz * (innerSpan / 2 - panelLen / 2);
-        const closedZs = [parkZ, 0, fz * (innerSpan / 2 - panelLen / 2)];
-        const trackXs = [-0.026, 0, 0.026];
-        const isOpen = this.options.doorsOpen;
-        const initProg = isOpen ? 1 : 0;
-        const animPanels = [];
+        const frameT = Math.max(0.08, w);
+        const stile = 0.036;
+        const paneH = Math.max(0.2, doorH - 0.13);
+        const isEntryWallPocket =
+          Math.abs((item.x || 0) - 3.05) < 0.25 &&
+          Math.abs((item.z || 0) - -1.16) < 0.35 &&
+          Math.abs(((item.rotY || 0) % 180)) < 15;
 
         const matFabricGlass = new THREE.MeshPhysicalMaterial({
           color: 0xf6f2ea,
           roughness: 0.42,
           metalness: 0.02,
           transparent: true,
-          opacity: 0.62
+          opacity: 0.64
         });
 
-        for (let i = 0; i < 3; i++) {
-          const pGrp = new THREE.Group();
-          const cz = closedZs[i];
-          const oz = parkZ;
-          pGrp.position.set(trackXs[i], 0, cz + (oz - cz) * initProg);
-          pGrp.userData.slidingDoorId = item.id;
-
-          // 슬림 프레임 4면 + 반투명 패브릭 유리
-          this.addBox(pGrp, 0.024, 0.04, panelLen, 0, doorH - 0.065, 0, matMain);
-          this.addBox(pGrp, 0.024, 0.045, panelLen, 0, 0.032, 0, matMain);
-          this.addBox(pGrp, 0.024, paneH, stile, 0, 0.055 + paneH / 2, -panelLen / 2 + stile / 2, matMain);
-          this.addBox(pGrp, 0.024, paneH, stile, 0, 0.055 + paneH / 2, panelLen / 2 - stile / 2, matMain);
-          this.addBox(pGrp, 0.012, paneH, Math.max(0.05, panelLen - stile * 2), 0, 0.055 + paneH / 2, 0, matFabricGlass, false, false);
-
-          // 선두 문짝(3번 패널)에 세로 손잡이 디테일 추가
-          if (i === 2) {
-            const handleZ = fz * (panelLen / 2 - 0.065);
-            this.addBox(pGrp, 0.042, Math.min(0.42, doorH * 0.34), 0.018, 0, Math.min(0.95, doorH * 0.56), handleZ, matDark, false, false);
-          }
-
-          grp.add(pGrp);
-          animPanels.push({ group: pGrp, closedZ: cz, openZ: oz });
+        let fixedLen, doorLen, fixedZ, closedZ, openZ, railStartZ, railEndZ, trackX;
+        if (isEntryWallPocket) {
+          // 전실 코너 실측 시공: 남측(벤치 쪽) 고정 픽스창 48cm + 단일 원슬라이딩 1장 100cm (공용욕실 외벽 전실면 +X로 86cm 수납!)
+          fixedLen = Math.max(0.32, d - 0.98);
+          doorLen = Math.min(1.02, d - fixedLen + 0.02);
+          fixedZ = fz * (d / 2 - fixedLen / 2);
+          closedZ = -fz * (d / 2 - doorLen / 2);
+          openZ = closedZ - fz * 0.85; // y=274.5까지 이동 (현관 외벽 y=272 안쪽에서 딱 멈춤!)
+          railStartZ = fz * (d / 2);
+          railEndZ = openZ - fz * (doorLen / 2 + 0.02);
+          trackX = 0.068; // 공용욕실 외벽(x=526, 반두께 0.06) 전실 쪽 표면에 딱 붙어 슬라이드!
+        } else {
+          // 일반 자립형 원슬라이딩 (고정 픽스창 + 단일 슬라이딩 1짝)
+          fixedLen = d * 0.48;
+          doorLen = d * 0.54;
+          fixedZ = -fz * (d / 2 - fixedLen / 2);
+          closedZ = fz * (d / 2 - doorLen / 2);
+          openZ = -fz * (d / 2 - doorLen / 2);
+          railStartZ = -fz * (d / 2);
+          railEndZ = fz * (d / 2);
+          trackX = 0.04;
         }
 
+        // 1) 상부 원슬라이딩 레일바 (하부 무레일 — 고양이·청소 고려!)
+        const railLen = Math.abs(railEndZ - railStartZ);
+        const railMidZ = (railStartZ + railEndZ) / 2;
+        this.addBox(grp, frameT * 0.9, 0.06, railLen, trackX * 0.55, doorH - 0.025, railMidZ, matMain);
+        // 남측 끝 세로 문선 프레임 (주방벽 밀착)
+        this.addBox(grp, frameT * 0.8, doorH, 0.036, 0, doorH / 2, fz * (d / 2 - 0.018), matMain);
+
+        // 2) 고정 패브릭 유리 픽스창 (파티션)
+        const fixGrp = new THREE.Group();
+        fixGrp.position.set(0, 0, fixedZ);
+        this.addBox(fixGrp, 0.036, 0.045, fixedLen, 0, doorH - 0.065, 0, matMain);
+        this.addBox(fixGrp, 0.036, 0.05, fixedLen, 0, 0.025, 0, matMain);
+        this.addBox(fixGrp, 0.036, paneH, stile, 0, 0.055 + paneH / 2, -fixedLen / 2 + stile / 2, matMain);
+        this.addBox(fixGrp, 0.036, paneH, stile, 0, 0.055 + paneH / 2, fixedLen / 2 - stile / 2, matMain);
+        this.addBox(fixGrp, 0.014, paneH, Math.max(0.05, fixedLen - stile * 2), 0, 0.055 + paneH / 2, 0, matFabricGlass, false, false);
+        fixGrp.userData.slidingDoorId = item.id;
+        grp.add(fixGrp);
+
+        // 3) 단일 원슬라이딩 패브릭 유리 문짝 (1장 통도어 + 세로 손잡이!)
+        const isOpen = this.options.doorsOpen;
+        const initProg = isOpen ? 1 : 0;
+        const doorGrp = new THREE.Group();
+        doorGrp.position.set(trackX, 0, closedZ + (openZ - closedZ) * initProg);
+        doorGrp.userData.slidingDoorId = item.id;
+
+        this.addBox(doorGrp, 0.036, 0.048, doorLen, 0, doorH - 0.072, 0, matMain);
+        this.addBox(doorGrp, 0.036, 0.052, doorLen, 0, 0.03, 0, matMain);
+        this.addBox(doorGrp, 0.036, paneH, stile, 0, 0.056 + paneH / 2, -doorLen / 2 + stile / 2, matMain);
+        this.addBox(doorGrp, 0.036, paneH, stile, 0, 0.056 + paneH / 2, doorLen / 2 - stile / 2, matMain);
+        this.addBox(doorGrp, 0.015, paneH, Math.max(0.08, doorLen - stile * 2), 0, 0.056 + paneH / 2, 0, matFabricGlass, false, false);
+
+        // 슬림 세로 손잡이 (여는 방향 앞쪽 끝)
+        const handleZ = isEntryWallPocket ? fz * (doorLen / 2 - 0.075) : -fz * (doorLen / 2 - 0.075);
+        this.addBox(doorGrp, 0.056, Math.min(0.46, doorH * 0.34), 0.02, 0, Math.min(0.96, doorH * 0.56), handleZ, matDark, false, false);
+
+        grp.add(doorGrp);
         grp.userData.slidingDoorId = item.id;
         this.slidingDoorControllers.push({
           id: item.id,
-          name: item.label || "슬라이드 중문",
-          panels: animPanels,
+          name: item.label || "원슬라이딩 중문",
+          panels: [{ group: doorGrp, closedZ, openZ }],
           isOpen,
           progress: initProg
         });

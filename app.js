@@ -1441,16 +1441,20 @@
       if (!state.layout3d.drafts.find((d) => d.id === state.layout3d.activeDraftId)) {
         state.layout3d.activeDraftId = state.layout3d.drafts[0].id;
       }
-      // 중문 기본값을 3연동 슬라이드 중문 & 전실↔복도 정확한 실측 개구부(폭 146cm, 경계선 x=2.43, 중심 z=-1.16)에 딱 맞게 보정
+      // 중문 기본값을 1장 통도어 원슬라이딩(공용욕실 외벽 전실면 x=3.05, 폭 146cm, 하부 무레일)으로 자동 보정
       const normalizeMidDoor = (it) => {
         if (!it || it.id !== "it-mid-door") return;
         if (it.kind === "door_swing") {
           it.kind = "door_sliding";
-          it.label = "패브릭 슬라이드 중문";
+          it.label = "패브릭 원슬라이딩 중문";
         }
-        // 기존 구버전 기본값(폭 130cm / 어긋난 위치)을 전실-복도 경계벽(y=307..370) 폭 146cm에 빈틈없이 맞춤
-        if (it.kind === "door_sliding" && Math.abs((it.d || 1.3) - 1.3) < 0.02) {
-          it.x = 2.43;
+        // 구버전 기본 중문(x=2.42/2.43 또는 폭 130cm)을 공용욕실 외벽 연장선(x=3.05, z=-1.16, d=1.46)에 맞춰 원슬라이딩 포켓 적용
+        if (
+          it.kind === "door_sliding" &&
+          (Math.abs((it.d || 1.3) - 1.3) < 0.02 || (Math.abs((it.x || 0) - 2.43) < 0.05 && Math.abs((it.d || 1.46) - 1.46) < 0.02))
+        ) {
+          it.label = "패브릭 원슬라이딩 중문";
+          it.x = 3.05;
           it.z = -1.16;
           it.w = 0.1;
           it.d = 1.46;
