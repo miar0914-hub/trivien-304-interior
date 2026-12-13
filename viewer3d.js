@@ -555,17 +555,17 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
       },
       {
         id: "it-kb-boiler",
-        label: "주방 발코니 보일러·배관존 (남측 외벽)",
-        kind: "box",
-        x: 4.98,
-        z: 2.02,
-        w: 0.48,
-        d: 0.72,
-        h: 1.95,
+        label: "주방 발코니 벽걸이 보일러 + 하부 수납장",
+        kind: "boiler",
+        x: 5.08,
+        z: 1.72,
+        w: 0.34,
+        d: 1.42,
+        h: 1.92,
         y: 0,
         rotY: 0,
-        color: "#DDD8CE",
-        finish: "matte"
+        color: "#F4F2ED",
+        finish: "satin"
       }
     );
   }
@@ -3978,6 +3978,50 @@ class Trivien3DApp {
         const smallLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.035, doorH - 0.05, smallLen), matGlass);
         smallLeaf.position.set(0, (doorH - 0.05) / 2, -fz * (innerSpan / 2 - smallLen / 2));
         grp.add(smallLeaf);
+        break;
+      }
+      case "boiler": {
+        // 실제 트리비앙 25평 주방 발코니 (ref-kitchen-1.jpg & 로운인테리어 사례): 창문·보일러 아래 슬림 하부장(높이 78cm) + 남측 외벽 벽걸이 가스보일러 + 연도 배관!
+        const lowH = 0.78;
+        const lowCabMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ef, roughness: 0.5 });
+        const topMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+        const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d1c8, roughness: 0.65 });
+        const boilerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.08 });
+        const flueMat = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.28, metalness: 0.78 });
+        const lcdMat = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: 0.3 });
+
+        // 1) 외벽 창문·보일러 아래 슬림 화이트 하부 수납장 (깊이 34cm × 길이 142cm × 높이 78cm)
+        this.addBox(grp, w, lowH - 0.025, d, 0, (lowH - 0.025) / 2, 0, lowCabMat, true, true);
+        this.addBox(grp, w + 0.02, 0.026, d + 0.01, -0.006, lowH - 0.013, 0, topMat, false, true);
+        // 하부장 3짝 도어 분할선 (서측 실내 방향)
+        for (let i = 1; i < 3; i++) {
+          const dz = -d / 2 + (d * i) / 3;
+          this.addBox(grp, 0.008, lowH - 0.05, 0.008, -w / 2 - 0.003, (lowH - 0.025) / 2, dz, seamMat, false, false);
+        }
+
+        // 2) 남측 외벽(+Z * fz) 상단 벽걸이 가스보일러 본체 (44×24×72cm, 높이 112~184cm) + 상부 연도 배관 + 하부 배관
+        const bZ = fz * (d / 2 - 0.24);
+        const bX = w / 2 - 0.13;
+        const bY = 1.48;
+        if (wallH >= 1.2) {
+          const bh = Math.min(0.72, Math.max(0.22, wallH - 1.06));
+          const bcy = 1.1 + bh / 2;
+          this.addBox(grp, 0.24, bh, 0.44, bX, bcy, bZ, boilerMat, true, true);
+          // 전면 상태 표시창
+          this.addBox(grp, 0.012, 0.06, 0.11, bX - 0.122, Math.min(bcy, wallH - 0.12), bZ, lcdMat, false, false);
+          // 하부 난방·온수 배관 4가닥 (하부장으로 연결)
+          for (let p = -1.5; p <= 1.5; p += 1) {
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), flueMat);
+            pipe.position.set(bX, 0.94, bZ + p * 0.075);
+            grp.add(pipe);
+          }
+          // 상부 스텐 연도 배관 (전체벽/1인칭 시점)
+          if (wallH >= 1.95) {
+            const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.38, 14), flueMat);
+            flue.position.set(bX, 1.98, bZ);
+            grp.add(flue);
+          }
+        }
         break;
       }
       case "bathtub": {
