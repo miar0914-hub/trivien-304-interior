@@ -4399,9 +4399,10 @@ class Trivien3DApp {
           item.finish !== "glass" &&
           h >= 0.62 &&
           Math.min(w, d) >= 0.24 &&
-          !/벤치|바닥|보일러|기둥/.test(item.label || "");
+          (item.id === "it-tv-side-cab" || !/벤치|바닥|보일러|기둥/.test(item.label || ""));
         if (isCabinet) {
-          this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, null);
+          const effCabH = item.id === "it-tv-side-cab" ? Math.min(h, Math.max(1.25, this.getWallHeight())) : h;
+          this.buildOpenableCabinet(grp, item, w, effCabH, d, matMain, matDark, fz, null);
         } else {
           this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
           if (item.structural) {
