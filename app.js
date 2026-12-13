@@ -73,7 +73,7 @@
     {
       id: "north",
       num: "⑤",
-      label: "북측방 (내 방)",
+      label: "북측방",
       room: "북측방",
       x: 207, y: 179, w: 168, h: 112,
       pinX: 294, pinY: 229,
@@ -201,7 +201,7 @@
       title: "🤖 리터로봇4 자리 (북측방 내부 배치)",
       room: "북측방",
       reqIds: ["req-6"],
-      desc: "고양이 자동 화장실(리터로봇4, 56×68×75cm)을 발코니가 아닌 북측방(내 방) 내부에 배치합니다. 거실↔발코니 터닝도어 펫도어 타공 없이 단열과 비용을 깔끔하게 챙깁니다.",
+      desc: "고양이 자동 화장실(리터로봇4, 56×68×75cm)을 발코니가 아닌 북측방 내부에 배치합니다. 거실↔발코니 터닝도어 펫도어 타공 없이 단열과 비용을 깔끔하게 챙깁니다.",
       expertTip: "배치할 코너 벽면에 상시전원 콘센트를 미리 잡아두면 전선 노출 없이 깔끔하게 사용할 수 있습니다."
     },
     {
@@ -2025,12 +2025,22 @@
             onSunUpdate: (sun) => {
               const out = $("#v3dSunReadout");
               const sld = $("#v3dSunSlider");
+              const fsSld = $("#v3dFsSunSlider");
+              const fsTime = $("#v3dFsSunTime");
+              const fsSeason = $("#v3dFsSeasonBtn");
               if (sld && document.activeElement !== sld) sld.value = String(sun.hour);
+              if (fsSld && document.activeElement !== fsSld) fsSld.value = String(sun.hour);
+              const icon = sun.isNight ? "🌙" : sun.isGolden ? "🌇" : "☀️";
               if (out) {
-                const icon = sun.isNight ? "🌙" : sun.isGolden ? "🌇" : "☀️";
                 out.textContent = sun.isNight
                   ? `${icon} ${sun.timeLabel} · 야간(실내 무드등)`
                   : `${icon} ${sun.timeLabel} · 고도 ${sun.altDeg}° · ${sun.compassKR}(${sun.azDeg}°)`;
+              }
+              if (fsTime) {
+                fsTime.textContent = `${icon} ${sun.timeLabel}`;
+              }
+              if (fsSeason) {
+                fsSeason.textContent = sun.season === "summer" ? "☀️ 여름" : sun.season === "winter" ? "❄️ 겨울" : "🌸 봄·가을";
               }
             },
             onContextMenu: (ctx) => open3DContextMenu(ctx)
@@ -2357,7 +2367,7 @@
       if (btn) btn.textContent = "▶ 하루 채광 재생";
       if (fsBtn) {
         fsBtn.classList.remove("active");
-        fsBtn.textContent = "☀️ 하루채광";
+        fsBtn.textContent = "▶ 재생";
       }
     }
 
@@ -2386,6 +2396,21 @@
     $("#v3dSunSlider")?.addEventListener("input", (e) => {
       stopSunPlay();
       window.Trivien3DViewer?.setOptions({ sunHour: Number(e.target.value) });
+    });
+
+    $("#v3dFsSunSlider")?.addEventListener("input", (e) => {
+      stopSunPlay();
+      window.Trivien3DViewer?.setOptions({ sunHour: Number(e.target.value) });
+    });
+
+    $("#v3dFsSeasonBtn")?.addEventListener("click", () => {
+      const order = ["spring", "summer", "winter"];
+      const activeBtn = $("#v3dSeasonSeg .v3d-seg-btn.active");
+      const cur = activeBtn?.dataset.season || "spring";
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      const targetBtn = $(`#v3dSeasonSeg [data-season="${next}"]`);
+      if (targetBtn) targetBtn.click();
+      else window.Trivien3DViewer?.setOptions({ sunSeason: next });
     });
 
     $("#v3dSunPlayBtn")?.addEventListener("click", () => {

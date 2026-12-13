@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
   <script type="importmap">
   {
     "imports": {
@@ -191,7 +191,15 @@
             </div>
             <div class="v3d-sun-row">
               <button id="v3dSunPlayBtn" class="btn btn-accent btn-sm" type="button">▶ 하루 채광 재생</button>
-              <input id="v3dSunSlider" class="v3d-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" />
+              <input id="v3dSunSlider" class="v3d-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" list="v3dSunTicks" />
+              <datalist id="v3dSunTicks">
+                <option value="6"></option>
+                <option value="9"></option>
+                <option value="12"></option>
+                <option value="15"></option>
+                <option value="18"></option>
+                <option value="21"></option>
+              </datalist>
               <span id="v3dSunReadout" class="v3d-sun-readout">☀️ 14:30 · 고도 44° · 남서(225°)</span>
             </div>
           </div>
@@ -293,7 +301,6 @@
             <div class="v3d-fs-group">
               <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
               <button id="v3dFsExteriorBtn" class="v3d-fs-pill active" type="button" title="221동 3층 바깥전망 ON/OFF">🌳 전망</button>
-              <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">☀️ 하루채광</button>
               <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
               <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
               <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
@@ -302,6 +309,12 @@
               <button id="v3dFsUndoBtn" class="v3d-fs-pill" type="button">↩️</button>
               <button id="v3dFsSaveBtn" class="v3d-fs-pill" type="button">💾 저장</button>
               <button id="v3dFsCapBtn" class="v3d-fs-pill" type="button">📷 캡처</button>
+            </div>
+            <div class="v3d-fs-group v3d-fs-sun-group" title="221동 304호 시간대별 태양 채광 직접 조절">
+              <button id="v3dFsSeasonBtn" class="v3d-fs-pill" type="button" title="계절 전환 (봄·가을 / 여름 / 겨울)">🌸 봄·가을</button>
+              <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">▶ 재생</button>
+              <input id="v3dFsSunSlider" class="v3d-fs-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" list="v3dSunTicks" aria-label="시간대별 채광 슬라이더" />
+              <span id="v3dFsSunTime" class="v3d-fs-sun-time">☀️ 14:30</span>
             </div>
             <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
               <button class="v3d-fs-pill" data-fs-eye="1.61" type="button" title="키 173cm (눈 161cm)">👨173</button>
@@ -681,9 +694,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=47"></script>
-  <script src="data-defaults.js?v=47"></script>
-  <script type="module" src="viewer3d.js?v=47"></script>
-  <script src="app.js?v=47"></script>
+  <script src="firebase-config.js?v=48"></script>
+  <script src="data-defaults.js?v=48"></script>
+  <script type="module" src="viewer3d.js?v=48"></script>
+  <script src="app.js?v=48"></script>
 </body>
 </html>

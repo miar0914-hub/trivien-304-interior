@@ -99,7 +99,7 @@ const ROOM_LABELS = [
   { id: "hallway", text: "② 복도", px: 468, py: 340, y: 1.55 },
   { id: "living", text: "③ 거실 (확장)", px: 306, py: 368, y: 1.65 },
   { id: "kitchen", text: "④ 주방·다이닝", px: 520, py: 425, y: 1.6 },
-  { id: "north", text: "⑤ 북측방 (내 방)", px: 292, py: 235, y: 1.55 },
+  { id: "north", text: "⑤ 북측방", px: 292, py: 235, y: 1.55 },
   { id: "master", text: "⑥ 안방", px: 320, py: 520, y: 1.6 },
   { id: "room2", text: "⑦ 침실2 (확장방)", px: 534, py: 540, y: 1.6 },
   { id: "bath-main", text: "⑧ 공용욕실", px: 476, py: 272, y: 1.55 },
@@ -889,7 +889,36 @@ class Trivien3DApp {
     this.scene.add(g);
   }
 
-  // 창원 성산구 반림동 트리비앙 221동 304호(3층 높이 ≈ 지상 7.5m) 실제 단지 주변 전망 환경!
+  createSignTexture(title, sub = "", bg = "#3d352e", fg = "#f8f4ec", accent = "#c86d4d", w = 512, h = 128) {
+    const cvs = document.createElement("canvas");
+    cvs.width = w;
+    cvs.height = h;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, w, Math.max(6, Math.round(h * 0.08)));
+    ctx.fillRect(0, h - Math.max(6, Math.round(h * 0.08)), w, Math.max(6, Math.round(h * 0.08)));
+    ctx.fillStyle = fg;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (sub) {
+      ctx.font = `800 ${Math.round(h * 0.34)}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      ctx.fillText(title, w / 2, h * 0.42);
+      ctx.fillStyle = "#e6d8c7";
+      ctx.font = `600 ${Math.round(h * 0.2)}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      ctx.fillText(sub, w / 2, h * 0.74);
+    } else {
+      ctx.font = `800 ${Math.round(h * 0.44)}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      ctx.fillText(title, w / 2, h * 0.52);
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // 창원 성산구 반림동 트리비앙 221동 304호(3층: 1F·2F 상부 y=0) 실제 단지·정문·조경 전망!
   rebuildExterior() {
     this.disposeGroup(this.exteriorGroup);
     if (!this.scene) return;
@@ -900,114 +929,457 @@ class Trivien3DApp {
       return;
     }
 
-    this.scene.fog = new THREE.FogExp2(0xc5dff6, 0.0052);
+    this.scene.fog = new THREE.FogExp2(0xc5dff6, 0.0044);
     const g = new THREE.Group();
     this.exteriorGroup = g;
-    const groundY = -7.5; // 304호(3층) 바닥 y=0 기준 → 단지 지상 바닥은 약 7.5m 아래!
+    const fz = this.options.flippedV ? -1 : 1;
+    const floorH = 3.0; // 실제 아파트 층고 약 3.0m
+    const groundY = -floorH * 2; // -6.0m → 1층(-6~-3) + 2층(-3~0) + 3층 304호(0~+2.28)!
 
-    // 1) 221동 3층 하부 구조체 슬래브 & 아래층(1~2층) 외벽 (공중에 뜬 느낌 방지)
-    const lowerWallMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.88 });
+    // =====================================================================
+    // 1) 221동 1층(석재 기단부 + 공동현관) · 2층(204호) · 3층(304호) 입체 외관
+    // =====================================================================
     const unitB = this.rectBounds(187, 179, 618, 592);
-    this.addBox(g, unitB.w + 0.12, 7.42, unitB.d + 0.12, unitB.cx, -3.77, unitB.cz, lowerWallMat, false, true);
+    const evB = this.rectBounds(378, 76, 735, 272);
+    const stone1FMat = new THREE.MeshStandardMaterial({ color: 0x867f75, roughness: 0.88 });
+    const stoneTrimMat = new THREE.MeshStandardMaterial({ color: 0x676159, roughness: 0.82 });
+    const facade2FMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.84 });
+    const slabBandMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.72 });
+    const accentTerraMat = new THREE.MeshStandardMaterial({ color: 0xb16347, roughness: 0.74 });
+    const lowerGlassMat = new THREE.MeshStandardMaterial({ color: 0x4f687d, roughness: 0.18, metalness: 0.35 });
+    const lowerFrameMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.42 });
+    const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x62676d, roughness: 0.35, metalness: 0.65 });
 
-    // 2) 트리비앙 단지 지상 녹지 대지 & 산책로
+    // 1층 본체(석재 마감) + 2층 본체(아이보리 도장)
+    this.addBox(g, unitB.w + 0.14, floorH, unitB.d + 0.14, unitB.cx, groundY + floorH * 0.5, unitB.cz, stone1FMat, true, true);
+    this.addBox(g, unitB.w + 0.14, floorH - 0.06, unitB.d + 0.14, unitB.cx, -floorH * 0.5 - 0.03, unitB.cz, facade2FMat, true, true);
+
+    // 1층/2층 E/V 홀 · 계단실 코어 타워
+    this.addBox(g, evB.w, floorH, evB.d, evB.cx, groundY + floorH * 0.5, evB.cz, stone1FMat, true, true);
+    this.addBox(g, evB.w, floorH - 0.06, evB.d, evB.cx, -floorH * 0.5 - 0.03, evB.cz, facade2FMat, true, true);
+
+    // 층간 슬래브 수평 몰딩 띠 (1F 바닥 · 1F/2F 경계 · 2F/3F 경계) → 3층 구조가 한눈에 뚜렷함!
+    [-5.92, -3.02, -0.09].forEach((by, i) => {
+      const m = i === 0 ? stoneTrimMat : slabBandMat;
+      const h = i === 2 ? 0.14 : 0.16;
+      this.addBox(g, unitB.w + 0.34, h, unitB.d + 0.34, unitB.cx, by, unitB.cz, m, false, true);
+      this.addBox(g, evB.w + 0.22, h, evB.d + 0.22, evB.cx, by, evB.cz, m, false, true);
+    });
+    // 1층 석재 중간 줄눈 띠
+    this.addBox(g, unitB.w + 0.2, 0.06, unitB.d + 0.2, unitB.cx, groundY + 1.55, unitB.cz, stoneTrimMat, false, false);
+
+    // 221동 코너 테라코타 수직 포인트 기둥 (2F/3F 슬래브 하부까지만 올려 E/V홀 바닥 돌출 방지)
+    const cornerXs = [unitB.cx - unitB.w / 2 - 0.05, unitB.cx + unitB.w / 2 + 0.05];
+    const cornerZs = [unitB.cz - unitB.d / 2 - 0.05, unitB.cz + unitB.d / 2 + 0.05];
+    const colH = floorH * 2 - 0.14;
+    cornerXs.forEach((cx, xi) => {
+      cornerZs.forEach((cz, zi) => {
+        const isEvInteriorCorner = xi === 1 && ((fz < 0 && zi === 1) || (fz > 0 && zi === 0));
+        if (isEvInteriorCorner) return;
+        this.addBox(g, 0.26, colH, 0.26, cx, groundY + colH / 2, cz, accentTerraMat, false, true);
+      });
+    });
+
+    // 1층 공동현관 필로티 로비 입구 (E/V홀 외측 py=76 방향: 자동유리문 + 캐노피 + 계단)
+    const lobbyZ = this.wz(76);
+    const lobbyOutZ = this.wz(66) > lobbyZ ? 1 : -1;
+    const lobbyCx = this.wx(552);
+    this.addBox(g, 2.8, 2.45, 0.18, lobbyCx, groundY + 1.24, lobbyZ + lobbyOutZ * 0.08, new THREE.MeshStandardMaterial({ color: 0x33302d, roughness: 0.4, metalness: 0.5 }), false, false);
+    this.addBox(g, 2.35, 2.18, 0.22, lobbyCx, groundY + 1.12, lobbyZ + lobbyOutZ * 0.09, new THREE.MeshStandardMaterial({ color: 0x89aec8, emissive: 0x3a2f22, emissiveIntensity: 0.38, roughness: 0.16 }), false, false);
+    this.addBox(g, 0.06, 2.18, 0.24, lobbyCx, groundY + 1.12, lobbyZ + lobbyOutZ * 0.1, new THREE.MeshStandardMaterial({ color: 0x262422 }), false, false);
+    // 공동현관 캐노피 차양 & 계단
+    this.addBox(g, 3.6, 0.22, 1.5, lobbyCx, groundY + 2.62, lobbyZ + lobbyOutZ * 0.78, new THREE.MeshStandardMaterial({ color: 0x3c3733, roughness: 0.5, metalness: 0.4 }), true, true);
+    this.addBox(g, 3.4, 0.18, 1.2, lobbyCx, groundY + 0.09, lobbyZ + lobbyOutZ * 0.65, stoneTrimMat, false, true);
+
+    // 1층(104호) · 2층(204호) 304호와 수직 정렬된 멀티 창호 + 외부 발코니 난간!
+    const addLowerStoryWindow = (x1, y1, x2, y2, baseY, panes, outX, outPy) => {
+      const ax = this.wx(x1), az = this.wz(y1);
+      const bx = this.wx(x2), bz = this.wz(y2);
+      const len = Math.hypot(bx - ax, bz - az);
+      const dx = bx - ax, dz = bz - az;
+      const angle = -Math.atan2(dz, dx);
+      const outZWorld = outPy * fz;
+      const dot = outX * (-dz / len) + outZWorld * (dx / len);
+      const os = dot >= 0 ? 1 : -1;
+
+      const wg = new THREE.Group();
+      wg.position.set((ax + bx) / 2, baseY, (az + bz) / 2);
+      wg.rotation.y = angle;
+
+      const winW = len - 0.18;
+      const winH = 1.68;
+      const winY = 1.62;
+      const faceZ = os * 0.12;
+      // 화이트 창틀 + 유리
+      this.addBox(wg, winW + 0.08, winH + 0.08, 0.08, 0, winY, faceZ, lowerFrameMat, false, false);
+      this.addBox(wg, winW, winH, 0.09, 0, winY, faceZ + os * 0.01, lowerGlassMat, false, false);
+      // 분할 창살 (2~3분할)
+      const splits = panes === 3 ? [-0.25, 0.25] : [0];
+      splits.forEach((r) => {
+        this.addBox(wg, 0.045, winH, 0.11, winW * r, winY, faceZ + os * 0.02, lowerFrameMat, false, false);
+      });
+      // 외부 난간대 (1층/2층 발코니 느낌)
+      const rZ = faceZ + os * 0.1;
+      this.addBox(wg, winW + 0.06, 0.032, 0.032, 0, 1.18, rZ, railMetalMat, false, false);
+      this.addBox(wg, winW + 0.06, 0.024, 0.024, 0, 0.78, rZ, railMetalMat, false, false);
+      const pCount = Math.max(4, Math.floor(winW / 0.34));
+      for (let i = 0; i <= pCount; i++) {
+        const px = -winW / 2 + (winW * i) / pCount;
+        this.addBox(wg, 0.016, 0.42, 0.016, px, 0.98, rZ, railMetalMat, false, false);
+      }
+      g.add(wg);
+    };
+
+    [groundY, -floorH].forEach((by) => {
+      // 서측(-X): 거실 확장창 · 발코니창 · 북측방 서창 (unitB 외벽 x=187 면에 3개 베이 전부 깔끔하게 정렬!)
+      addLowerStoryWindow(187, 295, 187, 448, by, 3, -1, 0);
+      addLowerStoryWindow(187, 452, 187, 588, by, 3, -1, 0);
+      addLowerStoryWindow(187, 183, 187, 291, by, 2, -1, 0);
+      // 북측(y=179): 북측방 창
+      addLowerStoryWindow(207, 179, 378, 179, by, 3, 0, -1);
+      // 동측(+X): 주방창 · 침실2창
+      addLowerStoryWindow(618, 372, 618, 486, by, 2, 1, 0);
+      addLowerStoryWindow(618, 486, 618, 592, by, 2, 1, 0);
+    });
+
+    // 계단실 수직 유리띠 (1F~2F E/V 타워)
+    this.addBox(g, 1.15, floorH * 1.72, 0.12, this.wx(676), groundY + floorH * 1.05, lobbyZ + lobbyOutZ * 0.06, lowerGlassMat, false, false);
+
+    // 1F · 2F · 3F(304호) 층수 식별 건축 사인패널 (건물 남/북 외벽 코너에 깔끔하게 표기!)
+    const floorBadges = [
+      { label: "3F · 304호", sub: "우리집", y: 0.72, bg: "#b15335", accent: "#f6d5a3" },
+      { label: "2F · 204호", sub: "", y: -1.55, bg: "#4e4942", accent: "#c7bdb0" },
+      { label: "1F · 221동", sub: "", y: -4.5, bg: "#3b3732", accent: "#a89f92" }
+    ];
+    const badgeFaceZ = unitB.cz + (unitB.d / 2 + 0.16);
+    const badgeFaceBackZ = unitB.cz - (unitB.d / 2 + 0.16);
+    floorBadges.forEach((fb) => {
+      const tex = this.createSignTexture(fb.label, fb.sub, fb.bg, "#ffffff", fb.accent, 256, 96);
+      const bMat = new THREE.MeshBasicMaterial({ map: tex });
+      // 앞·뒤 측면 양쪽에 부착해 어느 방향에서 돌려봐도 1F→2F→3F가 바로 보임!
+      const pFront = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.54), bMat);
+      pFront.position.set(unitB.cx - unitB.w / 2 + 1.1, fb.y, badgeFaceZ);
+      g.add(pFront);
+
+      const pBack = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.54), bMat);
+      pBack.rotation.y = Math.PI;
+      pBack.position.set(unitB.cx - unitB.w / 2 + 1.1, fb.y, badgeFaceBackZ);
+      g.add(pBack);
+    });
+
+    // =====================================================================
+    // 2) 트리비앙 단지 지상 녹지 · 중앙 진입도로 · 창원 트리비앙 정문 (-X 정면!)
+    // =====================================================================
     const lawn = new THREE.Mesh(
-      new THREE.CircleGeometry(155, 48),
-      new THREE.MeshStandardMaterial({ color: 0x8ea97a, roughness: 0.96 })
+      new THREE.CircleGeometry(175, 56),
+      new THREE.MeshStandardMaterial({ color: 0x7e9e66, roughness: 0.96 })
     );
     lawn.rotation.x = -Math.PI / 2;
     lawn.position.y = groundY;
     lawn.receiveShadow = true;
     g.add(lawn);
 
-    // 단지 중앙 산책로 & 광장 포장 (거실·전실 앞 단지 공원길)
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0xcbc4b8, roughness: 0.92 });
-    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 110), pathMat);
-    p1.rotation.x = -Math.PI / 2;
-    p1.position.set(-18, groundY + 0.04, 0);
-    g.add(p1);
-    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(110, 4.8), pathMat);
-    p2.rotation.x = -Math.PI / 2;
-    p2.position.set(10, groundY + 0.04, 24);
-    g.add(p2);
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x565a60, roughness: 0.92 });
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b9, roughness: 0.88 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xe3ddd2, roughness: 0.8 });
+    const laneWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f0 });
+    const laneYellowMat = new THREE.MeshBasicMaterial({ color: 0xf2be42 });
 
-    // 3) 3층 창문 눈높이에 걸리는 트리비앙 단지 조경수 (느티나무·소나무·벚나무 수관 뷰!)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5340, roughness: 0.9 });
-    const crownMats = [
-      new THREE.MeshStandardMaterial({ color: 0x4f7d46, roughness: 0.85 }),
-      new THREE.MeshStandardMaterial({ color: 0x5f8f50, roughness: 0.85 }),
-      new THREE.MeshStandardMaterial({ color: 0x3e6b3a, roughness: 0.88 }),
-      new THREE.MeshStandardMaterial({ color: 0x739c58, roughness: 0.84 })
-    ];
-    const treeCoords = [
-      // 거실·안방 앞쪽(서측 -X) 3층 초록 나무 뷰 (창 양옆을 액자처럼 감싸고 중앙으로는 앞동·하늘·산 능선이 시원하게 보이도록 배치!)
-      [-13.5, -7.8, 8.2, 2.5], [-14.8, 6.2, 8.6, 2.7], [-12.5, 12.0, 8.0, 2.4],
-      [-22.5, -11.5, 9.2, 3.0], [-24.0, -3.8, 7.6, 2.3], [-23.0, 8.5, 9.0, 2.9],
-      [-16.5, -15.5, 8.4, 2.6], [-17.0, 16.5, 8.6, 2.7],
-      // 주방·침실2 바깥(동측 +X) 단지 중앙공원 녹지
-      [14.0, -6.5, 8.4, 2.6], [15.5, 5.8, 8.8, 2.8], [13.5, 13.8, 8.2, 2.5],
-      [23.0, -10.0, 9.4, 3.1], [24.5, 2.2, 8.4, 2.7], [23.5, 11.5, 8.8, 2.8],
-      // 북·남측 산책로 수목
-      [-4.0, -16.5, 8.2, 2.5], [5.5, -18.0, 8.6, 2.7],
-      [-3.5, 18.0, 8.4, 2.6], [6.5, 18.5, 8.8, 2.8]
-    ];
-    treeCoords.forEach(([tx, tz, totalH, rad], idx) => {
-      const trunkH = totalH * 0.56;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, trunkH, 7), trunkMat);
-      trunk.position.set(tx, groundY + trunkH / 2, tz);
-      g.add(trunk);
-      const cMat = crownMats[idx % crownMats.length];
-      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), cMat);
-      c1.scale.set(1.05, 0.78, 1.05);
-      c1.position.set(tx, groundY + trunkH + rad * 0.42, tz);
-      g.add(c1);
+    const addGroundStrip = (w, d, x, z, mat, yOff = 0.03) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, groundY + yOff, z);
+      m.receiveShadow = true;
+      g.add(m);
+    };
+
+    // 221동 앞 보행 광장 & 산책로
+    addGroundStrip(5.2, 88, -11.5, 0, sidewalkMat, 0.03);
+    addGroundStrip(24, 5.2, 4, lobbyZ + lobbyOutZ * 5.2, sidewalkMat, 0.03);
+    addGroundStrip(5.2, 88, 17, 0, sidewalkMat, 0.03);
+
+    // 221동 ↔ 트리비앙 정문 중앙 진입도로 (거실 창문 -X 정면으로 곧게 뻗은 실제 진입로!)
+    addGroundStrip(68, 9.2, -48, 0, asphaltMat, 0.04);
+    addGroundStrip(66, 2.8, -47, -6.1, sidewalkMat, 0.05);
+    addGroundStrip(66, 2.8, -47, 6.1, sidewalkMat, 0.05);
+    // 도로 경계석
+    this.addBox(g, 66, 0.14, 0.22, -47, groundY + 0.07, -4.65, curbMat, false, true);
+    this.addBox(g, 66, 0.14, 0.22, -47, groundY + 0.07, 4.65, curbMat, false, true);
+    // 중앙선 점선 & 횡단보도
+    for (let dx = -19; dx >= -70; dx -= 5.2) {
+      if (Math.abs(dx + 55.5) < 4) continue;
+      addGroundStrip(2.6, 0.18, dx, 0, laneYellowMat, 0.055);
+    }
+    [-19, -48].forEach((cx) => {
+      for (let cz = -3.6; cz <= 3.6; cz += 1.2) {
+        addGroundStrip(2.2, 0.55, cx, cz, laneWhiteMat, 0.055);
+      }
     });
 
-    // 4) 창원 트리비앙 실제 주변 인접 아파트 동 (아이보리 외벽 + 테라코타 지붕, 동간거리 약 40~55m)
+    // 원이대로 6차선 대로 (정문 바깥 x = -80, Z방향으로 가로지름!)
+    addGroundStrip(18, 220, -82, 0, asphaltMat, 0.035);
+    addGroundStrip(1.4, 220, -82, 0, new THREE.MeshStandardMaterial({ color: 0x5c7f48, roughness: 0.9 }), 0.06);
+    for (let dz = -95; dz <= 95; dz += 7) {
+      addGroundStrip(0.18, 3.2, -77.2, dz, laneWhiteMat, 0.05);
+      addGroundStrip(0.18, 3.2, -86.8, dz, laneWhiteMat, 0.05);
+    }
+
+    // =====================================================================
+    // 3) 창원 트리비앙 정문 (문주 · 아치 캐노피 · 간판 · 경비실 · 차단기)
+    // =====================================================================
+    const gateX = -56;
+    const gateStoneMat = new THREE.MeshStandardMaterial({ color: 0x615b53, roughness: 0.78 });
+    const gateCreamMat = new THREE.MeshStandardMaterial({ color: 0xede6da, roughness: 0.72 });
+    const gateRoofMat = new THREE.MeshStandardMaterial({ color: 0x3b3632, roughness: 0.6, metalness: 0.25 });
+    const gateTerraMat = new THREE.MeshStandardMaterial({ color: 0xb65d42, roughness: 0.68 });
+
+    // 양측 정문 대형 석재 문주 (z = ±8.2)
+    [-8.2, 8.2].forEach((gz) => {
+      this.addBox(g, 2.2, 5.4, 2.4, gateX, groundY + 2.7, gz, gateStoneMat, true, true);
+      this.addBox(g, 2.45, 0.42, 2.65, gateX, groundY + 5.45, gz, gateCreamMat, false, true);
+      // 측면 석축 화단 날개벽
+      const wingDir = gz < 0 ? -1 : 1;
+      this.addBox(g, 1.3, 1.15, 7.2, gateX, groundY + 0.58, gz + wingDir * 4.8, gateStoneMat, true, true);
+      this.addBox(g, 1.45, 0.16, 7.4, gateX, groundY + 1.2, gz + wingDir * 4.8, gateCreamMat, false, true);
+    });
+
+    // 정문 대형 아치형 캐노피 지붕 (221동 거실 창밖 정중앙에서 또렷하게 보이는 랜드마크!)
+    this.addBox(g, 4.4, 0.72, 20.6, gateX, groundY + 5.75, 0, gateCreamMat, true, true);
+    this.addBox(g, 4.7, 0.42, 21.0, gateX, groundY + 6.26, 0, gateTerraMat, true, true);
+    this.addBox(g, 3.9, 0.16, 18.8, gateX, groundY + 5.34, 0, gateRoofMat, false, false);
+
+    // 정문 캐노피 '트리비앙 정문 · TRIVIEN' 간판 (221동 방향 +X, 원이대로 방향 -X 양면)
+    const gateSignTex = this.createSignTexture("창원 트리비앙 정문", "CHANGWON TRIVIEN · MAIN GATE", "#3a332d", "#fff8ee", "#c46243", 768, 160);
+    const gateSignMat = new THREE.MeshBasicMaterial({ map: gateSignTex });
+    const signIn = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 1.42), gateSignMat);
+    signIn.rotation.y = Math.PI / 2;
+    signIn.position.set(gateX + 2.24, groundY + 5.82, 0);
+    g.add(signIn);
+    const signOut = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 1.42), gateSignMat);
+    signOut.rotation.y = -Math.PI / 2;
+    signOut.position.set(gateX - 2.24, groundY + 5.82, 0);
+    g.add(signOut);
+
+    // 중앙 경비실(안내소) & 입·출차 차단기
+    this.addBox(g, 2.3, 0.9, 1.9, gateX, groundY + 0.45, 0, gateStoneMat, true, true);
+    this.addBox(g, 2.15, 1.45, 1.75, gateX, groundY + 1.62, 0, new THREE.MeshStandardMaterial({ color: 0x7ba0bd, emissive: 0x3b3020, emissiveIntensity: 0.35, roughness: 0.2 }), false, false);
+    this.addBox(g, 2.7, 0.28, 2.3, gateX, groundY + 2.48, 0, gateRoofMat, true, true);
+    // 차량 차단기 좌/우 (빨강-흰색 바)
+    const barRed = new THREE.MeshStandardMaterial({ color: 0xd9483b, roughness: 0.4 });
+    const barWhite = new THREE.MeshStandardMaterial({ color: 0xfafaf8, roughness: 0.4 });
+    const barPost = new THREE.MeshStandardMaterial({ color: 0xe59f28, roughness: 0.45 });
+    [-1.15, 1.15].forEach((bz) => {
+      const dir = bz < 0 ? -1 : 1;
+      this.addBox(g, 0.34, 1.05, 0.34, gateX + 0.4, groundY + 0.52, bz, barPost, false, true);
+      for (let s = 0; s < 5; s++) {
+        this.addBox(g, 0.08, 0.08, 0.62, gateX + 0.4, groundY + 0.92, bz + dir * (0.45 + s * 0.62), s % 2 === 0 ? barRed : barWhite, false, false);
+      }
+    });
+
+    // =====================================================================
+    // 4) 다층 수관 조경수(느티나무·소나무·가로수) · 관목 화단 · 가로등 · 벤치
+    //    (정문 시야 z=-7.5..+7.5는 시원하게 열고 양옆을 입체 조경으로 감쌈!)
+    // =====================================================================
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x624b3a, roughness: 0.92 });
+    const crownPalette = [
+      new THREE.MeshStandardMaterial({ color: 0x4b7c43, roughness: 0.86 }),
+      new THREE.MeshStandardMaterial({ color: 0x5f914e, roughness: 0.84 }),
+      new THREE.MeshStandardMaterial({ color: 0x3b6838, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x76a259, roughness: 0.82 })
+    ];
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x2f5a34, roughness: 0.88 });
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x4f7d41, roughness: 0.9 });
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xd67c93, roughness: 0.85 });
+
+    const addDetailedTree = (tx, tz, totalH, rad, kind = "leaf", seed = 0) => {
+      const trunkH = totalH * 0.52;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, trunkH, 7), trunkMat);
+      trunk.position.set(tx, groundY + trunkH / 2, tz);
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      if (kind === "pine") {
+        // 한국 아파트 조경 소나무 (3단 층상 수관)
+        for (let k = 0; k < 3; k++) {
+          const r = rad * (1.05 - k * 0.22);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(r, rad * 0.95, 8), pineMat);
+          cone.position.set(tx + (k === 1 ? 0.25 : 0), groundY + trunkH + k * (rad * 0.52) + rad * 0.25, tz);
+          g.add(cone);
+        }
+      } else {
+        // 자연스러운 다중 클러스터 활엽수 (느티나무·왕벚나무)
+        const baseC = crownPalette[seed % crownPalette.length];
+        const hiC = crownPalette[(seed + 1) % crownPalette.length];
+        const offsets = [
+          [0, 0.45, 0, 0.95, baseC],
+          [0.52, 0.22, 0.36, 0.72, hiC],
+          [-0.48, 0.26, -0.32, 0.76, baseC],
+          [0.24, 0.68, -0.35, 0.66, hiC]
+        ];
+        offsets.forEach(([ox, oy, oz, sc, mat]) => {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * sc, 1), mat);
+          puff.scale.set(1.08, 0.82, 1.08);
+          puff.position.set(tx + ox * rad, groundY + trunkH + oy * rad, tz + oz * rad);
+          g.add(puff);
+        });
+      }
+    };
+
+    const addShrubRow = (x1, z1, x2, z2, count, withBloom = false) => {
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0.5 : i / (count - 1);
+        const sx = x1 + (x2 - x1) * t;
+        const sz = z1 + (z2 - z1) * t;
+        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58 + (i % 2) * 0.12, 1), i % 3 === 0 && withBloom ? flowerMat : shrubMat);
+        s.scale.set(1.15, 0.72, 1.15);
+        s.position.set(sx, groundY + 0.38, sz);
+        g.add(s);
+      }
+    };
+
+    // 단지 가로등 + 벤치
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x35373a, roughness: 0.45, metalness: 0.5 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+    const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x9b6e46, roughness: 0.75 });
+    const addParkLamp = (lx, lz) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.6, 8), poleMat);
+      pole.position.set(lx, groundY + 1.8, lz);
+      g.add(pole);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lampGlowMat);
+      bulb.position.set(lx, groundY + 3.7, lz);
+      g.add(bulb);
+    };
+
+    // 진입도로 양옆 가로등 · 벤치 · 관목 화단 (정문까지 정돈된 조경 축선!)
+    [-20, -32, -44].forEach((lx) => {
+      addParkLamp(lx, -7.6);
+      addParkLamp(lx, 7.6);
+    });
+    [-26, -38].forEach((bx) => {
+      this.addBox(g, 1.8, 0.45, 0.55, bx, groundY + 0.25, -8.3, benchWoodMat, false, true);
+      this.addBox(g, 1.8, 0.45, 0.55, bx, groundY + 0.25, 8.3, benchWoodMat, false, true);
+    });
+    addShrubRow(-17, -8.6, -49, -8.6, 14, true);
+    addShrubRow(-17, 8.6, -49, 8.6, 14, true);
+    addShrubRow(-7.2, -5.0, -7.2, 5.0, 8, true);
+
+    // 3층 창밖 가로수 & 정원수 (정문 시야는 열고 양옆을 풍성하게 액자 프레이밍!)
+    const treeSpecs = [
+      // 정문 진입도로 양측 가로수 (좌/우 정렬)
+      [-18, -10.5, 7.6, 2.2, "leaf"], [-18, 10.5, 7.8, 2.2, "leaf"],
+      [-28, -10.8, 8.0, 2.3, "leaf"], [-28, 10.8, 8.2, 2.3, "leaf"],
+      [-39, -10.8, 7.8, 2.2, "leaf"], [-39, 10.8, 8.0, 2.2, "leaf"],
+      [-49, -11.5, 8.2, 2.4, "pine"], [-49, 11.5, 8.4, 2.4, "pine"],
+      // 221동 앞 좌·우 조경 정원 (소나무·느티나무 혼합)
+      [-14, -17.5, 8.6, 2.6, "pine"], [-14, 17.5, 8.5, 2.5, "leaf"],
+      [-24, -18.5, 9.0, 2.7, "leaf"], [-24, 18.5, 8.8, 2.6, "pine"],
+      [-58, -16.5, 8.6, 2.5, "pine"], [-58, 16.5, 8.6, 2.5, "pine"],
+      // 원이대로 중앙분리대 & 가로수
+      [-71, -18, 8.2, 2.4, "leaf"], [-71, 18, 8.2, 2.4, "leaf"],
+      [-82, -26, 7.6, 2.1, "leaf"], [-82, -10, 7.4, 2.0, "leaf"],
+      [-82, 10, 7.4, 2.0, "leaf"], [-82, 26, 7.6, 2.1, "leaf"],
+      // 동측(+X) 주방·침실2 바깥 단지 공원 조경수
+      [15, -8.5, 8.0, 2.3, "leaf"], [16, 7.5, 8.4, 2.4, "pine"],
+      [25, -13, 8.8, 2.6, "leaf"], [26, 12, 8.6, 2.5, "leaf"],
+      // 북·남측 산책로 수목
+      [-3, -19, 8.2, 2.4, "leaf"], [8, -20, 8.4, 2.4, "pine"],
+      [-3, 19, 8.2, 2.4, "pine"], [8, 20, 8.5, 2.5, "leaf"]
+    ];
+    treeSpecs.forEach(([tx, tz, th, rad, kind], idx) => addDetailedTree(tx, tz, th, rad, kind, idx));
+
+    // =====================================================================
+    // 5) 주변 트리비앙 아파트 동 (4면 전체 창호 + 1층 석재 + 테라코타 지붕!)
+    //    → 절대 민무늬 회색 벽 없음! 정문 축선(-X 중앙) 완전히 열어둠!
+    // =====================================================================
     const bldgBodyMat = new THREE.MeshStandardMaterial({ color: 0xebe4d8, roughness: 0.82 });
-    const bldgRoofMat = new THREE.MeshStandardMaterial({ color: 0xb85c42, roughness: 0.72 }); // 트리비앙 특유 테라코타 지붕!
-    const bldgWinMat = new THREE.MeshStandardMaterial({ color: 0x6b8299, roughness: 0.25, metalness: 0.2 });
+    const bldgRoofMat = new THREE.MeshStandardMaterial({ color: 0xb85c42, roughness: 0.72 });
+    const bldgWinMat = new THREE.MeshStandardMaterial({ color: 0x5c758c, roughness: 0.22, metalness: 0.25 });
+    const bldgBandMat = new THREE.MeshStandardMaterial({ color: 0xd7cfc2, roughness: 0.8 });
 
     const addTrivienBlock = (cx, cz, w, d, floors, rotDeg = 0) => {
-      const bh = floors * 2.85;
+      const fh = 2.85;
+      const bh = floors * fh;
       const blk = new THREE.Group();
       blk.position.set(cx, groundY, cz);
       blk.rotation.y = THREE.MathUtils.degToRad(rotDeg);
-      // 본체
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, bh, d), bldgBodyMat);
-      body.position.y = bh / 2;
+
+      // 1층 석재 기단부 + 본체
+      const base1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, fh, d + 0.2), stone1FMat);
+      base1.position.y = fh / 2;
+      blk.add(base1);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, bh - fh, d), bldgBodyMat);
+      body.position.y = fh + (bh - fh) / 2;
       body.castShadow = true;
       body.receiveShadow = true;
       blk.add(body);
-      // 테라코타 경사 지붕 캡
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1.6, d + 0.6), bldgRoofMat);
-      roof.position.y = bh + 0.8;
+
+      // 테라코타 2단 지붕 + 옥탑
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 1.5, d + 0.7), bldgRoofMat);
+      roof.position.y = bh + 0.75;
       blk.add(roof);
-      // 창문 띠 디테일 (층별 유리대)
-      for (let f = 1; f < floors; f += 1) {
-        const fy = f * 2.85 + 1.3;
-        const winFront = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 1.25, d + 0.14), bldgWinMat);
-        winFront.position.y = fy;
-        blk.add(winFront);
+      const roofTop = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.1, d * 0.72), bldgRoofMat);
+      roofTop.position.y = bh + 2.0;
+      blk.add(roofTop);
+
+      // ±Z 면 + ±X 면 4면 전체 층별 창호 & 수평 발코니 띠!
+      const isLongZ = d > w;
+      for (let f = 1; f < floors; f++) {
+        const fy = f * fh + 1.35;
+        if (isLongZ) {
+          // ±X 넓은 정면·후면 창호 띠 + 슬래브 띠
+          const winX = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.32, d * 0.84), bldgWinMat);
+          winX.position.y = fy;
+          blk.add(winX);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, 0.16, d + 0.16), bldgBandMat);
+          slab.position.y = f * fh;
+          blk.add(slab);
+          // ±Z 측면 창문 포인트
+          const winZ = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.25, d + 0.16), bldgWinMat);
+          winZ.position.y = fy;
+          blk.add(winZ);
+        } else {
+          // ±Z 넓은 정면·후면 창호 띠 + 슬래브 띠
+          const winZ = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 1.32, d + 0.16), bldgWinMat);
+          winZ.position.y = fy;
+          blk.add(winZ);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.16, d + 0.28), bldgBandMat);
+          slab.position.y = f * fh;
+          blk.add(slab);
+          // ±X 측면 계단실/방 창문
+          const winX = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.25, d * 0.42), bldgWinMat);
+          winX.position.y = fy;
+          blk.add(winX);
+        }
       }
       g.add(blk);
     };
 
-    // 카카오 위성지도(kakao-221-sky) 기반 221동 주변 실제 배치 (앞동 211·212동 / 측후면 220·222·227동)
-    addTrivienBlock(-44, -6, 13, 36, 15, 6);   // 211동 방향 (거실 창 밖 ~42m 동간거리)
-    addTrivienBlock(-42, 34, 13, 32, 15, -10); // 212동 방향 (남서측)
-    addTrivienBlock(48, 8, 13, 40, 15, -5);    // 222동/중앙광장 건너편 (~46m)
-    addTrivienBlock(44, -36, 13, 32, 14, 14);  // 227동 방향
-    addTrivienBlock(-4, -44, 36, 13, 15, 18);  // 220동 방향 (북측)
-    addTrivienBlock(4, 48, 38, 13, 15, -8);    // 남측 인접동
+    // 카카오 위성지도(kakao-221-sky) 기반 221동 주변 배치 (정문 진입 축선 -X 중앙은 완전 개방!)
+    addTrivienBlock(-34, -32 * fz, 13, 28, 15, 8 * fz);   // 211동 (정문 진입로 우측)
+    addTrivienBlock(-34, 32 * fz, 13, 28, 15, -8 * fz);   // 212동 (정문 진입로 좌측)
+    addTrivienBlock(-60, -34 * fz, 13, 26, 15, 5 * fz);   // 204동 (정문 옆 우측)
+    addTrivienBlock(-60, 34 * fz, 13, 26, 15, -5 * fz);   // 205동 (정문 옆 좌측)
+    addTrivienBlock(48, 10 * fz, 13, 38, 15, -5 * fz);    // 222동 (동측)
+    addTrivienBlock(44, -36 * fz, 13, 30, 14, 14 * fz);   // 227동 (북동측)
+    addTrivienBlock(-2, -48 * fz, 34, 13, 15, 10 * fz);   // 220동 (북측)
+    addTrivienBlock(6, 50 * fz, 36, 13, 15, -8 * fz);     // 213동 (남측)
 
-    // 5) 원경 창원 산 능선 (비음산 · 정병산 · 불모산 실루엣)
+    // 원이대로 건너편 창원스포츠파크 녹지 & 실내수영장/벨로드롬 원경 지붕 실루엣
+    const domeMat = new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.65 });
+    const dome1 = new THREE.Mesh(new THREE.CylinderGeometry(16, 19, 7.5, 20), domeMat);
+    dome1.position.set(-116, groundY + 3.5, 16 * fz);
+    g.add(dome1);
+    const dome2 = new THREE.Mesh(new THREE.CylinderGeometry(13, 16, 6.5, 18), domeMat);
+    dome2.position.set(-114, groundY + 3.0, -24 * fz);
+    g.add(dome2);
+
+    // 6) 원경 창원 산 능선 (비음산 · 정병산 · 불모산 실루엣)
     const mtnMat = new THREE.MeshBasicMaterial({ color: 0x7b9882, side: THREE.DoubleSide });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
-      const r = 132 + (i % 3) * 10;
+      const r = 148 + (i % 3) * 10;
       const mh = 22 + (i % 4) * 9;
-      const mw = 48 + (i % 3) * 14;
+      const mw = 52 + (i % 3) * 14;
       const cone = new THREE.Mesh(new THREE.ConeGeometry(mw, mh, 5), mtnMat);
       cone.position.set(Math.cos(a) * r, groundY + mh / 2 - 2, Math.sin(a) * r);
       g.add(cone);
@@ -1125,8 +1497,12 @@ class Trivien3DApp {
     grp.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        const disposeMat = (m) => {
+          if (m.map && m.map !== this.blueprintTex) m.map.dispose();
+          m.dispose();
+        };
+        if (Array.isArray(obj.material)) obj.material.forEach(disposeMat);
+        else disposeMat(obj.material);
       }
     });
   }
@@ -1212,36 +1588,131 @@ class Trivien3DApp {
     }
   }
 
-  addWindowWall(parent, x1, y1, x2, y2, wallH) {
-    const sillH = Math.min(0.45, wallH * 0.55);
+  // 한국 아파트 영림 이중창 스타일 (2~3분할 미닫이 샷시 · 창틀 · 창대 · 손잡이 · 외부 추락방지 난간대)
+  addWindowWall(parent, x1, y1, x2, y2, wallH, opts = {}) {
+    const fz = this.options.flippedV ? -1 : 1;
+    const sillTarget = opts.sill ?? 0.42;
+    const sillH = Math.min(sillTarget, wallH * 0.52);
     this.addWallSegment(parent, x1, y1, x2, y2, sillH, WALL_THICK, 0xf5f1ea, 0);
 
-    const glassH = Math.max(0.05, wallH - sillH - 0.05);
-    if (glassH > 0.12) {
-      const ax = this.wx(x1);
-      const az = this.wz(y1);
-      const bx = this.wx(x2);
-      const bz = this.wz(y2);
-      const len = Math.hypot(bx - ax, bz - az);
-      const angle = -Math.atan2(bz - az, bx - ax);
-
-      const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xd8ebf5,
-        transparent: true,
-        opacity: 0.42,
-        roughness: 0.12
-      });
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(len - 0.08, glassH, 0.03), glassMat);
-      glass.position.set((ax + bx) / 2, sillH + glassH / 2, (az + bz) / 2);
-      glass.rotation.y = angle;
-      parent.add(glass);
-
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x4b4640, roughness: 0.45, metalness: 0.35 });
-      const topFrame = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.07), frameMat);
-      topFrame.position.set((ax + bx) / 2, sillH + glassH + 0.02, (az + bz) / 2);
-      topFrame.rotation.y = angle;
-      parent.add(topFrame);
+    const winTop = wallH >= 2.15 ? 2.11 : wallH - 0.02;
+    if (wallH >= 2.15) {
+      // 창 상부 인방벽 (천장/단내림과 자연스럽게 연결)
+      this.addWallSegment(parent, x1, y1, x2, y2, wallH - winTop, WALL_THICK, 0xf5f1ea, winTop, false);
     }
+
+    const winH = Math.max(0.05, winTop - sillH);
+    if (winH <= 0.16) return;
+
+    const ax = this.wx(x1), az = this.wz(y1);
+    const bx = this.wx(x2), bz = this.wz(y2);
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.25) return;
+    const angle = -Math.atan2(dz, dx);
+
+    const outX = opts.outX ?? 0;
+    const outZ = (opts.outPy ?? 0) * fz;
+    const dot = outX * (-dz / len) + outZ * (dx / len);
+    const outSign = dot >= 0 ? 1 : -1;
+
+    const wg = new THREE.Group();
+    wg.position.set((ax + bx) / 2, 0, (az + bz) / 2);
+    wg.rotation.y = angle;
+
+    const pvcOuterMat = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.44, metalness: 0.04 });
+    const pvcSashMat = new THREE.MeshStandardMaterial({ color: 0xfaf8f4, roughness: 0.38, metalness: 0.05 });
+    const gasketMat = new THREE.MeshStandardMaterial({ color: 0x45433f, roughness: 0.55 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x2e2c2a, roughness: 0.32, metalness: 0.6 });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8eef9,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.08,
+      metalness: 0.1
+    });
+
+    const fT = 0.055; // 외곽 창틀 두께
+    const fD = WALL_THICK + 0.018;
+
+    // 1) 실내 창대(창턱) + 4면 PVC 외곽 창틀
+    this.addBox(wg, len + 0.02, 0.032, WALL_THICK + 0.05, 0, sillH + 0.016, -outSign * 0.01, pvcOuterMat, false, true);
+    this.addBox(wg, len, fT, fD, 0, sillH + fT / 2 + 0.015, 0, pvcOuterMat, false, true); // 하부 레일틀
+    this.addBox(wg, len, fT, fD, 0, winTop - fT / 2, 0, pvcOuterMat, false, true); // 상부 틀
+    this.addBox(wg, fT, winH, fD, -len / 2 + fT / 2, sillH + winH / 2, 0, pvcOuterMat, false, true); // 좌측 틀
+    this.addBox(wg, fT, winH, fD, len / 2 - fT / 2, sillH + winH / 2, 0, pvcOuterMat, false, true); // 우측 틀
+    // 이중창 하부 레일 홈 디테일
+    this.addBox(wg, len - fT * 2, 0.014, 0.014, 0, sillH + fT + 0.018, -0.02, gasketMat, false, false);
+    this.addBox(wg, len - fT * 2, 0.014, 0.014, 0, sillH + fT + 0.018, 0.02, gasketMat, false, false);
+
+    // 2) 2분할(1:1) 또는 3분할(1:2:1 파노라마 거실창) 슬라이딩 샷시 창짝!
+    const innerW = Math.max(0.2, len - fT * 2);
+    const innerH = Math.max(0.12, winH - fT * 2 - 0.015);
+    const innerCY = sillH + fT + 0.015 + innerH / 2;
+    const panes = opts.panes || (len >= 3.2 ? 3 : 2);
+    const ratios = panes === 3 ? [0.24, 0.52, 0.24] : [0.5, 0.5];
+    const sBar = 0.044;
+    const sDepth = 0.034;
+
+    let cursorX = -innerW / 2;
+    ratios.forEach((ratio, idx) => {
+      const pw = innerW * ratio + (panes === 2 ? 0.016 : idx === 1 ? 0.028 : 0.012);
+      const pcx = cursorX + (innerW * ratio) / 2;
+      cursorX += innerW * ratio;
+      const trackZ = (idx % 2 === 0 ? -1 : 1) * outSign * 0.018;
+
+      // 4면 창짝 프레임
+      this.addBox(wg, pw, sBar, sDepth, pcx, innerCY + innerH / 2 - sBar / 2, trackZ, pvcSashMat, false, false);
+      this.addBox(wg, pw, sBar, sDepth, pcx, innerCY - innerH / 2 + sBar / 2, trackZ, pvcSashMat, false, false);
+      this.addBox(wg, sBar, innerH, sDepth, pcx - pw / 2 + sBar / 2, innerCY, trackZ, pvcSashMat, false, false);
+      this.addBox(wg, sBar, innerH, sDepth, pcx + pw / 2 - sBar / 2, innerCY, trackZ, pvcSashMat, false, false);
+
+      // 유리 주변 얇은 다크 가스켓 엣지 (밝은 하늘 배경에서도 창살이 선명하게 살아남!)
+      const gw = Math.max(0.08, pw - sBar * 2);
+      const gh = Math.max(0.08, innerH - sBar * 2);
+      this.addBox(wg, gw + 0.012, 0.01, sDepth + 0.004, pcx, innerCY + gh / 2, trackZ, gasketMat, false, false);
+      this.addBox(wg, gw + 0.012, 0.01, sDepth + 0.004, pcx, innerCY - gh / 2, trackZ, gasketMat, false, false);
+      this.addBox(wg, 0.01, gh + 0.012, sDepth + 0.004, pcx - gw / 2, innerCY, trackZ, gasketMat, false, false);
+      this.addBox(wg, 0.01, gh + 0.012, sDepth + 0.004, pcx + gw / 2, innerCY, trackZ, gasketMat, false, false);
+
+      // 맑은 복층유리
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, 0.012), glassMat);
+      glass.position.set(pcx, innerCY, trackZ);
+      wg.add(glass);
+
+      // 오토락 창문 손잡이 (양쪽 슬라이딩 창짝 안쪽 프레임에 부착)
+      if (wallH >= 1.2 && ((panes === 3 && (idx === 0 || idx === 2)) || (panes === 2 && idx === 0))) {
+        const hx = idx === 0 ? pcx + pw / 2 - sBar * 0.55 : pcx - pw / 2 + sBar * 0.55;
+        const hy = Math.min(innerCY + 0.05, Math.max(sillH + 0.28, 1.18));
+        this.addBox(wg, 0.022, 0.16, 0.032, hx, hy, trackZ - outSign * 0.024, handleMat, false, false);
+      }
+    });
+
+    // 3) 외부 스테인리스 추락방지 난간대 (실제 아파트 3층 거실·방 외창 디테일!)
+    if (opts.railing && wallH >= 1.2) {
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x5c6268, roughness: 0.34, metalness: 0.72 });
+      const rZ = outSign * (WALL_THICK / 2 + 0.085);
+      const rTop = Math.min(winTop - 0.14, Math.max(sillH + 0.34, 1.08));
+      const rBot = sillH + 0.08;
+      const rH = Math.max(0.2, rTop - rBot);
+      const rSpan = len - 0.08;
+      // 상·하 수평 바
+      this.addBox(wg, rSpan, 0.032, 0.034, 0, rTop, rZ, railMat, false, false);
+      this.addBox(wg, rSpan, 0.022, 0.024, 0, rBot, rZ, railMat, false, false);
+      // 수직 간살 (20cm 간격)
+      const pickets = Math.max(4, Math.floor(rSpan / 0.2));
+      for (let i = 0; i <= pickets; i++) {
+        const px = -rSpan / 2 + (rSpan * i) / pickets;
+        this.addBox(wg, 0.015, rH, 0.015, px, rBot + rH / 2, rZ, railMat, false, false);
+      }
+      // 좌·우 외벽 고정 브라켓
+      [-rSpan / 2 + 0.02, rSpan / 2 - 0.02].forEach((bxp) => {
+        this.addBox(wg, 0.024, 0.024, 0.1, bxp, rTop, rZ - outSign * 0.05, railMat, false, false);
+        this.addBox(wg, 0.024, 0.024, 0.1, bxp, rBot, rZ - outSign * 0.05, railMat, false, false);
+      });
+    }
+
+    parent.add(wg);
   }
 
   addHingedDoor(parent, hingePx, hingePy, widthPx, orientation, swingDir, wallH, matDoor, doorName = "방문", doorId = "") {
@@ -1388,14 +1859,14 @@ class Trivien3DApp {
     this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01);
 
     // 외벽 · 내력벽 · 5개 실측 출입문 (개별 이름·개폐·간섭체크 연동)
-    this.addWindowWall(g, 207, 179, 378, 179, wallH);
-    this.addWindowWall(g, 207, 179, 207, 295, wallH);
+    this.addWindowWall(g, 207, 179, 378, 179, wallH, { panes: 3, sill: 0.48, railing: true, outX: 0, outPy: -1 });
+    this.addWindowWall(g, 207, 179, 207, 295, wallH, { panes: 2, sill: 0.48, railing: true, outX: -1, outPy: 0 });
     this.addWallSegment(g, 378, 179, 378, 258, wallH);
     this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor, "북측방 문", "door-north");
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
-    // 거실 확장창 + 북측벽 돌출 기둥 2개 (충돌 박스 포함)
-    this.addWindowWall(g, 187, 295, 187, 448, wallH);
+    // 거실 확장창 (1:2:1 파노라마 3분할 이중창 + 외부 스테인리스 난간) + 북측벽 돌출 기둥 2개
+    this.addWindowWall(g, 187, 295, 187, 448, wallH, { panes: 3, sill: 0.28, railing: true, outX: -1, outPy: 0 });
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
     const structColMat = new THREE.MeshStandardMaterial({
@@ -1428,10 +1899,10 @@ class Trivien3DApp {
     addStructuralPillar(353, 295, 373, 310); // 기둥 ② (복도 쪽)
 
     // 안방 · 발코니 · 부부욕실 · 침실2 외벽 + 문
-    this.addWindowWall(g, 207, 448, 207, 592, wallH);
+    this.addWindowWall(g, 207, 448, 207, 592, wallH, { panes: 3, sill: 0.72, railing: true, outX: -1, outPy: 0 });
     this.addWallSegment(g, 207, 592, 618, 592, wallH);
     this.addWallSegment(g, 255, 448, 387, 448, wallH);
-    this.addWindowWall(g, 255, 448, 255, 592, wallH);
+    this.addWindowWall(g, 255, 448, 255, 592, wallH, { panes: 2, sill: 0.26, railing: false, outX: -1, outPy: 0 });
     this.addWallSegment(g, 387, 448, 387, 456, wallH);
     this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor, "안방 문", "door-master");
     this.addWallSegment(g, 387, 489, 387, 508, wallH);
@@ -1445,8 +1916,8 @@ class Trivien3DApp {
 
     // 우측 외벽
     this.addWallSegment(g, 618, 272, 618, 372, wallH);
-    this.addWindowWall(g, 618, 372, 618, 486, wallH);
-    this.addWindowWall(g, 618, 486, 618, 592, wallH);
+    this.addWindowWall(g, 618, 372, 618, 486, wallH, { panes: 2, sill: 0.86, railing: true, outX: 1, outPy: 0 });
+    this.addWindowWall(g, 618, 486, 618, 592, wallH, { panes: 2, sill: 0.48, railing: true, outX: 1, outPy: 0 });
 
     // 현관 방화문 (개폐 가능!) & 공용욕실 외벽 (전실과 완벽 밀봉)
     this.addWallSegment(g, 526, 272, 554, 272, wallH);
@@ -3330,6 +3801,7 @@ class Trivien3DApp {
       this.syncBlueprintTransform();
     }
     if (prevFlip !== this.options.flippedV) {
+      this.rebuildExterior();
       this.clearMeasure();
       if (this.options.fpMode) this.teleportFP("living");
       else this.setPreset(this.options.activePreset || "overview");

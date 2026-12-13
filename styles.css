@@ -2258,6 +2258,27 @@ button {
   background: #B83D24;
 }
 
+.v3d-fs-sun-group {
+  padding: 4px 10px 4px 5px;
+  gap: 6px;
+}
+
+.v3d-fs-sun-slider {
+  width: 132px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+  margin: 0 2px;
+}
+
+.v3d-fs-sun-time {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  min-width: 58px;
+}
+
 /* Float CAD Inspector & Object List cleanly on top of Pure 3D Fullscreen */
 body.v3d-pure-fs #v3dInspector {
   position: fixed;
