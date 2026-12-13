@@ -1440,12 +1440,28 @@
       if (!state.layout3d.drafts.find((d) => d.id === state.layout3d.activeDraftId)) {
         state.layout3d.activeDraftId = state.layout3d.drafts[0].id;
       }
+      // 중문 기본값을 슬라이드 중문으로 통일 (기존 draft-2의 기본 door_swing 자동 전환)
+      state.layout3d.drafts.forEach((d) => {
+        if (d.baseDoor === "swing") d.baseDoor = "sliding";
+        (d.items || []).forEach((it) => {
+          if (it.id === "it-mid-door" && it.kind === "door_swing") {
+            it.kind = "door_sliding";
+            it.label = "패브릭 슬라이드 중문";
+          }
+        });
+        (d.savedSnapshot || []).forEach((it) => {
+          if (it.id === "it-mid-door" && it.kind === "door_swing") {
+            it.kind = "door_sliding";
+            it.label = "패브릭 슬라이드 중문";
+          }
+        });
+      });
       return state.layout3d;
     }
     if (!window.Trivien3DViewer) return null;
     const now = new Date().toISOString();
     const itemsA = window.Trivien3DViewer.createDefaultItems("A", "sliding");
-    const itemsB = window.Trivien3DViewer.createDefaultItems("B", "swing");
+    const itemsB = window.Trivien3DViewer.createDefaultItems("B", "sliding");
     state.layout3d = {
       activeDraftId: "draft-1",
       drafts: [
@@ -1463,7 +1479,7 @@
           id: "draft-2",
           name: "가안 2 (기둥사이 TV)",
           baseTemplate: "B",
-          baseDoor: "swing",
+          baseDoor: "sliding",
           items: deepClone(itemsB),
           savedSnapshot: deepClone(itemsB),
           savedAt: now,
@@ -2118,7 +2134,7 @@
           <select id="ndBase" class="select">
             <option value="clone">현재 가안 그대로 복사해서 시작</option>
             <option value="A">304호 기본 A안 (안방벽 TV + 슬라이드 중문)</option>
-            <option value="B">304호 기본 B안 (기둥사이 TV + 양개형 중문)</option>
+            <option value="B">304호 기본 B안 (기둥사이 TV + 슬라이드 중문)</option>
             <option value="empty">빈 집 (고정 벽체만 두고 직접 배치)</option>
           </select>
         </div>
@@ -2139,9 +2155,9 @@
             } else if (base === "A") {
               items = window.Trivien3DViewer.createDefaultItems("A", "sliding");
             } else if (base === "B") {
-              items = window.Trivien3DViewer.createDefaultItems("B", "swing");
+              items = window.Trivien3DViewer.createDefaultItems("B", "sliding");
               baseTemplate = "B";
-              baseDoor = "swing";
+              baseDoor = "sliding";
             }
             const now = new Date().toISOString();
             const newDraft = {
@@ -2278,7 +2294,7 @@
           <label class="field-label">1) 불러올 초기 304호 기준안</label>
           <select id="rsPresetType" class="select">
             <option value="A" ${(draft.baseTemplate || "A") === "A" ? "selected" : ""}>초기 A안 · 안방벽 TV 반매립 + 패브릭 슬라이드 중문</option>
-            <option value="B" ${draft.baseTemplate === "B" ? "selected" : ""}>초기 B안 · 북측벽 기둥사이 TV + 비대칭 양개형 중문</option>
+            <option value="B" ${draft.baseTemplate === "B" ? "selected" : ""}>초기 B안 · 북측벽 기둥사이 TV + 패브릭 슬라이드 중문</option>
           </select>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
@@ -2289,7 +2305,7 @@
         (box) => {
           const getPresetItems = () => {
             const type = box.querySelector("#rsPresetType").value;
-            const door = type === "B" ? "swing" : "sliding";
+            const door = "sliding";
             return { type, door, items: window.Trivien3DViewer.createDefaultItems(type, door) };
           };
 
