@@ -2382,10 +2382,10 @@
       if (!btn) return;
       set3DStudioMode(btn.dataset.mode);
       const msgs = {
-        view: "👀 조감도 모드: 전체 배치를 회전·확대해서 볼 수 있습니다.",
+        view: "👀 조감도 모드: 마우스 드래그 회전 · 휠 확대 · WASD 시점 이동 (Shift 빠르게)",
         walk: "🎮 FPS 사람시점: 3D 화면을 한 번 클릭하면 클릭 없이 마우스로 둘러보고 WASD로 걸을 수 있어요! (ESC 커서 해제)",
-        edit: "✏️ 편집 모드: 3D 요소나 📋 목록을 눌러 이동·회전·치수·색상을 수정하세요!",
-        measure: "📏 실측 자 모드: 바닥의 두 지점을 클릭하면 실제 거리(cm)가 표시됩니다."
+        edit: "✏️ 편집 모드: 3D 요소나 📋 목록을 눌러 이동·회전·치수·색상을 수정하세요! (WASD 시점 이동)",
+        measure: "📏 실측 자 모드: 바닥의 두 지점을 클릭하면 실제 거리(cm)가 표시됩니다. (WASD 시점 이동)"
       };
       showToast(msgs[btn.dataset.mode] || "");
     });
@@ -3325,15 +3325,17 @@
       }
     });
 
-    // PC Keyboard controls for 1st-person FPS walkthrough (e.code 기준 → 한글 키보드 상태에서도 WASD/E/F 완벽 작동!)
-    const fpCodeMap = {
+    // PC Keyboard controls for 3D 조감도 & 1인칭 FPS (e.code 기준 → 한글 키보드 상태에서도 WASD 완벽 작동!)
+    const wasdCodeMap = {
       KeyW: "forward",
-      ArrowUp: "forward",
       KeyS: "back",
-      ArrowDown: "back",
       KeyA: "left",
+      KeyD: "right"
+    };
+    const arrowCodeMap = {
+      ArrowUp: "forward",
+      ArrowDown: "back",
       ArrowLeft: "left",
-      KeyD: "right",
       ArrowRight: "right"
     };
 
@@ -3343,12 +3345,12 @@
     });
 
     document.addEventListener("keyup", (e) => {
-      if (!v3dWalkMode || !window.Trivien3DViewer) return;
+      if (!window.Trivien3DViewer) return;
       if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
         window.Trivien3DViewer.setFPMove("sprint", false);
         return;
       }
-      const dir = fpCodeMap[e.code];
+      const dir = wasdCodeMap[e.code] || arrowCodeMap[e.code];
       if (dir) window.Trivien3DViewer.setFPMove(dir, false);
     });
 
@@ -3357,20 +3359,28 @@
       if (!tab3d || !tab3d.classList.contains("active")) return;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
 
-      if (v3dWalkMode && window.Trivien3DViewer) {
+      if (window.Trivien3DViewer && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
           window.Trivien3DViewer.setFPMove("sprint", true);
           return;
         }
-        if (e.code === "KeyE" || e.code === "KeyF") {
+        if (v3dWalkMode && (e.code === "KeyE" || e.code === "KeyF")) {
           e.preventDefault();
           window.Trivien3DViewer.interactCenterDoor();
           return;
         }
-        const dir = fpCodeMap[e.code];
-        if (dir) {
+        // WASD는 조감도 · 편집 · 실측 · 사람시점 모든 3D 모드에서 카메라/시점 이동!
+        const wasdDir = wasdCodeMap[e.code];
+        if (wasdDir) {
           e.preventDefault();
-          window.Trivien3DViewer.setFPMove(dir, true);
+          window.Trivien3DViewer.setFPMove(wasdDir, true);
+          return;
+        }
+        // 방향키: 사람시점 또는 선택된 가구가 없을 때는 카메라 이동 (편집 중 가구 선택 시 아래에서 가구 미세이동)
+        const arrowDir = arrowCodeMap[e.code];
+        if (arrowDir && (v3dWalkMode || !v3dEditMode || !v3dSelectedItem)) {
+          e.preventDefault();
+          window.Trivien3DViewer.setFPMove(arrowDir, true);
           return;
         }
       }

@@ -3903,6 +3903,55 @@ class Trivien3DApp {
         lookTarget.set(this.fpPos.x + dirX, this.fpPos.y + dirY, this.fpPos.z + dirZ);
         this.camera.lookAt(lookTarget);
       } else {
+        // 조감도 · 편집 · 2D직교 모드에서도 WASD (+ Shift 빠르게) 부드러운 카메라 시점 이동!
+        const hasOrbitMove = this.fpMove.forward || this.fpMove.back || this.fpMove.left || this.fpMove.right;
+        if (hasOrbitMove && this.controls) {
+          this.animatingCamera = false;
+          const camFwd = new THREE.Vector3();
+          this.camera.getWorldDirection(camFwd);
+          camFwd.y = 0;
+          if (camFwd.lengthSq() < 1e-4) {
+            camFwd.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+            camFwd.y = 0;
+          }
+          camFwd.normalize();
+          const camRight = new THREE.Vector3().crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).normalize();
+
+          let mx = 0;
+          let mz = 0;
+          if (this.fpMove.forward) {
+            mx += camFwd.x;
+            mz += camFwd.z;
+          }
+          if (this.fpMove.back) {
+            mx -= camFwd.x;
+            mz -= camFwd.z;
+          }
+          if (this.fpMove.right) {
+            mx += camRight.x;
+            mz += camRight.z;
+          }
+          if (this.fpMove.left) {
+            mx -= camRight.x;
+            mz -= camRight.z;
+          }
+          const mLen = Math.hypot(mx, mz);
+          if (mLen > 0.001) {
+            const dist = this.options.ortho2D ? 12 : this.camera.position.distanceTo(this.controls.target);
+            const panSpeed = Math.max(4.0, Math.min(22.0, dist * 0.65)) * (this.fpMove.sprint ? 1.9 : 1.0) * dt;
+            const stepX = (mx / mLen) * panSpeed;
+            const stepZ = (mz / mLen) * panSpeed;
+            const maxRange = this.options.showExterior ? 72 : 18;
+            const nextTx = Math.max(-maxRange, Math.min(maxRange, this.controls.target.x + stepX));
+            const nextTz = Math.max(-maxRange, Math.min(maxRange, this.controls.target.z + stepZ));
+            const dx = nextTx - this.controls.target.x;
+            const dz = nextTz - this.controls.target.z;
+            this.controls.target.x = nextTx;
+            this.controls.target.z = nextTz;
+            this.camera.position.x += dx;
+            this.camera.position.z += dz;
+          }
+        }
         if (this.animatingCamera) {
           const t = Math.min(1, (now - this.camStartTime) / this.camDuration);
           const ease = 1 - Math.pow(1 - t, 3);
