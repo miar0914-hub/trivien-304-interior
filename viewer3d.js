@@ -840,19 +840,36 @@ class Trivien3DApp {
     cap.rotation.y = mesh.rotation.y;
     parent.add(cap);
 
-    // 충돌 감지용 고정 벽체 AABB 등록 (축정렬 벽)
+    // 충돌 감지용 고정 벽체 AABB 등록 (축정렬 벽 + 외벽 여부 자동 판별)
     if (yBase === 0 && wallH >= 0.4) {
       const halfT = thickness / 2;
       const minX = Math.min(ax, bx) - (Math.abs(dx) < 0.02 ? halfT : 0);
       const maxX = Math.max(ax, bx) + (Math.abs(dx) < 0.02 ? halfT : 0);
       const minZ = Math.min(az, bz) - (Math.abs(dz) < 0.02 ? halfT : 0);
       const maxZ = Math.max(az, bz) + (Math.abs(dz) < 0.02 ? halfT : 0);
+      const minPx = Math.min(x1, x2),
+        maxPx = Math.max(x1, x2),
+        minPy = Math.min(y1, y2),
+        maxPy = Math.max(y1, y2);
+      const isExterior =
+        (y1 === 179 && y2 === 179) ||
+        (y1 === 592 && y2 === 592) ||
+        (x1 === 187 && x2 === 187) ||
+        (x1 === 207 && x2 === 207) ||
+        (x1 === 618 && x2 === 618) ||
+        (y1 === 237 && y2 === 237) ||
+        (y1 === 272 && y2 === 272 && maxPx > 526) ||
+        (x1 === 526 && x2 === 526 && minPy < 272) ||
+        (x1 === 378 && x2 === 378 && minPy < 237) ||
+        (y1 === 295 && y2 === 295 && minPx < 207) ||
+        (y1 === 448 && y2 === 448 && minPx < 207);
       this.wallColliders.push({
         minX,
         maxX,
         minZ,
         maxZ,
         isVertical: Math.abs(dx) < 0.02,
+        isExterior,
         cx: (minX + maxX) / 2,
         cz: (minZ + maxZ) / 2
       });
@@ -1471,51 +1488,125 @@ class Trivien3DApp {
     };
   }
 
-  resolveItemCollision(item, candX, candZ) {
-    if (!this.options.collisionOn) return { x: candX, z: candZ };
-    // 중문/TV는 벽에 밀착·매립되는 특수 요소라 충돌 완화
-    if (item.kind === "door_sliding" || item.kind === "door_swing" || item.kind === "door_room") {
-      return { x: candX, z: candZ };
+  // 304호 실내 외곽선 강제 가두기 (외벽·창문·현관문 바깥·공용부/E·V홀 절대 이탈 불가!)
+  // 입력/출력은 비반전(unflipped) 실내 기준 좌표 (x = item.x, z = item.z)
+  clampInsideUnit(ux, uz, hx = 0.2, hz = 0.2) {
+    const clear = WALL_THICK / 2; // 0.06m (외벽 안쪽 면)
+    const minXAll = (187 - ORIGIN_X) / SCALE + clear; // -5.39 (거실 서측창)
+    const maxXAll = (618 - ORIGIN_X) / SCALE - clear; // +5.265 (우측 외벽)
+    const minZAll = (179 - ORIGIN_Y) / SCALE + clear; // -5.09 (북측방 북측창)
+    const maxZAll = (592 - ORIGIN_Y) / SCALE - clear; // +5.115 (안방/침실2 남측외벽)
+
+    // 4개 외곽 오목부(집 바깥 금지 영역: 서북·서남 노치, 공용 E/V홀, 현관 바깥 복도/계단)
+    const westNotchX = (207 - ORIGIN_X) / SCALE + clear; // -4.89 (북측방·발코니 서측벽)
+    const livNorthZ = (295 - ORIGIN_Y) / SCALE + clear; // -2.19 (거실 북측 경계)
+    const livSouthZ = (448 - ORIGIN_Y) / SCALE - clear; // +1.515 (거실 남측 경계)
+    const evWestX = (378 - ORIGIN_X) / SCALE - clear; // -0.735 (북측방 동측벽)
+    const evSouthZ = (237 - ORIGIN_Y) / SCALE + clear; // -3.64 (공용욕실·복도 북측외벽)
+    const hallWestX = (526 - ORIGIN_X) / SCALE - clear; // +2.965 (공용욕실 동측외벽)
+    const frontDoorZ = (272 - ORIGIN_Y) / SCALE + clear; // -2.765 (현관 방화문 외벽선)
+
+    let x = ux;
+    let z = uz;
+
+    for (let pass = 0; pass < 3; pass++) {
+      // 1) 전체 외곽 박스 내부로 강제 고정
+      const effHx = Math.min(hx, (maxXAll - minXAll) / 2 - 0.02);
+      const effHz = Math.min(hz, (maxZAll - minZAll) / 2 - 0.02);
+      x = Math.max(minXAll + effHx, Math.min(maxXAll - effHx, x));
+      z = Math.max(minZAll + effHz, Math.min(maxZAll - effHz, z));
+
+      // 2) 서북 바깥 노치 (북측방 서측창 바깥: x < 207 && y < 295)
+      if (x - effHx < westNotchX && z - effHz < livNorthZ) {
+        const penX = westNotchX - (x - effHx);
+        const penZ = livNorthZ - (z - effHz);
+        if (penX <= penZ) x = westNotchX + effHx;
+        else z = livNorthZ + effHz;
+      }
+
+      // 3) 서남 바깥 노치 (발코니 서측창 바깥: x < 207 && y > 448)
+      if (x - effHx < westNotchX && z + effHz > livSouthZ) {
+        const penX = westNotchX - (x - effHx);
+        const penZ = z + effHz - livSouthZ;
+        if (penX <= penZ) x = westNotchX + effHx;
+        else z = livSouthZ - effHz;
+      }
+
+      // 4) 공용부 E/V홀 영역 (x > 378 && y < 237)
+      if (x + effHx > evWestX && z - effHz < evSouthZ) {
+        const penX = x + effHx - evWestX;
+        const penZ = evSouthZ - (z - effHz);
+        if (penX <= penZ) x = evWestX - effHx;
+        else z = evSouthZ + effHz;
+      }
+
+      // 5) 현관문 바깥 공용복도·계단실 (x > 526 && y < 272)
+      if (x + effHx > hallWestX && z - effHz < frontDoorZ) {
+        const penX = x + effHx - hallWestX;
+        const penZ = frontDoorZ - (z - effHz);
+        if (penX <= penZ) x = hallWestX - effHx;
+        else z = frontDoorZ + effHz;
+      }
     }
 
+    return { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)) };
+  }
+
+  resolveItemCollision(item, candX, candZ) {
     const fz = this.options.flippedV ? -1 : 1;
     const { hx, hz } = this.getItemFootprintHalf(item);
+
+    // 0) 집 밖 이탈 원천 봉쇄 (충돌방지 ON/OFF 상관없이 외벽·공용부 바깥으로는 절대 못 나감!)
+    const preClamped = this.clampInsideUnit(candX, candZ, hx, hz);
+    if (!this.options.collisionOn) return preClamped;
+
+    // 중문/방문은 개구부에 끼워 맞추는 특수 요소라 내부벽 충돌만 완화 (외벽 이탈은 여전히 차단)
+    if (item.kind === "door_sliding" || item.kind === "door_swing" || item.kind === "door_room") {
+      return preClamped;
+    }
+
     const pad = 0.01;
-    let wx = candX;
-    let wz = candZ * fz;
+    let wx = preClamped.x;
+    let wz = preClamped.z * fz;
     const prevWx = item.x;
     const prevWz = item.z * fz;
 
-    // 1) 고정 벽체 충돌 처리 (벽 앞에서 멈춤 / 반 이상 밀면 반대편 방으로 통과!)
+    // 1) 고정 벽체 충돌 처리 (외벽은 무조건 강력 차단 / 내부벽은 멈춤 후 반 이상 밀면 옆방 통과!)
     for (let pass = 0; pass < 2; pass++) {
       for (const wall of this.wallColliders) {
         const overlapX = Math.min(wx + hx, wall.maxX) - Math.max(wx - hx, wall.minX);
         const overlapZ = Math.min(wz + hz, wall.maxZ) - Math.max(wz - hz, wall.minZ);
         if (overlapX > 0.004 && overlapZ > 0.004) {
-          // 얇은 축(벽 두께 방향) 기준으로 막히거나, 중심이 벽 반대편으로 반 이상 넘어가면 옆방으로 점프!
           const wallW = wall.maxX - wall.minX;
           const wallD = wall.maxZ - wall.minZ;
           const pushAlongX = wallW <= wallD ? true : wallD < wallW ? false : overlapX < overlapZ;
 
           if (pushAlongX) {
             const wasLeft = prevWx <= wall.cx;
-            // 중심이 벽을 반 이상(약 55~60%) 넘어가면 반대편 방으로 통과!
-            const crossMargin = Math.min(hx * 0.25, 0.18);
-            const crossedRight = wasLeft && wx > wall.cx + crossMargin;
-            const crossedLeft = !wasLeft && wx < wall.cx - crossMargin;
-            if (crossedRight) wx = wall.maxX + hx + pad;
-            else if (crossedLeft) wx = wall.minX - hx - pad;
-            else if (wasLeft) wx = wall.minX - hx - pad;
-            else wx = wall.maxX + hx + pad;
+            if (wall.isExterior) {
+              wx = wasLeft ? wall.minX - hx - pad : wall.maxX + hx + pad;
+            } else {
+              const crossMargin = Math.min(hx * 0.25, 0.18);
+              const crossedRight = wasLeft && wx > wall.cx + crossMargin;
+              const crossedLeft = !wasLeft && wx < wall.cx - crossMargin;
+              if (crossedRight) wx = wall.maxX + hx + pad;
+              else if (crossedLeft) wx = wall.minX - hx - pad;
+              else if (wasLeft) wx = wall.minX - hx - pad;
+              else wx = wall.maxX + hx + pad;
+            }
           } else {
             const wasTop = prevWz <= wall.cz;
-            const crossMargin = Math.min(hz * 0.25, 0.18);
-            const crossedBottom = wasTop && wz > wall.cz + crossMargin;
-            const crossedTop = !wasTop && wz < wall.cz - crossMargin;
-            if (crossedBottom) wz = wall.maxZ + hz + pad;
-            else if (crossedTop) wz = wall.minZ - hz - pad;
-            else if (wasTop) wz = wall.minZ - hz - pad;
-            else wz = wall.maxZ + hz + pad;
+            if (wall.isExterior) {
+              wz = wasTop ? wall.minZ - hz - pad : wall.maxZ + hz + pad;
+            } else {
+              const crossMargin = Math.min(hz * 0.25, 0.18);
+              const crossedBottom = wasTop && wz > wall.cz + crossMargin;
+              const crossedTop = !wasTop && wz < wall.cz - crossMargin;
+              if (crossedBottom) wz = wall.maxZ + hz + pad;
+              else if (crossedTop) wz = wall.minZ - hz - pad;
+              else if (wasTop) wz = wall.minZ - hz - pad;
+              else wz = wall.maxZ + hz + pad;
+            }
           }
         }
       }
@@ -1548,12 +1639,14 @@ class Trivien3DApp {
           }
         }
       }
+
+      // 매 패스마다 집 외곽 안쪽으로 다시 강제 고정 (가구 밀림으로 집 밖으로 튕겨나감 방지!)
+      const reClamped = this.clampInsideUnit(wx, wz * fz, hx, hz);
+      wx = reClamped.x;
+      wz = reClamped.z * fz;
     }
 
-    return {
-      x: Number(wx.toFixed(2)),
-      z: Number((wz * fz).toFixed(2))
-    };
+    return this.clampInsideUnit(wx, wz * fz, hx, hz);
   }
 
   // ============================================================
@@ -2059,12 +2152,16 @@ class Trivien3DApp {
     const item = {
       id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       ...tpl,
-      x: snapVal(Math.max(-6.2, Math.min(6.4, worldX)), step),
-      z: snapVal(Math.max(-5.8, Math.min(5.8, worldZ * fz)), step),
+      x: snapVal(worldX, step),
+      z: snapVal(worldZ * fz, step),
       locked: false,
       structural: false,
       hidden: false
     };
+    const { hx, hz } = this.getItemFootprintHalf(item);
+    const clamped = this.clampInsideUnit(item.x, item.z, hx, hz);
+    item.x = clamped.x;
+    item.z = clamped.z;
     this.items.push(item);
     this.selectedId = item.id;
     this.rebuildEditableItems();
@@ -2082,6 +2179,12 @@ class Trivien3DApp {
     const item = this.items.find((x) => x.id === id);
     if (!item) return;
     Object.assign(item, patch);
+    if ("x" in patch || "z" in patch || "w" in patch || "d" in patch || "rotY" in patch) {
+      const { hx, hz } = this.getItemFootprintHalf(item);
+      const clamped = this.clampInsideUnit(item.x, item.z, hx, hz);
+      item.x = clamped.x;
+      item.z = clamped.z;
+    }
     this.rebuildEditableItems();
     this.emitChange(pushUndo);
   }
@@ -2110,6 +2213,10 @@ class Trivien3DApp {
     const item = this.items.find((x) => x.id === this.selectedId);
     if (!item || item.locked || item.structural) return;
     item.rotY = ((Math.round(item.rotY || 0) + deltaDeg) % 360 + 360) % 360;
+    const { hx, hz } = this.getItemFootprintHalf(item);
+    const clamped = this.clampInsideUnit(item.x, item.z, hx, hz);
+    item.x = clamped.x;
+    item.z = clamped.z;
     this.rebuildEditableItems();
     this.emitChange(true);
   }
@@ -2128,6 +2235,10 @@ class Trivien3DApp {
       structural: false,
       hidden: false
     };
+    const { hx, hz } = this.getItemFootprintHalf(copy);
+    const clamped = this.clampInsideUnit(copy.x, copy.z, hx, hz);
+    copy.x = clamped.x;
+    copy.z = clamped.z;
     this.items.push(copy);
     this.selectedId = copy.id;
     this.rebuildEditableItems();
@@ -2175,6 +2286,11 @@ class Trivien3DApp {
     if (best.axis === "x") item.x = Number(best.val.toFixed(2));
     else if (best.axis === "z") item.z = Number(best.val.toFixed(2));
     else return false;
+
+    const { hx, hz } = this.getItemFootprintHalf(item);
+    const clamped = this.clampInsideUnit(item.x, item.z, hx, hz);
+    item.x = clamped.x;
+    item.z = clamped.z;
 
     this.rebuildEditableItems();
     this.emitChange(true);
@@ -2588,9 +2704,11 @@ class Trivien3DApp {
           this.fpPos.x -= rgtX * speed;
           this.fpPos.z -= rgtZ * speed;
         }
-        // Keep eye inside apartment bounds
-        this.fpPos.x = Math.max(-5.3, Math.min(5.3, this.fpPos.x));
-        this.fpPos.z = Math.max(-5.0, Math.min(5.0, this.fpPos.z));
+        // Keep eye strictly inside 304 apartment interior polygon (외벽·공용부 이탈 불가)
+        const fz = this.options.flippedV ? -1 : 1;
+        const fpClamped = this.clampInsideUnit(this.fpPos.x, this.fpPos.z * fz, 0.24, 0.24);
+        this.fpPos.x = fpClamped.x;
+        this.fpPos.z = fpClamped.z * fz;
         this.fpPos.y = this.options.fpEyeHeight || 1.65;
 
         const cosP = Math.cos(this.fpPitch);
