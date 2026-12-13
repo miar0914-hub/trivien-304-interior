@@ -105,6 +105,7 @@ const ROOM_LABELS = [
   { id: "bath-main", text: "⑧ 공용욕실", px: 476, py: 272, y: 1.55 },
   { id: "bath-master", text: "⑨ 부부욕실", px: 418, py: 548, y: 1.5 },
   { id: "balcony", text: "⑩ 발코니·세탁", px: 231, py: 520, y: 1.5 },
+  { id: "kitchen-boiler", text: "🔥 보일러", px: 608, py: 468, y: 1.7 },
   { id: "common", text: "공용부 (E/V홀)", px: 552, py: 185, y: 0.35, subtle: true }
 ];
 
@@ -112,7 +113,8 @@ const STRUCTURAL_LABELS = [
   { id: "st-col1", text: "🏛️ 기둥 ① (고정)", px: 241, py: 302, y: 1.6 },
   { id: "st-col2", text: "🏛️ 기둥 ② (고정)", px: 363, py: 302, y: 1.6 },
   { id: "st-wing", text: "🧱 내력벽 (고정)", px: 202, py: 448, y: 1.5 },
-  { id: "st-mainwall", text: "🧱 안방 내력벽 (고정)", px: 320, py: 448, y: 1.5 }
+  { id: "st-mainwall", text: "🧱 안방 내력벽 (고정)", px: 320, py: 448, y: 1.5 },
+  { id: "st-kitchen-pit", text: "🏛️ 설비피트 기둥 (고정)", px: 632, py: 387, y: 1.7 }
 ];
 
 const ITEM_TEMPLATES = {
@@ -199,7 +201,7 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
     },
     {
       id: "it-hall-closet",
-      label: "복도 풀하이트 외투 붙박이장 (246cm)",
+      label: "복도 풀하이트 붙박이장 (246cm)",
       kind: "box",
       x: pxToX(475),
       z: pyToZ(317),
@@ -2480,6 +2482,7 @@ class Trivien3DApp {
     };
     addStructuralPillar(232, 295, 252, 310); // 기둥 ① (창가 쪽)
     addStructuralPillar(353, 295, 373, 310); // 기둥 ② (복도 쪽)
+    addStructuralPillar(618, 370, 646, 404); // 주방 발코니 동북측 설비피트 기둥 (AD/PD 샤프트, 70×85cm, 고정!)
 
     // 안방 · 발코니 · 부부욕실 · 침실2 외벽 + 문
     this.addWallSegment(g, 207, 448, 207, 458, wallH);
@@ -4190,13 +4193,14 @@ class Trivien3DApp {
       this.addBox(grp, t, h, bodyD, w / 2 - t / 2, h / 2, bodyZ, matMain);
       this.addBox(grp, w, t, bodyD, 0, h - t / 2, bodyZ, matMain);
       this.addBox(grp, w, t, bodyD, 0, t / 2, bodyZ, matMain);
-      // 내부 선반 / 행거 봉
-      const shelfCount = h >= 1.5 ? 3 : 2;
+      // 내부 선반 / 행거 봉 (깊이 48cm 미만 얕은 수납장은 옷봉 없이 깔끔한 다단 선반!)
+      const hasRod = h >= 1.65 && d >= 0.48;
+      const shelfCount = hasRod ? 3 : h >= 1.5 ? 4 : 2;
       for (let i = 1; i <= shelfCount; i++) {
-        const sy = h >= 1.65 && i === 2 ? h * 0.78 : (h * i) / (shelfCount + 1);
+        const sy = hasRod && i === 2 ? h * 0.78 : (h * i) / (shelfCount + 1);
         this.addBox(grp, Math.max(0.1, w - t * 2), 0.02, Math.max(0.1, bodyD - t * 1.5), 0, sy, bodyZ, innerMat, false, false);
       }
-      if (h >= 1.65) {
+      if (hasRod) {
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.max(0.15, w - t * 2 - 0.04), 10), handleMat);
         rod.rotation.z = Math.PI / 2;
         rod.position.set(0, h * 0.72, bodyZ);
