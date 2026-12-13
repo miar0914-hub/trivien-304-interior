@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
   <script type="importmap">
   {
     "imports": {
@@ -168,16 +168,22 @@
             </div>
           </div>
 
-          <!-- 1인칭 사람 눈높이 워크스루 바 -->
+          <!-- 1인칭 사람 눈높이 워크스루 바 (2006 트리비앙 표준 천장고 228cm · 사이즈코리아 눈높이=키-11.5cm 기준) -->
           <div id="v3dWalkBar" class="v3d-walk-bar" style="display:none;">
             <div class="v3d-walk-row">
               <span class="v3d-walk-lbl">👁️ 눈높이</span>
               <div class="v3d-seg" id="v3dEyeHeightSeg">
-                <button class="v3d-seg-btn active" data-eye="1.68" type="button">👨 168cm</button>
-                <button class="v3d-seg-btn" data-eye="1.55" type="button">👩 155cm</button>
-                <button class="v3d-seg-btn" data-eye="1.10" type="button">🛋️ 앉음 110cm</button>
-                <button class="v3d-seg-btn" data-eye="0.35" type="button">🐱 고양이 35cm</button>
+                <button class="v3d-seg-btn active" data-eye="1.61" type="button" title="키 173cm 기준 눈높이 161cm">👨 키173 (눈161)</button>
+                <button class="v3d-seg-btn" data-eye="1.49" type="button" title="키 160cm 기준 눈높이 149cm">👩 키160 (눈149)</button>
+                <button class="v3d-seg-btn" data-eye="1.10" type="button" title="소파 착석 눈높이 110cm">🛋️ 앉음 110</button>
+                <button class="v3d-seg-btn" data-eye="0.35" type="button" title="고양이 시선 35cm">🐱 냥 35</button>
               </div>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#1E3A8A;">
+                내 키
+                <input id="v3dMyHeightInput" class="input" type="number" min="140" max="198" value="173" style="width:58px;padding:3px 6px;font-size:12px;text-align:center;" />
+                <span>cm</span>
+              </label>
+              <button id="v3dDropCeilBtn" class="layer-chip" type="button" title="시스템에어컨 단내림 시공 시(228→212cm) 천장 압박감 비교">❄️ 단내림(212cm)</button>
             </div>
             <div class="v3d-walk-row">
               <span class="v3d-walk-lbl">📍 바로 서기</span>
@@ -267,10 +273,11 @@
               <button id="v3dFsCapBtn" class="v3d-fs-pill" type="button">📷 캡처</button>
             </div>
             <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
-              <button class="v3d-fs-pill" data-fs-eye="1.68" type="button">168cm</button>
-              <button class="v3d-fs-pill" data-fs-eye="1.55" type="button">155cm</button>
+              <button class="v3d-fs-pill" data-fs-eye="1.61" type="button" title="키 173cm (눈 161cm)">👨173</button>
+              <button class="v3d-fs-pill" data-fs-eye="1.49" type="button" title="키 160cm (눈 149cm)">👩160</button>
               <button class="v3d-fs-pill" data-fs-eye="1.10" type="button">앉음</button>
-              <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35cm</button>
+              <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35</button>
+              <button id="v3dFsDropCeilBtn" class="v3d-fs-pill" type="button" title="시스템에어컨 단내림 212cm 체험">❄️단내림</button>
               <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
               <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
               <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
@@ -641,9 +648,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=40"></script>
-  <script src="data-defaults.js?v=40"></script>
-  <script type="module" src="viewer3d.js?v=40"></script>
-  <script src="app.js?v=40"></script>
+  <script src="firebase-config.js?v=41"></script>
+  <script src="data-defaults.js?v=41"></script>
+  <script type="module" src="viewer3d.js?v=41"></script>
+  <script src="app.js?v=41"></script>
 </body>
 </html>

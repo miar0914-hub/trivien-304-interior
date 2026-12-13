@@ -514,7 +514,8 @@ class Trivien3DApp {
       editMode: false,
       measureMode: false,
       fpMode: false, // 1인칭 사람 눈높이 워크스루 모드
-      fpEyeHeight: 1.68, // 1.68(남편) | 1.55(아내) | 1.10(앉음) | 0.35(고양이)
+      fpEyeHeight: 1.61, // 사이즈코리아 평균 남성(키 173cm → 눈높이 161cm) 기본값
+      dropCeilingOn: false, // 시스템에어컨 단내림(212cm) 체감 시뮬레이션
       ortho2D: false, // 진짜 CAD 2D 직교 평면 투영
       lighting: "day", // day | morning | sunset | night
       collisionOn: true, // 벽·가구 침범 방지 (반 이상 밀면 옆방 통과)
@@ -783,7 +784,7 @@ class Trivien3DApp {
   }
 
   getWallHeight() {
-    if (this.options.wallMode === "full") return 2.3;
+    if (this.options.wallMode === "full") return 2.28; // 2006년 창원 트리비앙 구축 표준 천장고 228cm
     if (this.options.wallMode === "low") return 0.45;
     return 1.35;
   }
@@ -915,7 +916,7 @@ class Trivien3DApp {
 
   addHingedDoor(parent, hingePx, hingePy, widthPx, orientation, swingDir, wallH, matDoor, doorName = "방문", doorId = "") {
     const fz = this.options.flippedV ? -1 : 1;
-    const doorH = Math.min(2.02, Math.max(1.05, wallH));
+    const doorH = Math.min(2.05, Math.max(1.05, wallH)); // 2006년 구축 표준 방문 높이 205cm
     const len = widthPx / SCALE;
     const hx = this.wx(hingePx);
     const hz = this.wz(hingePy);
@@ -1161,41 +1162,66 @@ class Trivien3DApp {
     this.applyLightingPreset(this.options.lighting || "day");
   }
 
-  // 1인칭 사람 눈높이 모드 전용 실내 천장 (곡선 우물천장 간접등 + 실내 조명, 실링팬 없음)
+  // 1인칭 사람 눈높이 모드 전용 실내 천장 (2006년 트리비앙 표준 천장고 228cm · 우물천장 236cm · 시스템에어컨 단내림 212cm 비교!)
   rebuildCeiling() {
     this.disposeGroup(this.ceilingGroup);
     if (!this.options.fpMode) return;
     const g = new THREE.Group();
     this.ceilingGroup = g;
 
+    const ceilH = 2.28; // 창원 트리비앙 구축 표준 유효 천장고 228cm
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.9, side: THREE.DoubleSide });
+    const dropMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.88 });
+    const acVentMat = new THREE.MeshStandardMaterial({ color: 0xd9d5ce, roughness: 0.4 });
+    const acSlotMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.5 });
+
     const unitRect = this.rectBounds(185, 177, 620, 594);
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(unitRect.w, unitRect.d), ceilMat);
     slab.rotation.x = Math.PI / 2;
-    slab.position.set(unitRect.cx, 2.29, unitRect.cz);
+    slab.position.set(unitRect.cx, ceilH, unitRect.cz);
     g.add(slab);
 
-    // 거실 곡선 우물천장 간접등 프레임 & 마그네틱 레일 라인 (실링팬 X)
-    const cove = this.rectBounds(225, 316, 400, 428);
+    // 거실 우물천장 간접등 프레임 & 마그네틱 레일 라인 (실링팬 X)
+    const cove = this.rectBounds(228, 316, 400, 428);
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe8c2, side: THREE.DoubleSide });
-    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, 2.26, cove.cz - cove.d / 2, glowMat, false, false);
-    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, 2.26, cove.cz + cove.d / 2, glowMat, false, false);
-    this.addBox(g, 0.04, 0.02, cove.d, cove.cx - cove.w / 2, 2.26, cove.cz, glowMat, false, false);
-    this.addBox(g, 0.04, 0.02, cove.d, cove.cx + cove.w / 2, 2.26, cove.cz, glowMat, false, false);
+    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, ceilH - 0.025, cove.cz - cove.d / 2, glowMat, false, false);
+    this.addBox(g, cove.w, 0.02, 0.04, cove.cx, ceilH - 0.025, cove.cz + cove.d / 2, glowMat, false, false);
+    this.addBox(g, 0.04, 0.02, cove.d, cove.cx - cove.w / 2, ceilH - 0.025, cove.cz, glowMat, false, false);
+    this.addBox(g, 0.04, 0.02, cove.d, cove.cx + cove.w / 2, ceilH - 0.025, cove.cz, glowMat, false, false);
 
     // 매립 블랙 마그네틱 레일 라인
     const trackMat = new THREE.MeshBasicMaterial({ color: 0x22201e });
-    this.addBox(g, cove.w * 0.78, 0.015, 0.04, cove.cx, 2.27, cove.cz - cove.d * 0.25, trackMat, false, false);
+    this.addBox(g, cove.w * 0.78, 0.015, 0.04, cove.cx, ceilH - 0.015, cove.cz - cove.d * 0.25, trackMat, false, false);
+
+    // ❄️ 시스템에어컨 단내림(212cm) 목공 박스 + 1-Way 실내기 시뮬레이션 (구축 배관 확보용 16cm 단내림)
+    if (this.options.dropCeilingOn) {
+      const dropH = 0.16; // 228cm -> 212cm
+      const dropY = ceilH - dropH / 2;
+      // 1) 거실 창가 측 단내림 + 거실 시스템에어컨
+      const livDrop = this.rectBounds(187, 295, 224, 448);
+      this.addBox(g, livDrop.w, dropH, livDrop.d, livDrop.cx, dropY, livDrop.cz, dropMat, false, false);
+      this.addBox(g, 0.36, 0.02, 1.15, livDrop.cx, ceilH - dropH - 0.01, livDrop.cz, acVentMat, false, false);
+      this.addBox(g, 0.07, 0.022, 0.95, livDrop.cx + 0.08, ceilH - dropH - 0.012, livDrop.cz, acSlotMat, false, false);
+
+      // 2) 안방 창가 측 단내림 + 안방 시스템에어컨
+      const mstDrop = this.rectBounds(255, 448, 292, 592);
+      this.addBox(g, mstDrop.w, dropH, mstDrop.d, mstDrop.cx, dropY, mstDrop.cz, dropMat, false, false);
+      this.addBox(g, 0.34, 0.02, 0.98, mstDrop.cx, ceilH - dropH - 0.01, mstDrop.cz, acVentMat, false, false);
+
+      // 3) 주방·침실2 창가 측 단내림
+      const kitDrop = this.rectBounds(582, 370, 618, 592);
+      this.addBox(g, kitDrop.w, dropH, kitDrop.d, kitDrop.cx, dropY, kitDrop.cz, dropMat, false, false);
+    }
 
     // 실내 천장 보조 조명 (거실·주방·전실 밝고 자연스럽게)
     const livingLight = new THREE.PointLight(0xfff6ea, 0.85, 12);
-    livingLight.position.set(this.wx(306), 2.15, this.wz(368));
+    livingLight.position.set(this.wx(306), ceilH - 0.14, this.wz(368));
     g.add(livingLight);
     const kitchenLight = new THREE.PointLight(0xfff6ea, 0.75, 11);
-    kitchenLight.position.set(this.wx(515), 2.15, this.wz(425));
+    kitchenLight.position.set(this.wx(515), ceilH - 0.14, this.wz(425));
     g.add(kitchenLight);
     const entryLight = new THREE.PointLight(0xfff4e2, 0.55, 8);
-    entryLight.position.set(this.wx(540), 2.15, this.wz(335));
+    entryLight.position.set(this.wx(540), ceilH - 0.14, this.wz(335));
     g.add(entryLight);
 
     this.scene.add(g);
@@ -2749,9 +2775,14 @@ class Trivien3DApp {
     const prevOrtho = this.options.ortho2D;
     const prevLight = this.options.lighting;
     const prevFlow = this.options.showFlowCheck;
+    const prevDrop = this.options.dropCeilingOn;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
+
+    if (prevDrop !== this.options.dropCeilingOn && this.options.fpMode) {
+      this.rebuildCeiling();
+    }
 
     if (prevFlow !== this.options.showFlowCheck) {
       this.rebuildFlowCheck();

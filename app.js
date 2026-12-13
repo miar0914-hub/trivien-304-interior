@@ -2075,13 +2075,42 @@
       showToast(msgs[btn.dataset.mode] || "");
     });
 
-    // 1인칭 눈높이 변경 (168cm / 155cm / 110cm / 35cm 고양이)
+    // 1인칭 눈높이 변경 (사이즈코리아 인체치수조사 기준: 눈높이 = 신장 - 11.5cm)
     $("#v3dEyeHeightSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-eye]");
       if (!btn) return;
       $$("#v3dEyeHeightSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      window.Trivien3DViewer?.setFPEyeHeight(Number(btn.dataset.eye));
+      const eyeM = Number(btn.dataset.eye);
+      window.Trivien3DViewer?.setFPEyeHeight(eyeM);
+      const inp = $("#v3dMyHeightInput");
+      if (inp && eyeM >= 1.3) inp.value = Math.round(eyeM * 100 + 11.5);
     });
+
+    // 본인 실제 키(cm) 직접 입력 → 눈높이(키 - 11.5cm) 자동 적용
+    $("#v3dMyHeightInput")?.addEventListener("change", (e) => {
+      const stature = Math.max(140, Math.min(198, Number(e.target.value) || 173));
+      e.target.value = stature;
+      const eyeCm = Math.round((stature - 11.5) * 10) / 10;
+      $$("#v3dEyeHeightSeg .v3d-seg-btn").forEach((b) => b.classList.remove("active"));
+      window.Trivien3DViewer?.setFPEyeHeight(eyeCm / 100);
+      showToast(`👁️ 키 ${stature}cm → 실제 눈높이 ${eyeCm}cm로 시선을 맞췄습니다 (천장고 228cm 기준)`);
+    });
+
+    // ❄️ 시스템에어컨 단내림(228cm → 212cm) 천장 압박감 실시간 비교 토글
+    $("#v3dDropCeilBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dDropCeilBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      $("#v3dFsDropCeilBtn")?.classList.toggle("active", next);
+      window.Trivien3DViewer.setOptions({ dropCeilingOn: next });
+      showToast(
+        next
+          ? "❄️ 시스템에어컨 단내림 ON: 창가 천장이 228cm→212cm로 내려왔을 때 시선 압박감을 비교해 보세요!"
+          : "기본 천장고(228cm · 2006년 트리비앙 표준)로 복귀했습니다."
+      );
+    });
+    $("#v3dFsDropCeilBtn")?.addEventListener("click", () => $("#v3dDropCeilBtn")?.click());
 
     // 1인칭 공간별 바로 서기
     $("#v3dWalkSpots")?.addEventListener("click", (e) => {
