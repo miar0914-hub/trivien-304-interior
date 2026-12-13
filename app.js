@@ -1371,7 +1371,11 @@
     const lockBtn = $("#lockPrivateBtn");
     const privateBtns = $$(".private-nav-btn");
 
-    if (grid) grid.classList.toggle("cols-3", !privateUnlocked);
+    if (grid) {
+      grid.classList.toggle("cols-4", !privateUnlocked);
+      grid.classList.toggle("cols-6", privateUnlocked);
+      grid.classList.remove("cols-3");
+    }
     if (lockBtn) lockBtn.style.display = privateUnlocked ? "inline-flex" : "none";
     privateBtns.forEach((b) => (b.style.display = privateUnlocked ? "flex" : "none"));
 
@@ -1434,9 +1438,110 @@
         const target = btn.dataset.tab;
         $$(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
         $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+        if (target === "3d") {
+          ensure3DViewerMounted();
+        }
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
+
+    // 3D Viewer Controls
+    let v3dInitialized = false;
+    function update3DOptionNote() {
+      const noteEl = $("#v3dOptionNote");
+      if (!noteEl) return;
+      const opts = window.Trivien3DViewer ? window.Trivien3DViewer.getOptions() : { livingLayout: "A", middleDoor: "sliding" };
+      const livingTxt =
+        opts.livingLayout === "A"
+          ? "🛋️ <strong>거실 A안</strong>: 안방벽 TV 반매립 + 터닝도어 옆 세로형 게임기 수납장(PS5·스위치·셋탑 매립), 북측벽 3.5인 소파 배치."
+          : "🛋️ <strong>거실 B안</strong>: 북측벽 두 돌출 기둥 사이에 TV 반매립 + 거실장 없는 하부 매립 구성, 안방벽 소파 배치(실측 시 기둥 내경 폭 확인 필수).";
+      const doorTxt =
+        opts.middleDoor === "sliding"
+          ? "🚪 <strong>중문 A안 (패브릭 슬라이드)</strong>: 문 열림 반경이 없어 전실 신발 벤치·동선 간섭 제로! 상부 연동 무레일 추천."
+          : "🚪 <strong>중문 B안 (비대칭 양개형 스윙)</strong>: 주황색 바닥 반경처럼 전실 쪽으로 열릴 때 신발 벤치·현관문 간섭 여부를 실측에서 꼭 확인하세요.";
+      noteEl.innerHTML = `${livingTxt}<br />${doorTxt}`;
+    }
+
+    function ensure3DViewerMounted() {
+      const host = $("#v3dCanvasHost");
+      const labelLayer = $("#v3dLabelLayer");
+      if (!host) return;
+      const tryMount = (attempt = 0) => {
+        if (window.Trivien3DViewer) {
+          window.Trivien3DViewer.mount(host, labelLayer);
+          setTimeout(() => window.Trivien3DViewer.resize(), 80);
+          v3dInitialized = true;
+          update3DOptionNote();
+        } else if (attempt < 25) {
+          setTimeout(() => tryMount(attempt + 1), 120);
+        } else {
+          host.innerHTML = `<div class="v3d-loading" style="padding:20px;text-align:center;">3D 엔진을 불러오지 못했습니다. 네트워크를 확인하거나 아래 실사 투시도 4장을 참고해 주세요.</div>`;
+        }
+      };
+      requestAnimationFrame(() => tryMount(0));
+    }
+
+    $("#v3dLivingSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-living]");
+      if (!btn) return;
+      $$("#v3dLivingSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ livingLayout: btn.dataset.living });
+        window.Trivien3DViewer.setPreset("living");
+        $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === "living"));
+      }
+      update3DOptionNote();
+    });
+
+    $("#v3dDoorSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-door]");
+      if (!btn) return;
+      $$("#v3dDoorSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ middleDoor: btn.dataset.door });
+        window.Trivien3DViewer.setPreset("entry");
+        $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === "entry"));
+      }
+      update3DOptionNote();
+    });
+
+    $("#v3dWallSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-wall]");
+      if (!btn) return;
+      $$("#v3dWallSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ wallMode: btn.dataset.wall });
+      }
+    });
+
+    $("#v3dMirrorBtn")?.addEventListener("click", () => {
+      const btn = $("#v3dMirrorBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ mirrored: next });
+      }
+    });
+
+    $("#v3dLabelBtn")?.addEventListener("click", () => {
+      const btn = $("#v3dLabelBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ showLabels: next });
+      }
+    });
+
+    $("#v3dPresetBar")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-preset]");
+      if (!btn) return;
+      $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c === btn));
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setPreset(btn.dataset.preset);
+      }
+    });
+
+    update3DOptionNote();
 
     // Subtabs: Compare & Budget
     $("#compareSubtabs").addEventListener("click", (e) => {

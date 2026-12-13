@@ -998,12 +998,20 @@ button {
   max-width: 960px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
 }
 
 .bottom-nav-inner.cols-3 {
   grid-template-columns: repeat(3, 1fr);
+}
+
+.bottom-nav-inner.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.bottom-nav-inner.cols-6 {
+  grid-template-columns: repeat(6, 1fr);
 }
 
 .nav-btn {
@@ -1185,4 +1193,262 @@ button {
   padding: 28px 16px;
   color: var(--text-muted);
   font-size: 13px;
+}
+
+/* ============================================================
+   3D Viewer Tab (Three.js + Photorealistic Gallery + Todayhouse)
+   ============================================================ */
+.v3d-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.v3d-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.v3d-ctrl-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+
+.v3d-ctrl-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.v3d-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v3d-seg {
+  display: inline-flex;
+  background: #ECE6DC;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.v3d-seg-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.v3d-seg-btn.active {
+  background: var(--primary);
+  color: #FFF;
+  box-shadow: 0 1px 4px rgba(47, 42, 36, 0.2);
+}
+
+.v3d-mini-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.v3d-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 390px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #F3EFE8;
+  touch-action: none;
+}
+
+@media (min-width: 640px) {
+  .v3d-stage-wrap {
+    height: 460px;
+  }
+}
+
+.v3d-canvas-host {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v3d-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: grab;
+}
+
+.v3d-canvas-host canvas:active {
+  cursor: grabbing;
+}
+
+.v3d-loading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.v3d-label-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.v3d-room-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(39, 35, 30, 0.82);
+  color: #FFF;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  transition: opacity 0.12s ease;
+}
+
+.v3d-room-label.subtle {
+  background: rgba(112, 104, 94, 0.72);
+  font-weight: 600;
+  font-size: 10.5px;
+}
+
+.v3d-presets {
+  margin-top: 10px;
+  margin-bottom: 8px;
+}
+
+.v3d-option-note {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.render-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .render-gallery {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.render-card {
+  margin: 0;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.render-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  background: #EAE4DB;
+}
+
+.render-card figcaption {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.render-card figcaption strong {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.render-card figcaption span {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ohou-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .ohou-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.ohou-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.ohou-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.ohou-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.ohou-card strong {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.ohou-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
 }

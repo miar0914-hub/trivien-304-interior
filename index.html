@@ -9,7 +9,15 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=21" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
   <!-- Header -->
@@ -87,6 +95,137 @@
         </div>
         <p class="section-desc">우리 집 핵심 구조 및 인테리어 주요 조건입니다.</p>
         <div class="brief-grid" id="briefingList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1.5: 3D 배치도 & 실사 투시도 -->
+    <section id="tab-3d" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🧊 304호 인터랙티브 3D 배치도</h2>
+          <span class="v3d-badge">실측 비례 · 터치 회전</span>
+        </div>
+        <p class="section-desc">드래그로 360° 회전, 두 손가락(휠)으로 확대해 보세요. 고민 중인 거실 TV 방향과 현관 중문을 버튼 하나로 A/B 비교할 수 있습니다.</p>
+
+        <!-- A/B 배치 전환 컨트롤 -->
+        <div class="v3d-toolbar">
+          <div class="v3d-ctrl-group">
+            <span class="v3d-ctrl-label">🛋️ 거실 TV·소파</span>
+            <div class="v3d-seg" id="v3dLivingSeg">
+              <button class="v3d-seg-btn active" data-living="A" type="button">A안: 안방벽 TV + 게임기장</button>
+              <button class="v3d-seg-btn" data-living="B" type="button">B안: 북측벽 기둥사이 TV</button>
+            </div>
+          </div>
+          <div class="v3d-ctrl-group">
+            <span class="v3d-ctrl-label">🚪 현관 중문</span>
+            <div class="v3d-seg" id="v3dDoorSeg">
+              <button class="v3d-seg-btn active" data-door="sliding" type="button">A안: 패브릭 슬라이드</button>
+              <button class="v3d-seg-btn" data-door="swing" type="button">B안: 비대칭 양개형 (스윙)</button>
+            </div>
+          </div>
+          <div class="v3d-ctrl-row">
+            <div class="v3d-seg" id="v3dWallSeg">
+              <button class="v3d-seg-btn active" data-wall="cutaway" type="button">컷어웨이 벽</button>
+              <button class="v3d-seg-btn" data-wall="full" type="button">전체 벽</button>
+              <button class="v3d-seg-btn" data-wall="low" type="button">낮은 벽</button>
+            </div>
+            <div class="v3d-mini-actions">
+              <button id="v3dMirrorBtn" class="layer-chip" type="button">↔️ 좌우반전</button>
+              <button id="v3dLabelBtn" class="layer-chip active" type="button">🏷️ 공간명</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D WebGL 캔버스 스테이지 -->
+        <div class="v3d-stage-wrap">
+          <div id="v3dCanvasHost" class="v3d-canvas-host">
+            <div class="v3d-loading">3D 모델 불러오는 중...</div>
+          </div>
+          <div id="v3dLabelLayer" class="v3d-label-layer"></div>
+        </div>
+
+        <!-- 카메라 시점 프리셋 -->
+        <div class="chip-row v3d-presets" id="v3dPresetBar">
+          <button class="chip active" data-preset="overview" type="button">🏠 전체 조감도</button>
+          <button class="chip" data-preset="living" type="button">🛋️ 거실 시점</button>
+          <button class="chip" data-preset="kitchen" type="button">🍳 주방·다이닝</button>
+          <button class="chip" data-preset="entry" type="button">🚪 전실·복도</button>
+          <button class="chip" data-preset="bath" type="button">🛁 공용욕실</button>
+          <button class="chip" data-preset="balcony" type="button">🐱 발코니 캣존</button>
+        </div>
+
+        <!-- 현재 선택 옵션 요약 가이드 -->
+        <div id="v3dOptionNote" class="v3d-option-note"></div>
+      </div>
+
+      <!-- 304호 3D 실사 투시도 (4장) -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🖼️ 304호 3D 실사 투시도 (구상안)</h2>
+          <span style="font-size:12px;color:var(--text-muted);">사진 탭 → 확대</span>
+        </div>
+        <p class="section-desc">현재까지 정리된 304호 스펙(실링팬 X, 곡선 우물천장, 욕조 X 좌식 샤워벤치, 그레이 전실, 투인원+리터로봇4)을 반영한 3D 렌더링입니다.</p>
+        <div class="render-gallery">
+          <figure class="render-card">
+            <img src="assets/render-3d-isometric.jpg?v=21" alt="304호 전체 3D 아이소메트릭 조감도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>① 전체 3D 조감도 (아이소메트릭)</strong>
+              <span>확장 거실·그레이 전실·수납 가벽·욕조 없는 샤워존·발코니 캣존까지 304호 전체 동선</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-living.jpg?v=21" alt="304호 거실 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>② 거실 (TV 반매립 · 우물천장 · 캣도어)</strong>
+              <span>아이보리 스톤 라운드 벽체 + 곡선 간접등·마그네틱 조명(실링팬 X) + 터닝도어 하단 캣도어</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-kitchen.jpg?v=21" alt="304호 주방 다이닝 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>③ 주방·다이닝 (베란다 확장 · 수납 가벽)</strong>
+              <span>확장부 빌트인 냉장고·보일러 히든도어 + 화이트·오크 일자 싱크 + 다이닝 분리 & 수납 가벽</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-bath.jpg?v=21" alt="304호 공용욕실 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>④ 공용욕실 (욕조 X · 좌식/입식 샤워존)</strong>
+              <span>600각 베이지 타일 + 조적 하프파티션·앉아서 쓰는 샤워 벤치 + 투피스 양변기·우드 슬라이드장</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- 오늘의집 25평 레퍼런스 & 3D 인테리어 바로가기 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">📚 오늘의집 25평 참고 사례 & 3D 툴</h2>
+          <a class="btn btn-soft btn-sm" href="https://ohou.se/interior3ds" target="_blank" rel="noopener noreferrer">3D 인테리어 ↗</a>
+        </div>
+        <p class="section-desc">25평 구축 리모델링·동선 분리·반려동물 친화 사례 모음입니다. PC에서 오늘의집 3D 인테리어에 접속해 실제 가구 크기로 추가 배치해 볼 수도 있습니다.</p>
+        <div class="ohou-grid">
+          <a class="ohou-card" href="https://contents.ohou.se/projects/203002" target="_blank" rel="noopener noreferrer">
+            <span class="ohou-tag">25평 구축 · 5,000만원 전체 리모델링</span>
+            <strong>20년 넘은 구축, 동선 단축·틈새 수납 아이디어</strong>
+            <p>주방·욕실 전체 리모델링과 틈새 수납장 구성이 304호 히든 수납·구축 공사 참고에 좋습니다.</p>
+          </a>
+          <a class="ohou-card" href="https://contents.ohou.se/projects/179786" target="_blank" rel="noopener noreferrer">
+            <span class="ohou-tag">59㎡ 25평 · 중문·주방·발코니 확장</span>
+            <strong>우드톤의 따뜻함, 반려동물 친화 25평</strong>
+            <p>발코니 확장·중문·주방 동선과 우드·화이트 톤앤매너 조화가 304호 취향과 잘 맞습니다.</p>
+          </a>
+          <a class="ohou-card" href="https://contents.ohou.se/projects/210514" target="_blank" rel="noopener noreferrer">
+            <span class="ohou-tag">25평 · 갤러리 무드 · 거실/다이닝</span>
+            <strong>곡선 조명과 브라운톤으로 연결한 25평</strong>
+            <p>곡선 간접등·거실장 없는 깔끔한 벽면·다이닝 조닝 감각을 참고하기 좋은 사례입니다.</p>
+          </a>
+          <a class="ohou-card" href="https://contents.ohou.se/projects/210651" target="_blank" rel="noopener noreferrer">
+            <span class="ohou-tag">59㎡ 확장형 · 거실·주방·드레스룸</span>
+            <strong>패브릭·우드로 코지하게 완성한 25평</strong>
+            <p>거실 중심 주방·다이닝 분리 배치와 드레스룸 활용 아이디어를 확인할 수 있습니다.</p>
+          </a>
+        </div>
       </div>
     </section>
 
@@ -230,10 +369,14 @@
 
   <!-- Bottom Nav -->
   <nav class="bottom-nav" aria-label="메인 메뉴">
-    <div id="bottomNavGrid" class="bottom-nav-inner cols-3">
+    <div id="bottomNavGrid" class="bottom-nav-inner cols-4">
       <button class="nav-btn active" data-tab="briefing" type="button">
         <span class="nav-icon">🏠</span>
         <span>브리핑</span>
+      </button>
+      <button class="nav-btn" data-tab="3d" type="button">
+        <span class="nav-icon">🧊</span>
+        <span>3D</span>
       </button>
       <button class="nav-btn" data-tab="rooms" type="button">
         <span class="nav-icon">💬</span>
@@ -344,8 +487,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=20"></script>
-  <script src="data-defaults.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="firebase-config.js?v=21"></script>
+  <script src="data-defaults.js?v=21"></script>
+  <script type="module" src="viewer3d.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
