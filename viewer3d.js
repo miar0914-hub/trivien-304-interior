@@ -484,17 +484,32 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
     }
     const fridge = items.find((x) => x.id === "it-fridge");
     if (fridge) {
+      // 실제 트리비앙 25평 주방 발코니 구조(필립·로운인테리어 사례): 싱크대쪽(북측 전실벽 맞은편) 냉장고 자리!
       fridge.label = "삼성 비스포크 뚱냉 RF85A91033Y (91×93×185)";
-      fridge.x = pxToX(594.5);
-      fridge.z = pyToZ(462.5);
+      fridge.x = 4.75;
+      fridge.z = 0.2;
       fridge.w = 0.91;
       fridge.d = 0.93;
       fridge.h = 1.85;
-      fridge.rotY = 180;
+      fridge.rotY = 0;
       fridge.color = "#E8E3DA";
       fridge.finish = "satin";
     }
     items.push(
+      {
+        id: "it-kb-fridge-up",
+        label: "냉장고 상부장 (발코니 북측)",
+        kind: "box",
+        x: 4.75,
+        z: 0.06,
+        w: 0.98,
+        d: 0.68,
+        h: 0.38,
+        y: 1.88,
+        rotY: 0,
+        color: "#F7F5F0",
+        finish: "matte"
+      },
       {
         id: "it-kb-floor",
         label: "주방 발코니 타일 바닥 (폭 117cm)",
@@ -540,12 +555,12 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
       },
       {
         id: "it-kb-boiler",
-        label: "주방 발코니 보일러·배관존",
+        label: "주방 발코니 보일러·배관존 (남측 외벽)",
         kind: "box",
-        x: pxToX(595),
-        z: pyToZ(381),
-        w: 0.72,
-        d: 0.42,
+        x: 4.98,
+        z: 2.02,
+        w: 0.48,
+        d: 0.72,
         h: 1.95,
         y: 0,
         rotY: 0,
