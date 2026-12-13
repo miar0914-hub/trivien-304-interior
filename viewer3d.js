@@ -571,12 +571,12 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
       },
       {
         id: "it-kb-boiler",
-        label: "주방 발코니 벽걸이 보일러 + 하부 수납장",
+        label: "주방 발코니 벽걸이 보일러",
         kind: "boiler",
-        x: 5.08,
-        z: 1.72,
-        w: 0.34,
-        d: 1.42,
+        x: 5.03,
+        z: 2.31,
+        w: 0.44,
+        d: 0.26,
         h: 1.92,
         y: 0,
         rotY: 0,
@@ -3998,46 +3998,34 @@ class Trivien3DApp {
         break;
       }
       case "boiler": {
-        // 실제 트리비앙 25평 주방 발코니 (ref-kitchen-1.jpg & 로운인테리어 사례): 창문·보일러 아래 슬림 하부장(높이 78cm) + 남측 외벽 벽걸이 가스보일러 + 연도 배관!
-        const lowH = 0.78;
-        const lowCabMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ef, roughness: 0.5 });
-        const topMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-        const seamMat = new THREE.MeshStandardMaterial({ color: 0xd6d1c8, roughness: 0.65 });
+        // 남측 경계벽(침실2 벽) 밀착 벽걸이 가스보일러 (하부 수납장 X, 발코니 바닥 공간 100% 개방!)
         const boilerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.08 });
+        const coverMat = new THREE.MeshStandardMaterial({ color: 0xc9cfd6, roughness: 0.38, metalness: 0.35 });
         const flueMat = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.28, metalness: 0.78 });
         const lcdMat = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: 0.3 });
 
-        // 1) 외벽 창문·보일러 아래 슬림 화이트 하부 수납장 (깊이 34cm × 길이 142cm × 높이 78cm)
-        this.addBox(grp, w, lowH - 0.025, d, 0, (lowH - 0.025) / 2, 0, lowCabMat, true, true);
-        this.addBox(grp, w + 0.02, 0.026, d + 0.01, -0.006, lowH - 0.013, 0, topMat, false, true);
-        // 하부장 3짝 도어 분할선 (서측 실내 방향)
-        for (let i = 1; i < 3; i++) {
-          const dz = -d / 2 + (d * i) / 3;
-          this.addBox(grp, 0.008, lowH - 0.05, 0.008, -w / 2 - 0.003, (lowH - 0.025) / 2, dz, seamMat, false, false);
+        const bW = Math.min(0.44, Math.max(0.32, w));
+        const bD = Math.min(0.26, Math.max(0.2, d));
+        // 하부 배관 커버함 (82~114cm) + 하단 바닥 연결 배관 4가닥 (벽면 밀착)
+        this.addBox(grp, bW - 0.02, 0.32, bD - 0.02, 0, 0.98, 0, coverMat, true, true);
+        for (let p = -1.5; p <= 1.5; p += 1) {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.82, 8), flueMat);
+          pipe.position.set(p * 0.075, 0.41, fz * (bD * 0.22));
+          grp.add(pipe);
         }
-
-        // 2) 남측 경계벽(침실2 벽, z=+d/2*fz)에 등을 대고 북쪽(-fz, 냉장고 방향)을 바라보는 벽걸이 가스보일러 + 하부 배관커버함!
-        const bW = 0.42; // 동서 폭 42cm (동측 외벽 밀착)
-        const bD = 0.24; // 남측벽에서 북쪽으로 돌출 깊이 24cm
-        const bX = w / 2 - bW / 2 - 0.01;
-        const bZ = fz * (d / 2 - bD / 2 - 0.01);
-        const coverMat = new THREE.MeshStandardMaterial({ color: 0xc9cfd6, roughness: 0.38, metalness: 0.35 });
-        // 하부 실버 배관 커버함 (하부장 상판 78cm 위 ~ 보일러 하단 112cm)
-        this.addBox(grp, bW - 0.02, 0.34, bD - 0.02, bX, lowH + 0.17, bZ, coverMat, true, true);
+        // 보일러 본체 (114~184cm, 남측벽에 등 대고 북쪽 -fz 냉장고 방향 정면!)
         if (wallH >= 1.18) {
-          const bh = Math.min(0.7, Math.max(0.2, wallH - 1.12));
-          const bcy = 1.12 + bh / 2;
-          this.addBox(grp, bW, bh, bD, bX, bcy, bZ, boilerMat, true, true);
-          // 전면(북측 -fz 방향) 디스플레이 & 컨트롤 패널
-          this.addBox(grp, 0.12, 0.06, 0.012, bX, Math.min(bcy, wallH - 0.12), bZ - fz * (bD / 2 + 0.004), lcdMat, false, false);
-          // 상부 스텐 주름 연도 배관 (보일러 상단 → 동측 외벽 방향, 전체벽/1인칭 시점)
+          const bh = Math.min(0.7, Math.max(0.2, wallH - 1.14));
+          const bcy = 1.14 + bh / 2;
+          this.addBox(grp, bW, bh, bD, 0, bcy, 0, boilerMat, true, true);
+          this.addBox(grp, 0.12, 0.06, 0.012, 0, Math.min(bcy, wallH - 0.12), -fz * (bD / 2 + 0.004), lcdMat, false, false);
           if (wallH >= 1.92) {
             const flueV = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 14), flueMat);
-            flueV.position.set(bX, 1.96, bZ);
+            flueV.position.set(0, 1.98, 0);
             grp.add(flueV);
-            const flueH = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 12), flueMat);
+            const flueH = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.24, 12), flueMat);
             flueH.rotation.z = Math.PI / 2;
-            flueH.position.set(bX + 0.1, 2.08, bZ);
+            flueH.position.set(0.11, 2.1, 0);
             grp.add(flueH);
           }
         }
