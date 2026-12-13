@@ -270,16 +270,16 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
     },
     {
       id: "it-fridge",
-      label: "빌트인 냉장고 (확장부)",
+      label: "삼성 비스포크 뚱냉 RF85A91033Y (91×93×185)",
       kind: "appliance",
-      x: pxToX(591),
-      z: pyToZ(389),
-      w: 1.05,
-      d: 0.75,
-      h: 1.92,
+      x: 4.75,
+      z: 0.2,
+      w: 0.91,
+      d: 0.93,
+      h: 1.85,
       y: 0,
       rotY: 0,
-      color: "#E6E4E0",
+      color: "#E8E3DA",
       finish: "satin"
     },
     {
