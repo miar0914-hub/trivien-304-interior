@@ -497,6 +497,7 @@ class Trivien3DApp {
     this.dragOffset = new THREE.Vector3();
     this.didMoveDrag = false;
     this.pointerDownClient = { x: 0, y: 0 };
+    this.rightDownClient = { x: 0, y: 0 };
 
     // 2-Point Ruler State (in world XZ)
     this.measurePtA = null;
@@ -504,7 +505,7 @@ class Trivien3DApp {
     this.measureBadgeEl = null;
     this.selBadgeEl = null;
 
-    this.callbacks = { onSelect: null, onChange: null, onMeasure: null };
+    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null };
     this.labelEls = [];
     this.structLabelEls = [];
 
@@ -512,12 +513,14 @@ class Trivien3DApp {
     this._onPointerDown = this.handlePointerDown.bind(this);
     this._onPointerMove = this.handlePointerMove.bind(this);
     this._onPointerUp = this.handlePointerUp.bind(this);
+    this._onContextMenu = this.handleContextMenu.bind(this);
   }
 
   mount(containerEl, labelLayerEl, callbacks = {}) {
     if (callbacks.onSelect) this.callbacks.onSelect = callbacks.onSelect;
     if (callbacks.onChange) this.callbacks.onChange = callbacks.onChange;
     if (callbacks.onMeasure) this.callbacks.onMeasure = callbacks.onMeasure;
+    if (callbacks.onContextMenu) this.callbacks.onContextMenu = callbacks.onContextMenu;
     if (!containerEl) return;
 
     if (this.mounted && this.container === containerEl) {
@@ -564,6 +567,7 @@ class Trivien3DApp {
 
     const dom = this.renderer.domElement;
     dom.addEventListener("pointerdown", this._onPointerDown);
+    dom.addEventListener("contextmenu", this._onContextMenu);
     window.addEventListener("pointermove", this._onPointerMove);
     window.addEventListener("pointerup", this._onPointerUp);
     window.addEventListener("pointercancel", this._onPointerUp);
@@ -1276,6 +1280,10 @@ class Trivien3DApp {
   }
 
   handlePointerDown(ev) {
+    if (ev.button === 2) {
+      this.rightDownClient = { x: ev.clientX, y: ev.clientY };
+      return;
+    }
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
 
@@ -1383,6 +1391,46 @@ class Trivien3DApp {
     }
   }
 
+  handleContextMenu(ev) {
+    ev.preventDefault();
+    if (!this.callbacks.onContextMenu || !this.editableGroup) return;
+    // Allow normal OrbitControls right-drag panning if mouse moved > 6px
+    const moved = Math.hypot(ev.clientX - this.rightDownClient.x, ev.clientY - this.rightDownClient.y);
+    if (moved > 6) return;
+
+    const ndc = this.getPointerNDC(ev);
+    this.pointer.set(ndc.x, ndc.y);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+
+    const hits = this.raycaster.intersectObjects(this.editableGroup.children, true);
+    if (hits.length > 0) {
+      const hitId = this.findItemIdFromObject(hits[0].object);
+      if (hitId) {
+        const item = this.items.find((x) => x.id === hitId);
+        if (item) {
+          this.callbacks.onContextMenu({
+            type: "item",
+            item: { ...item },
+            clientX: ev.clientX,
+            clientY: ev.clientY
+          });
+          return;
+        }
+      }
+    }
+
+    const planeHit = new THREE.Vector3();
+    if (this.raycaster.ray.intersectPlane(this.dragPlane, planeHit)) {
+      this.callbacks.onContextMenu({
+        type: "floor",
+        worldX: planeHit.x,
+        worldZ: planeHit.z,
+        clientX: ev.clientX,
+        clientY: ev.clientY
+      });
+    }
+  }
+
   selectItem(id) {
     this.selectedId = id;
     this.updateSelectionHelper();
@@ -1421,18 +1469,17 @@ class Trivien3DApp {
     return JSON.parse(JSON.stringify(this.items));
   }
 
-  addItem(templateKey) {
+  addItemAt(templateKey, worldX, worldZ) {
     const tpl = ITEM_TEMPLATES[templateKey] || ITEM_TEMPLATES.wall;
     const fz = this.options.flippedV ? -1 : 1;
-    const tx = this.controls ? this.controls.target.x : -0.5;
-    const tz = this.controls ? this.controls.target.z * fz : 0;
     const step = this.options.snapStep || 0.05;
     const item = {
       id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       ...tpl,
-      x: snapVal(Math.max(-4.5, Math.min(4.5, tx)), step),
-      z: snapVal(Math.max(-4.0, Math.min(4.0, tz)), step),
+      x: snapVal(Math.max(-6.2, Math.min(6.4, worldX)), step),
+      z: snapVal(Math.max(-5.8, Math.min(5.8, worldZ * fz)), step),
       locked: false,
+      structural: false,
       hidden: false
     };
     this.items.push(item);
@@ -1440,6 +1487,12 @@ class Trivien3DApp {
     this.rebuildEditableItems();
     this.emitChange(true);
     return item;
+  }
+
+  addItem(templateKey) {
+    const tx = this.controls ? this.controls.target.x : -0.5;
+    const tz = this.controls ? this.controls.target.z : 0;
+    return this.addItemAt(templateKey, tx, tz);
   }
 
   updateItemById(id, patch, pushUndo = true) {
@@ -1717,6 +1770,7 @@ window.Trivien3DViewer = {
   getItems: () => instance.getItems(),
   selectItem: (id) => instance.selectItem(id),
   addItem: (tpl) => instance.addItem(tpl),
+  addItemAt: (tpl, wx, wz) => instance.addItemAt(tpl, wx, wz),
   updateSelected: (patch, pushUndo) => instance.updateSelected(patch, pushUndo),
   updateItemById: (id, patch, pushUndo) => instance.updateItemById(id, patch, pushUndo),
   nudgeSelected: (dx, dz) => instance.nudgeSelected(dx, dz),

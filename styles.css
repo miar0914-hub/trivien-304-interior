@@ -1918,3 +1918,117 @@ button {
   color: #7C2D12;
   line-height: 1.5;
 }
+
+/* 3D Right-Click Context Menu */
+.v3d-ctx-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 224px;
+  max-width: 280px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(39, 35, 30, 0.22);
+  padding: 6px;
+  animation: fadeIn 0.1s ease;
+}
+
+.v3d-ctx-head {
+  padding: 6px 9px 7px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 5px;
+}
+
+.v3d-ctx-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3d-ctx-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.v3d-ctx-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.1s ease;
+}
+
+.v3d-ctx-item:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.v3d-ctx-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.v3d-ctx-item.danger {
+  color: var(--danger);
+}
+
+.v3d-ctx-item.danger:hover:not(:disabled) {
+  background: #FDECEC;
+}
+
+.v3d-ctx-row {
+  display: flex;
+  gap: 4px;
+  padding: 3px 4px 5px;
+}
+
+.v3d-ctx-row button {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.v3d-ctx-row button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.v3d-ctx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.v3d-ctx-add {
+  padding: 7px 7px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3d-ctx-add:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}

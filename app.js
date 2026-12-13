@@ -1817,7 +1817,8 @@
               if (!res) txt.textContent = "📏 바닥의 두 지점을 차례로 클릭하면 실제 거리(cm)를 측정합니다.";
               else if (res.state === "first") txt.textContent = "📏 시작점 지정됨! 두 번째 지점을 클릭하세요.";
               else txt.textContent = `📏 측정 거리: ${res.distCm} cm (${(res.distCm / 100).toFixed(2)}m) — 다시 클릭하면 새로 측정`;
-            }
+            },
+            onContextMenu: (ctx) => open3DContextMenu(ctx)
           });
           syncActiveDraftToViewer(false);
           setTimeout(() => window.Trivien3DViewer.resize(), 80);
@@ -1829,6 +1830,141 @@
       };
       requestAnimationFrame(() => tryMount(0));
     }
+
+    // 3D Right-Click Context Menu (바닥 우클릭 → 이 위치에 바로 추가 / 요소 우클릭 → 즉시 회전·복제·고정·삭제)
+    let v3dCtxState = null;
+
+    function close3DContextMenu() {
+      const m = $("#v3dContextMenu");
+      if (m) m.style.display = "none";
+      v3dCtxState = null;
+    }
+
+    function open3DContextMenu(ctx) {
+      const m = $("#v3dContextMenu");
+      if (!m || !ctx) return;
+      v3dCtxState = ctx;
+
+      if (ctx.type === "item" && ctx.item) {
+        const it = ctx.item;
+        const wCm = Math.round((it.w || 0.6) * 100);
+        const dCm = Math.round((it.d || 0.6) * 100);
+        const hCm = Math.round((it.h || 0.8) * 100);
+        const isFrozen = !!(it.structural || it.locked);
+        m.innerHTML = `
+          <div class="v3d-ctx-head">
+            <div class="v3d-ctx-title">${it.structural ? "🏛️ " : ""}${esc(it.label || "요소")}</div>
+            <div class="v3d-ctx-sub">${wCm}×${dCm}×${hCm}cm · 회전 ${Math.round(it.rotY || 0)}°</div>
+          </div>
+          <div class="v3d-ctx-row">
+            <button data-ctx-rot="-90" type="button" ${isFrozen ? "disabled" : ""}>↺ -90°</button>
+            <button data-ctx-rot="15" type="button" ${isFrozen ? "disabled" : ""}>↻ +15°</button>
+            <button data-ctx-rot="90" type="button" ${isFrozen ? "disabled" : ""}>↻ 90°</button>
+          </div>
+          <button class="v3d-ctx-item" data-ctx-act="edit" type="button">✏️ 선택해서 치수·색상 편집</button>
+          <button class="v3d-ctx-item" data-ctx-act="dup" type="button">📋 바로 복제</button>
+          <button class="v3d-ctx-item" data-ctx-act="struct" type="button">${it.structural ? "🔓 내력·기둥 고정 해제" : "🏛️ 내력벽·기둥 고정"}</button>
+          <button class="v3d-ctx-item" data-ctx-act="hide" type="button">🙈 숨기기</button>
+          <button class="v3d-ctx-item danger" data-ctx-act="del" type="button" ${isFrozen ? "disabled" : ""}>🗑️ 바로 삭제</button>
+        `;
+      } else {
+        const quickList = [
+          ["wall", "🧱 일반 가벽"],
+          ["glass_wall", "🪟 유리 파티션"],
+          ["wall_cab", "🚪 붙박이·수납장"],
+          ["upper_cab", "🗄️ 상부장"],
+          ["door_room", "🚪 여닫이 방문"],
+          ["door_sliding", "🪟 슬라이드 중문"],
+          ["door_swing", "🚪 양개형 중문"],
+          ["pillar", "🏛️ 기둥"],
+          ["sofa", "🛋️ 소파"],
+          ["tv", "📺 벽걸이 TV"],
+          ["dining_round", "🍽️ 원형 식탁"],
+          ["dining_rect", "🍽️ 사각 식탁"],
+          ["island", "🏝️ 아일랜드"],
+          ["bed", "🛏️ 침대"],
+          ["desk", "🖥️ 책상"],
+          ["cat_tower", "🐱 캣타워"],
+          ["litter", "🤖 자동 화장실"],
+          ["appliance", "🧊 냉장고·가전"]
+        ];
+        m.innerHTML = `
+          <div class="v3d-ctx-head">
+            <div class="v3d-ctx-title">➕ 이 위치에 바로 추가</div>
+            <div class="v3d-ctx-sub">클릭하면 우클릭한 바닥 지점에 즉시 배치됩니다</div>
+          </div>
+          <div class="v3d-ctx-grid">
+            ${quickList.map(([k, lbl]) => `<button class="v3d-ctx-add" data-ctx-add="${k}" type="button">${lbl}</button>`).join("")}
+          </div>
+        `;
+      }
+
+      m.style.display = "block";
+      const mw = m.offsetWidth || 250;
+      const mh = m.offsetHeight || 260;
+      const left = Math.max(8, Math.min(window.innerWidth - mw - 8, ctx.clientX));
+      const top = Math.max(8, Math.min(window.innerHeight - mh - 8, ctx.clientY));
+      m.style.left = `${left}px`;
+      m.style.top = `${top}px`;
+    }
+
+    $("#v3dContextMenu")?.addEventListener("click", (e) => {
+      if (!v3dCtxState || !window.Trivien3DViewer) return;
+
+      const addBtn = e.target.closest("[data-ctx-add]");
+      if (addBtn && v3dCtxState.type === "floor") {
+        if (!v3dEditMode) set3DStudioMode("edit");
+        const added = window.Trivien3DViewer.addItemAt(addBtn.dataset.ctxAdd, v3dCtxState.worldX, v3dCtxState.worldZ);
+        close3DContextMenu();
+        if (added) showToast(`➕ '${added.label}' 우클릭 위치에 배치 완료!`);
+        return;
+      }
+
+      if (v3dCtxState.type === "item" && v3dCtxState.item) {
+        const id = v3dCtxState.item.id;
+        const rotBtn = e.target.closest("[data-ctx-rot]");
+        if (rotBtn) {
+          if (!v3dEditMode) set3DStudioMode("edit");
+          window.Trivien3DViewer.selectItem(id);
+          window.Trivien3DViewer.rotateSelected(Number(rotBtn.dataset.ctxRot));
+          close3DContextMenu();
+          return;
+        }
+        const actBtn = e.target.closest("[data-ctx-act]");
+        if (actBtn) {
+          const act = actBtn.dataset.ctxAct;
+          if (act === "edit") {
+            if (!v3dEditMode) set3DStudioMode("edit");
+            window.Trivien3DViewer.selectItem(id);
+            $("#v3dInspector")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } else if (act === "dup") {
+            if (!v3dEditMode) set3DStudioMode("edit");
+            window.Trivien3DViewer.selectItem(id);
+            window.Trivien3DViewer.duplicateSelected();
+            showToast("📋 요소를 바로 복제했습니다.");
+          } else if (act === "struct") {
+            const nextSt = !v3dCtxState.item.structural;
+            window.Trivien3DViewer.updateItemById(id, { structural: nextSt, locked: nextSt ? true : false }, true);
+            showToast(nextSt ? "🏛️ 내력벽·기둥으로 고정했습니다." : "🔓 내력벽·기둥 고정을 해제했습니다.");
+          } else if (act === "hide") {
+            window.Trivien3DViewer.updateItemById(id, { hidden: true }, true);
+            showToast("🙈 요소를 숨겼습니다. (📋 목록에서 다시 표시 가능)");
+          } else if (act === "del") {
+            const ok = window.Trivien3DViewer.deleteItemById(id);
+            showToast(ok ? "🗑️ 요소를 바로 삭제했습니다." : "🔒 내력벽·기둥 또는 잠긴 요소는 삭제할 수 없습니다.");
+          }
+          close3DContextMenu();
+        }
+      }
+    });
+
+    document.addEventListener("pointerdown", (e) => {
+      const m = $("#v3dContextMenu");
+      if (m && m.style.display !== "none" && !m.contains(e.target)) {
+        close3DContextMenu();
+      }
+    });
+    window.addEventListener("scroll", close3DContextMenu, true);
 
     // Mode switch (👀 보기 / ✏️ 편집 / 📏 실측자)
     $("#v3dModeSeg")?.addEventListener("click", (e) => {
