@@ -91,7 +91,7 @@ const CAMERA_PRESETS = {
   kitchen: { label: "주방·다이닝", pos: [1.5, 4.8, 5.0], target: [3.0, 0.55, 1.1] },
   entry: { label: "전실·복도", pos: [6.6, 5.4, -5.0], target: [3.1, 0.5, -1.1] },
   bath: { label: "공용욕실", pos: [2.6, 4.2, -4.8], target: [1.75, 0.5, -2.75] },
-  balcony: { label: "발코니 캣존", pos: [-7.2, 4.2, 4.8], target: [-4.3, 0.55, 3.2] }
+  balcony: { label: "발코니 세탁실", pos: [-7.2, 4.2, 4.8], target: [-4.3, 0.55, 3.2] }
 };
 
 const ROOM_LABELS = [
@@ -99,12 +99,12 @@ const ROOM_LABELS = [
   { id: "hallway", text: "② 복도", px: 468, py: 340, y: 1.55 },
   { id: "living", text: "③ 거실 (확장)", px: 306, py: 368, y: 1.65 },
   { id: "kitchen", text: "④ 주방·다이닝", px: 520, py: 425, y: 1.6 },
-  { id: "north", text: "⑤ 북측방", px: 292, py: 235, y: 1.55 },
+  { id: "north", text: "⑤ 북측방 (내 방)", px: 292, py: 235, y: 1.55 },
   { id: "master", text: "⑥ 안방", px: 320, py: 520, y: 1.6 },
   { id: "room2", text: "⑦ 침실2 (확장방)", px: 534, py: 540, y: 1.6 },
   { id: "bath-main", text: "⑧ 공용욕실", px: 476, py: 272, y: 1.55 },
   { id: "bath-master", text: "⑨ 부부욕실", px: 418, py: 548, y: 1.5 },
-  { id: "balcony", text: "⑩ 캣존·세탁", px: 231, py: 520, y: 1.5 },
+  { id: "balcony", text: "⑩ 발코니·세탁", px: 231, py: 520, y: 1.5 },
   { id: "common", text: "공용부 (E/V홀)", px: 552, py: 185, y: 0.35, subtle: true }
 ];
 
@@ -384,10 +384,10 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
     },
     {
       id: "it-litter",
-      label: "리터로봇4",
+      label: "리터로봇4 (북측방)",
       kind: "litter",
-      x: pxToX(229),
-      z: pyToZ(506),
+      x: pxToX(230),
+      z: pyToZ(206),
       w: 0.56,
       d: 0.68,
       h: 0.75,
@@ -1468,10 +1468,8 @@ class Trivien3DApp {
     this.addBox(g, mirrorB.w, mirrorH, 0.03, mirrorB.cx, 0.35 + mirrorH / 2, mirrorB.cz, matMirror, false, false);
     this.addBox(g, mirrorB.w, 0.025, 0.04, mirrorB.cx, 0.35 + mirrorH + 0.03, mirrorB.cz, matGlow, false, false);
 
-    // 거실↔발코니 터닝도어 (개폐 가능!) + 캣도어 표시
+    // 거실↔발코니 터닝도어 (일반 단열형, 펫도어 미시공!)
     this.addHingedDoor(g, 212, 448, 38, "h", { along: 1, intoY: 1 }, wallH, matIvoryCab, "발코니 터닝도어", "door-balcony");
-    const petDoor = this.rectBounds(226, 445, 236, 451);
-    this.addBox(g, petDoor.w, 0.24, 0.05, petDoor.cx, 0.16, petDoor.cz, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 }));
 
     // 고정 배관 도기 (양변기·세면대)
     const mainToilet = this.rectBounds(436, 240, 454, 260);

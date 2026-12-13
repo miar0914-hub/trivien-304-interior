@@ -19,7 +19,7 @@
     "북측방",
     "확장방(드레스룸)",
     "욕실",
-    "발코니(캣존)"
+    "발코니(세탁실)"
   ];
 
   // 304호 정밀 건축 감사 완료된 전용부 인터랙티브 구역 (원본 923x676 기준, 1m = 40px)
@@ -73,13 +73,13 @@
     {
       id: "north",
       num: "⑤",
-      label: "북측방 (확장)",
+      label: "북측방 (내 방)",
       room: "북측방",
       x: 207, y: 179, w: 168, h: 112,
       pinX: 294, pinY: 229,
       color: "#2563AF",
-      spec: "기존 붙박이장 완전 철거 · 내부 294 × 287cm + 발코니 127cm 확장",
-      expertTip: "기존 붙박이장 철거 후 바닥 단차/마루 마감 및 외벽 결로 방지 단열(아이소핑크)·이중창 스펙 확인. 시스템에어컨 추가 시 창가 쪽 위치 및 천장 단내림 여부 체크."
+      spec: "기존 붙박이장 완전 철거 · 리터로봇4(고양이 자동화장실) 배치 + 상시전원 콘센트",
+      expertTip: "기존 붙박이장 철거 후 바닥·벽면 평탄화 및 외벽 단열·샷시 점검. 리터로봇4(56×68×75cm) 배치 코너에 상시전원 콘센트 1구 지정 및 환기 동선 체크."
     },
     {
       id: "master",
@@ -128,13 +128,13 @@
     {
       id: "balcony-cat",
       num: "⑩",
-      label: "캣존·세탁",
-      room: "발코니(캣존)",
+      label: "발코니·세탁",
+      room: "발코니(세탁실)",
       x: 207, y: 450, w: 45, h: 142,
       pinX: 230, pinY: 504,
       color: "#D27823",
-      spec: "폭 127cm · 투인원 세탁건조기(슬림수전 교체) + 상단 캣도어 + 고양이 존",
-      expertTip: "투인원 세탁건조기 신규 구매 확정! 벽 밀착을 위해 '슬림(납작) 수전' 교체 + 대용량 단독 220V 콘센트 필수. 남은 70% 공간은 자동 고양이 화장실 콘센트 + 세라믹 탄성코트 + 터닝도어 캣도어로 구성하세요."
+      spec: "폭 127cm · 투인원 세탁건조기(슬림수전 교체·단독 콘센트) + 탄성코트 (펫도어 ❌)",
+      expertTip: "투인원 세탁건조기 신규 구매 확정! 벽 밀착용 '슬림(납작) 수전' 교체 + 대용량 단독 220V 콘센트 + 세라믹 탄성코트. 리터로봇4는 북측방 배치로 변경되어 터닝도어 펫도어는 시공하지 않습니다."
     }
   ];
 
@@ -197,17 +197,17 @@
       expertTip: "기존 가스보일러는 독립 단열 도어(보일러실)로 구획 필수! 냉장고장 깊이(키친핏 700mm vs 프리스탠딩 850~900mm)를 먼저 확정하세요."
     },
     {
-      id: "hs-catdoor",
-      title: "🐱 터닝도어 하단 펫도어 (캣도어 타공)",
-      room: "발코니(캣존)",
-      reqIds: ["req-9"],
-      desc: "거실에서 안방 발코니(고양이 화장실 존)로 고양이가 24시간 자유롭게 드나들 수 있도록 터닝도어 하단에 펫도어를 타공하는 위치입니다.",
-      expertTip: "통유리 터닝도어는 현장 타공이 불가하므로, 하부 35~40cm 패널 분할 제작 타공 또는 강화유리 공장 타공 가능 여부를 반드시 확인하세요."
+      id: "hs-litter-north",
+      title: "🤖 리터로봇4 자리 (북측방 내부 배치)",
+      room: "북측방",
+      reqIds: ["req-6"],
+      desc: "고양이 자동 화장실(리터로봇4, 56×68×75cm)을 발코니가 아닌 북측방(내 방) 내부에 배치합니다. 거실↔발코니 터닝도어 펫도어 타공 없이 단열과 비용을 깔끔하게 챙깁니다.",
+      expertTip: "배치할 코너 벽면에 상시전원 콘센트를 미리 잡아두면 전선 노출 없이 깔끔하게 사용할 수 있습니다."
     },
     {
       id: "hs-washer",
       title: "🧺 투인원 세탁건조기 구역 (슬림수전 교체 · 폭 127cm)",
-      room: "발코니(캣존)",
+      room: "발코니(세탁실)",
       reqIds: ["req-9"],
       desc: "세탁건조기를 투인원(워시타워/올인원)으로 신규 구매하기로 확정했습니다! 안방 발코니 폭 127cm에 깔끔하게 들어가며, 벽에 바짝 붙이려면 기존 돌출 수전을 '슬림(납작) 수전'으로 교체해야 합니다.",
       expertTip: "투인원/올인원은 소비전력이 크므로 단독 220V 콘센트 + 배수구 위치 + 바닥 단차(수평)를 실측 때 꼭 체크하세요."
@@ -298,6 +298,9 @@
     mergedReqs.forEach((req) => {
       if (req.room === "현관·복도") {
         req.room = (req.title || "").includes("복도") && !(req.title || "").includes("전실") ? "복도" : "전실·현관";
+      }
+      if (req.room === "발코니(캣존)") {
+        req.room = "발코니(세탁실)";
       }
       req.note = getUnifiedNote(req);
       if (!Array.isArray(req.images)) {
@@ -812,10 +815,10 @@
           <text x="${hc2X + 30}" y="${hc2Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFF">히든장2?</text>
         </g>
 
-        <!-- 터닝도어 캣도어 -->
-        <g class="${hsCls("hs-catdoor")}" data-hotspot-id="hs-catdoor" role="button" tabindex="0">
-          <rect x="${cdX}" y="${cdY}" width="43" height="14" rx="4" fill="#D27823" stroke="${hsStroke("hs-catdoor", "#FFF")}" stroke-width="${hsSW("hs-catdoor", 1.5)}"/>
-          <text x="${cdX + 21.5}" y="${cdY + 10}" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">캣도어</text>
+        <!-- 리터로봇4 (북측방 내부 배치) -->
+        <g class="${hsCls("hs-litter-north")}" data-hotspot-id="hs-litter-north" role="button" tabindex="0">
+          <rect x="${mx(212, 46)}" y="${my(185, 22)}" width="46" height="22" rx="4" fill="#D27823" fill-opacity="0.92" stroke="${hsStroke("hs-litter-north", "#FFF")}" stroke-width="${hsSW("hs-litter-north", 1.5)}"/>
+          <text x="${mx(212, 46) + 23}" y="${my(185, 22) + 14}" text-anchor="middle" font-size="8" font-weight="800" fill="#FFF">리터로봇</text>
         </g>
 
         <!-- 세탁·건조기 -->
