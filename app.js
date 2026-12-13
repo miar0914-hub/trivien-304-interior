@@ -6,7 +6,7 @@
   const ROLE_KEY = "trivien304_role_v1";
   const PIN_SESSION_KEY = "trivien304_pin_ok_v1";
   const PRIVATE_SESSION_KEY = "trivien304_private_ok_v1";
-  const PRIVATE_PASSWORDS = ["대감이", "eorkadl"];
+  const PRIVATE_PASSWORDS = ["230204"];
   const CLIENT_ID = "cli_" + Math.random().toString(36).slice(2, 10);
 
   const ROOMS = [
@@ -3929,7 +3929,7 @@
         `
         <div class="field-row">
           <label class="field-label">비밀번호를 입력하면 [업체비교] · [예산·자재] 탭이 나타납니다.</label>
-          <input id="quickPrivatePass" class="input" type="password" autocomplete="off" placeholder="비밀번호 입력" />
+          <input id="quickPrivatePass" class="input" type="password" inputmode="numeric" autocomplete="off" placeholder="비밀번호 6자리 입력" />
         </div>
         <button id="quickPrivateSubmit" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">열기</button>
       `,
