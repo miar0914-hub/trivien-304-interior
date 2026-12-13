@@ -1183,14 +1183,12 @@ class Trivien3DApp {
 
     [groundY, -floorH].forEach((by) => {
       // 서측(-X): 거실 확장창 · 발코니창 · 북측방 서창 (unitB 외벽 x=187 면에 3개 베이 전부 깔끔하게 정렬!)
-      addLowerStoryWindow(187, 295, 187, 448, by, 3, -1, 0);
-      addLowerStoryWindow(187, 452, 187, 588, by, 3, -1, 0);
-      addLowerStoryWindow(187, 183, 187, 291, by, 2, -1, 0);
-      // 북측(y=179): 북측방 창
-      addLowerStoryWindow(207, 179, 378, 179, by, 3, 0, -1);
-      // 동측(+X): 주방창 · 침실2창
-      addLowerStoryWindow(618, 372, 618, 486, by, 2, 1, 0);
-      addLowerStoryWindow(618, 486, 618, 592, by, 2, 1, 0);
+      addLowerStoryWindow(187, 300, 187, 443, by, 3, -1, 0);
+      addLowerStoryWindow(187, 456, 187, 584, by, 3, -1, 0);
+      addLowerStoryWindow(187, 194, 187, 280, by, 2, -1, 0);
+      // 동측(+X): 주방창 · 침실2창 (북측방 y=179 북측 외벽은 원본 도면대로 창문 없는 콘크리트 외벽!)
+      addLowerStoryWindow(618, 392, 618, 472, by, 2, 1, 0);
+      addLowerStoryWindow(618, 502, 618, 576, by, 2, 1, 0);
     });
 
     // 계단실 수직 유리띠 (1F~2F E/V 타워)
@@ -2378,15 +2376,19 @@ class Trivien3DApp {
     this.addFloorRect(g, 391, 503, 450, 592, 0xd3c7b8, -0.005, "bathTile");
     this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01, "grayTile");
 
-    // 외벽 · 내력벽 · 5개 실측 출입문 (개별 이름·개폐·간섭체크 연동)
-    this.addWindowWall(g, 207, 179, 378, 179, wallH, { panes: 3, sill: 0.48, railing: true, outX: 0, outPy: -1 });
-    this.addWindowWall(g, 207, 179, 207, 295, wallH, { panes: 2, sill: 0.48, railing: true, outX: -1, outPy: 0 });
+    // 북측방 외벽: 북측(y=179)은 원본 도면대로 100% 막힌 콘크리트 외벽! 서측(x=207)에만 2분할 창문(폭 215cm)!
+    this.addWallSegment(g, 207, 179, 378, 179, wallH);
+    this.addWallSegment(g, 207, 179, 207, 194, wallH);
+    this.addWindowWall(g, 207, 194, 207, 280, wallH, { panes: 2, sill: 0.78, railing: true, outX: -1, outPy: 0 });
+    this.addWallSegment(g, 207, 280, 207, 295, wallH);
     this.addWallSegment(g, 378, 179, 378, 258, wallH);
     this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor, "북측방 문", "door-north");
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
     // 거실 확장창 (1:2:1 파노라마 3분할 이중창 + 외부 스테인리스 난간) + 북측벽 돌출 기둥 2개
-    this.addWindowWall(g, 187, 295, 187, 448, wallH, { panes: 3, sill: 0.28, railing: true, outX: -1, outPy: 0 });
+    this.addWallSegment(g, 187, 295, 187, 302, wallH);
+    this.addWindowWall(g, 187, 302, 187, 441, wallH, { panes: 3, sill: 0.28, railing: true, outX: -1, outPy: 0 });
+    this.addWallSegment(g, 187, 441, 187, 448, wallH);
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
     const structColTex = this.getScaledTex("stoneWall", 0.5, 1.0);
@@ -2423,7 +2425,9 @@ class Trivien3DApp {
     addStructuralPillar(353, 295, 373, 310); // 기둥 ② (복도 쪽)
 
     // 안방 · 발코니 · 부부욕실 · 침실2 외벽 + 문
-    this.addWindowWall(g, 207, 448, 207, 592, wallH, { panes: 3, sill: 0.72, railing: true, outX: -1, outPy: 0 });
+    this.addWallSegment(g, 207, 448, 207, 458, wallH);
+    this.addWindowWall(g, 207, 458, 207, 582, wallH, { panes: 3, sill: 0.82, railing: true, outX: -1, outPy: 0 });
+    this.addWallSegment(g, 207, 582, 207, 592, wallH);
     this.addWallSegment(g, 207, 592, 618, 592, wallH);
     this.addWallSegment(g, 255, 448, 387, 448, wallH);
     this.addWindowWall(g, 255, 448, 255, 592, wallH, { panes: 2, sill: 0.26, railing: false, outX: -1, outPy: 0 });
@@ -2438,10 +2442,12 @@ class Trivien3DApp {
     this.addWallSegment(g, 450, 486, 454, 486, wallH);
     this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor, "침실2 문", "door-room2");
 
-    // 우측 외벽
-    this.addWallSegment(g, 618, 272, 618, 372, wallH);
-    this.addWindowWall(g, 618, 372, 618, 486, wallH, { panes: 2, sill: 0.86, railing: true, outX: 1, outPy: 0 });
-    this.addWindowWall(g, 618, 486, 618, 592, wallH, { panes: 2, sill: 0.48, railing: true, outX: 1, outPy: 0 });
+    // 우측 외벽 (주방창 · 침실2창 양쪽 기둥벽 확보해 현실적인 창 비율 구현)
+    this.addWallSegment(g, 618, 272, 618, 392, wallH);
+    this.addWindowWall(g, 618, 392, 618, 472, wallH, { panes: 2, sill: 0.9, railing: true, outX: 1, outPy: 0 });
+    this.addWallSegment(g, 618, 472, 618, 502, wallH);
+    this.addWindowWall(g, 618, 502, 618, 576, wallH, { panes: 2, sill: 0.78, railing: true, outX: 1, outPy: 0 });
+    this.addWallSegment(g, 618, 576, 618, 592, wallH);
 
     // 현관 방화문 (개폐 가능!) & 공용욕실 외벽 (전실과 완벽 밀봉)
     this.addWallSegment(g, 526, 272, 554, 272, wallH);
