@@ -472,13 +472,14 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
     }
     const dining = items.find((x) => x.id === "it-dining");
     if (dining) {
-      dining.x = pxToX(496);
-      dining.z = pyToZ(448);
+      dining.x = pxToX(515);
+      dining.z = pyToZ(440);
     }
     const part = items.find((x) => x.id === "it-partition");
     if (part) {
-      part.x = pxToX(510);
-      part.w = 2.95;
+      // 좌측(x=1.125~2.025m) 90cm 침실2 출입구 확보! 우측은 주방 발코니 분합창/경계벽(x=4.16m)에 밀착!
+      part.x = pxToX(528.6);
+      part.w = 2.14;
       part.d = 0.56;
     }
     const fridge = items.find((x) => x.id === "it-fridge");
