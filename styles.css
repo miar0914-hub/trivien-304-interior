@@ -2033,6 +2033,145 @@ button {
   border-color: var(--accent);
 }
 
+/* 침대 상용 사이즈 프리셋 UI (추가 팔레트 · 수정 인스펙터 · 우클릭 메뉴) */
+.v3d-bed-picker {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FAF6F0;
+  border: 1px solid #E5D9C8;
+}
+
+.v3d-insp-bed-box {
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #FAF6F0;
+  border: 1px solid #E5D9C8;
+}
+
+.v3d-bed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.v3d-bed-frame-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #FFF;
+  border: 1px solid var(--border);
+}
+
+.v3d-bed-frame-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.v3d-bed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 5px;
+}
+
+.v3d-bed-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #FFF;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+
+.v3d-bed-chip strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.v3d-bed-chip span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v3d-bed-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.v3d-bed-chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.v3d-bed-chip.active strong,
+.v3d-bed-chip.active span {
+  color: #FFF;
+}
+
+.v3d-ctx-bed-wrap {
+  margin: 4px 0 6px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.v3d-ctx-bed-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.v3d-ctx-bed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+
+.v3d-ctx-bed-chip {
+  padding: 4px 4px;
+  border-radius: 6px;
+  background: #FFF;
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+}
+
+.v3d-ctx-bed-chip:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.v3d-ctx-bed-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFF;
+}
+
 /* 1인칭 사람 눈높이 워크스루 UI */
 .v3d-mode-btn.active[data-mode="walk"] {
   background: #2563EB;

@@ -2355,11 +2355,18 @@ class Trivien3DApp {
         break;
       }
       case "bed": {
-        this.addBox(grp, w, h * 0.5, d, 0, h * 0.25, 0, matMain);
-        this.addBox(grp, Math.max(0.1, w - 0.08), h * 0.44, Math.max(0.1, d - 0.08), 0, h * 0.7, 0, matIvory);
-        const pz = -fz * (d / 2 - 0.26);
-        this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, -w * 0.22, h + 0.02, pz, matWhite);
-        this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, w * 0.22, h + 0.02, pz, matWhite);
+        // 프레임 + 매트리스 + 헤드보드 + 사이즈별 베개 (싱글/슈퍼싱글 1개, 더블 이상 2개)
+        this.addBox(grp, w, h * 0.48, d, 0, h * 0.24, 0, matMain);
+        this.addBox(grp, Math.max(0.1, w - 0.08), h * 0.44, Math.max(0.1, d - 0.08), 0, h * 0.68, 0, matIvory);
+        const headZ = -fz * (d / 2 - 0.04);
+        this.addBox(grp, w, h + 0.44, 0.08, 0, (h + 0.44) / 2, headZ, matMain);
+        const pz = -fz * (d / 2 - 0.28);
+        if (w <= 1.25) {
+          this.addBox(grp, Math.min(0.56, w * 0.56), 0.11, 0.3, 0, h + 0.01, pz, matWhite);
+        } else {
+          this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, -w * 0.22, h + 0.01, pz, matWhite);
+          this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, w * 0.22, h + 0.01, pz, matWhite);
+        }
         break;
       }
       case "desk": {
@@ -3282,13 +3289,14 @@ class Trivien3DApp {
     return JSON.parse(JSON.stringify(this.items));
   }
 
-  addItemAt(templateKey, worldX, worldZ) {
+  addItemAt(templateKey, worldX, worldZ, overrides = null) {
     const tpl = ITEM_TEMPLATES[templateKey] || ITEM_TEMPLATES.wall;
     const fz = this.options.flippedV ? -1 : 1;
     const step = this.options.snapStep || 0.05;
     const item = {
       id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       ...tpl,
+      ...(overrides && typeof overrides === "object" ? overrides : {}),
       x: snapVal(worldX, step),
       z: snapVal(worldZ * fz, step),
       locked: false,
@@ -3306,10 +3314,10 @@ class Trivien3DApp {
     return item;
   }
 
-  addItem(templateKey) {
+  addItem(templateKey, overrides = null) {
     const tx = this.controls ? this.controls.target.x : -0.5;
     const tz = this.controls ? this.controls.target.z : 0;
-    return this.addItemAt(templateKey, tx, tz);
+    return this.addItemAt(templateKey, tx, tz, overrides);
   }
 
   updateItemById(id, patch, pushUndo = true) {
@@ -3946,8 +3954,8 @@ window.Trivien3DViewer = {
   setItems: (items, keepSel) => instance.setItems(items, keepSel),
   getItems: () => instance.getItems(),
   selectItem: (id) => instance.selectItem(id),
-  addItem: (tpl) => instance.addItem(tpl),
-  addItemAt: (tpl, wx, wz) => instance.addItemAt(tpl, wx, wz),
+  addItem: (tpl, overrides) => instance.addItem(tpl, overrides),
+  addItemAt: (tpl, wx, wz, overrides) => instance.addItemAt(tpl, wx, wz, overrides),
   updateSelected: (patch, pushUndo) => instance.updateSelected(patch, pushUndo),
   updateItemById: (id, patch, pushUndo) => instance.updateItemById(id, patch, pushUndo),
   nudgeSelected: (dx, dz) => instance.nudgeSelected(dx, dz),

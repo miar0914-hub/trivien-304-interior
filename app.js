@@ -1725,6 +1725,70 @@
     `;
   }
 
+  // 국내 상용 침대 매트리스 규격 (에이스·시몬스·한샘·지누스 표준 cm 기준)
+  const BED_SIZE_PRESETS = [
+    { code: "S", name: "싱글", wCm: 100, dCm: 200 },
+    { code: "SS", name: "슈퍼싱글", wCm: 110, dCm: 200 },
+    { code: "D", name: "더블", wCm: 140, dCm: 200 },
+    { code: "Q", name: "퀸", wCm: 150, dCm: 200 },
+    { code: "K", name: "킹", wCm: 160, dCm: 200 },
+    { code: "LK", name: "라지킹", wCm: 170, dCm: 200 },
+    { code: "KK", name: "킹오브킹", wCm: 180, dCm: 200 },
+    { code: "GK", name: "그레이트킹", wCm: 190, dCm: 200 },
+    { code: "FAM", name: "패밀리(SS+Q)", wCm: 260, dCm: 200 }
+  ];
+  let v3dBedWithFrame = false; // true: 프레임·헤드보드 여유 (+10cm 가로, +12cm 길이)
+
+  function getBedPresetDims(preset, withFrame = v3dBedWithFrame) {
+    const wCm = preset.wCm + (withFrame ? 10 : 0);
+    const dCm = preset.dCm + (withFrame ? 12 : 0);
+    return { wCm, dCm, w: Number((wCm / 100).toFixed(2)), d: Number((dCm / 100).toFixed(2)) };
+  }
+
+  function findMatchedBedPreset(wCm, dCm) {
+    return (
+      BED_SIZE_PRESETS.find((p) => {
+        const m = getBedPresetDims(p, false);
+        const f = getBedPresetDims(p, true);
+        return (Math.abs(wCm - m.wCm) <= 2 && Math.abs(dCm - m.dCm) <= 6) || (Math.abs(wCm - f.wCm) <= 2 && Math.abs(dCm - f.dCm) <= 6);
+      }) || null
+    );
+  }
+
+  function formatBedLabel(currentLabel, preset, withFrame = v3dBedWithFrame) {
+    const raw = (currentLabel || "").trim();
+    const roomPrefixMatch = raw.match(/^(안방|북측방|침실2|작은방|서재|게스트룸)\s+/);
+    const prefix = roomPrefixMatch ? `${roomPrefixMatch[1]} ` : "";
+    const tag = preset.code === "FAM" ? "패밀리(SS+Q)" : `${preset.name}(${preset.code})`;
+    return `${prefix}${tag} 침대${withFrame ? " (프레임)" : ""}`;
+  }
+
+  function renderBedAddPicker() {
+    const el = $("#v3dBedAddPicker");
+    if (!el) return;
+    el.innerHTML = `
+      <div class="v3d-bed-head">
+        <span>🛏️ 추가할 침대 상용 사이즈 선택 (클릭 즉시 배치)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label class="v3d-bed-frame-toggle" title="프레임·헤드보드 두께(+10×12cm)까지 반영해 실측">
+            <input id="v3dBedAddFrameChk" type="checkbox" ${v3dBedWithFrame ? "checked" : ""} />
+            <span>프레임 포함 (+10×12cm)</span>
+          </label>
+          <button id="v3dBedAddCloseBtn" class="btn btn-soft btn-sm" type="button" style="padding:2px 8px;">✕</button>
+        </div>
+      </div>
+      <div class="v3d-bed-grid">
+        ${BED_SIZE_PRESETS.map((p) => {
+          const dims = getBedPresetDims(p, v3dBedWithFrame);
+          return `<button class="v3d-bed-chip" data-add-bed="${p.code}" type="button">
+            <strong>${p.name} (${p.code})</strong>
+            <span>${dims.wCm} × ${dims.dCm}cm</span>
+          </button>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
   function render3DInspector(item) {
     const prevId = v3dSelectedItem ? v3dSelectedItem.id : null;
     v3dSelectedItem = item;
@@ -1806,6 +1870,33 @@
           ? `<div class="v3d-struct-banner">🏛️ 내력벽·기둥(구조체)으로 지정되어 드래그·이동·회전·크기변경·삭제가 완전히 잠겨 있습니다. 수정하려면 위 [🏛️ 내력·기둥 해제]를 눌러주세요.</div>`
           : item.locked
           ? `<div class="v3d-struct-banner" style="background:#F3F4F6;border-color:#D1D5DB;color:#374151;">🔒 위치가 잠겨 있습니다. 이동·삭제하려면 [🔒 잠김]을 해제하세요.</div>`
+          : ""
+      }
+      ${
+        item.kind === "bed"
+          ? (() => {
+              const matched = findMatchedBedPreset(wCm, dCm);
+              return `
+          <div class="v3d-insp-bed-box" style="${isFrozen ? "opacity:0.6;" : ""}">
+            <div class="v3d-bed-head">
+              <span>🛏️ 상용 침대 사이즈 바로 변경 ${matched ? `<em style="font-style:normal;color:var(--accent);">(현재: ${matched.name} ${matched.code})</em>` : ""}</span>
+              <label class="v3d-bed-frame-toggle" title="프레임·헤드보드 여유(+10×12cm) 포함">
+                <input id="v3dInspBedFrameChk" type="checkbox" ${v3dBedWithFrame ? "checked" : ""} ${disAttr} />
+                <span>프레임 포함 (+10×12cm)</span>
+              </label>
+            </div>
+            <div class="v3d-bed-grid">
+              ${BED_SIZE_PRESETS.map((p) => {
+                const dims = getBedPresetDims(p, v3dBedWithFrame);
+                const isAct = matched && matched.code === p.code;
+                return `<button class="v3d-bed-chip ${isAct ? "active" : ""}" data-bed-size="${p.code}" type="button" ${disAttr}>
+                  <strong>${p.name} (${p.code})</strong>
+                  <span>${dims.wCm} × ${dims.dCm}cm</span>
+                </button>`;
+              }).join("")}
+            </div>
+          </div>`;
+            })()
           : ""
       }
       <div class="v3d-insp-grid" style="${isFrozen ? "opacity:0.6;" : ""}">
@@ -2076,11 +2167,25 @@
         const dCm = Math.round((it.d || 0.6) * 100);
         const hCm = Math.round((it.h || 0.8) * 100);
         const isFrozen = !!(it.structural || it.locked);
+        const matchedBed = it.kind === "bed" ? findMatchedBedPreset(wCm, dCm) : null;
+        const bedQuickHtml =
+          it.kind === "bed"
+            ? `<div class="v3d-ctx-bed-wrap">
+                <div class="v3d-ctx-bed-title">🛏️ 침대 사이즈 바로 변경 (${v3dBedWithFrame ? "프레임 포함" : "매트리스 기준"})</div>
+                <div class="v3d-ctx-bed-grid">
+                  ${BED_SIZE_PRESETS.map((p) => {
+                    const dims = getBedPresetDims(p, v3dBedWithFrame);
+                    return `<button class="v3d-ctx-bed-chip ${matchedBed?.code === p.code ? "active" : ""}" data-ctx-bed-resize="${p.code}" title="${p.name} ${dims.wCm}×${dims.dCm}cm" type="button" ${isFrozen ? "disabled" : ""}>${p.code} ${dims.wCm}</button>`;
+                  }).join("")}
+                </div>
+              </div>`
+            : "";
         m.innerHTML = `
           <div class="v3d-ctx-head">
             <div class="v3d-ctx-title">${it.structural ? "🏛️ " : ""}${esc(it.label || "요소")}</div>
             <div class="v3d-ctx-sub">${wCm}×${dCm}×${hCm}cm · 회전 ${Math.round(it.rotY || 0)}°</div>
           </div>
+          ${bedQuickHtml}
           <div class="v3d-ctx-row">
             <button data-ctx-rot="-90" type="button" ${isFrozen ? "disabled" : ""}>↺ -90°</button>
             <button data-ctx-rot="15" type="button" ${isFrozen ? "disabled" : ""}>↻ +15°</button>
@@ -2092,6 +2197,26 @@
           <button class="v3d-ctx-item" data-ctx-act="struct" type="button">${it.structural ? "🔓 내력·기둥 고정 해제" : "🏛️ 내력벽·기둥 고정"}</button>
           <button class="v3d-ctx-item" data-ctx-act="hide" type="button">🙈 숨기기</button>
           <button class="v3d-ctx-item danger" data-ctx-act="del" type="button" ${isFrozen ? "disabled" : ""}>🗑️ 바로 삭제</button>
+        `;
+      } else if (ctx.subMenu === "bed") {
+        m.innerHTML = `
+          <div class="v3d-ctx-head" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <div>
+              <div class="v3d-ctx-title">🛏️ 침대 사이즈 선택</div>
+              <div class="v3d-ctx-sub">${v3dBedWithFrame ? "프레임 포함 (+10×12cm)" : "매트리스 정사이즈 기준"}</div>
+            </div>
+            <button class="btn btn-soft btn-sm" data-ctx-back="1" type="button" style="padding:3px 7px;font-size:11px;">← 뒤로</button>
+          </div>
+          <label class="v3d-bed-frame-toggle" style="width:100%;justify-content:center;margin-bottom:6px;">
+            <input id="v3dCtxBedFrameChk" type="checkbox" ${v3dBedWithFrame ? "checked" : ""} />
+            <span>프레임 포함 (+10×12cm)</span>
+          </label>
+          <div class="v3d-ctx-grid">
+            ${BED_SIZE_PRESETS.map((p) => {
+              const dims = getBedPresetDims(p, v3dBedWithFrame);
+              return `<button class="v3d-ctx-add" data-ctx-add-bed="${p.code}" type="button"><strong>${p.name}(${p.code})</strong> ${dims.wCm}×${dims.dCm}</button>`;
+            }).join("")}
+          </div>
         `;
       } else {
         const quickList = [
@@ -2108,7 +2233,7 @@
           ["dining_round", "🍽️ 원형 식탁"],
           ["dining_rect", "🍽️ 사각 식탁"],
           ["island", "🏝️ 아일랜드"],
-          ["bed", "🛏️ 침대"],
+          ["bed", "🛏️ 침대 (사이즈 ▸)"],
           ["desk", "🖥️ 책상"],
           ["cat_tower", "🐱 캣타워"],
           ["litter", "🤖 자동 화장실"],
@@ -2134,11 +2259,44 @@
       m.style.top = `${top}px`;
     }
 
+    $("#v3dContextMenu")?.addEventListener("change", (e) => {
+      if (e.target.id === "v3dCtxBedFrameChk" && v3dCtxState) {
+        v3dBedWithFrame = !!e.target.checked;
+        open3DContextMenu({ ...v3dCtxState, subMenu: "bed" });
+      }
+    });
+
     $("#v3dContextMenu")?.addEventListener("click", (e) => {
       if (!v3dCtxState || !window.Trivien3DViewer) return;
 
+      if (e.target.closest("[data-ctx-back]")) {
+        open3DContextMenu({ ...v3dCtxState, subMenu: null });
+        return;
+      }
+
+      const addBedBtn = e.target.closest("[data-ctx-add-bed]");
+      if (addBedBtn && v3dCtxState.type === "floor") {
+        const preset = BED_SIZE_PRESETS.find((p) => p.code === addBedBtn.dataset.ctxAddBed);
+        if (preset) {
+          if (!v3dEditMode) set3DStudioMode("edit");
+          const dims = getBedPresetDims(preset, v3dBedWithFrame);
+          const added = window.Trivien3DViewer.addItemAt("bed", v3dCtxState.worldX, v3dCtxState.worldZ, {
+            label: formatBedLabel("", preset, v3dBedWithFrame),
+            w: dims.w,
+            d: dims.d
+          });
+          close3DContextMenu();
+          if (added) showToast(`🛏️ '${added.label}' (${dims.wCm}×${dims.dCm}cm) 배치 완료!`);
+        }
+        return;
+      }
+
       const addBtn = e.target.closest("[data-ctx-add]");
       if (addBtn && v3dCtxState.type === "floor") {
+        if (addBtn.dataset.ctxAdd === "bed") {
+          open3DContextMenu({ ...v3dCtxState, subMenu: "bed" });
+          return;
+        }
         if (!v3dEditMode) set3DStudioMode("edit");
         const added = window.Trivien3DViewer.addItemAt(addBtn.dataset.ctxAdd, v3dCtxState.worldX, v3dCtxState.worldZ);
         close3DContextMenu();
@@ -2148,6 +2306,27 @@
 
       if (v3dCtxState.type === "item" && v3dCtxState.item) {
         const id = v3dCtxState.item.id;
+        const bedResizeBtn = e.target.closest("[data-ctx-bed-resize]");
+        if (bedResizeBtn) {
+          const preset = BED_SIZE_PRESETS.find((p) => p.code === bedResizeBtn.dataset.ctxBedResize);
+          if (preset) {
+            if (!v3dEditMode) set3DStudioMode("edit");
+            const dims = getBedPresetDims(preset, v3dBedWithFrame);
+            window.Trivien3DViewer.selectItem(id);
+            window.Trivien3DViewer.updateItemById(
+              id,
+              {
+                w: dims.w,
+                d: dims.d,
+                label: formatBedLabel(v3dCtxState.item.label, preset, v3dBedWithFrame)
+              },
+              true
+            );
+            showToast(`🛏️ ${preset.name}(${preset.code}) ${dims.wCm}×${dims.dCm}cm로 변경했습니다!`);
+          }
+          close3DContextMenu();
+          return;
+        }
         const rotBtn = e.target.closest("[data-ctx-rot]");
         if (rotBtn) {
           if (!v3dEditMode) set3DStudioMode("edit");
@@ -2601,6 +2780,8 @@
       $$("#v3dAddPaletteBtns .v3d-add-btn").forEach((b) => {
         b.style.display = b.dataset.cat === cat ? "" : "none";
       });
+      const bedPicker = $("#v3dBedAddPicker");
+      if (bedPicker && cat !== "furniture") bedPicker.style.display = "none";
     });
 
     // Draft switching
@@ -2944,14 +3125,91 @@
     $("#v3dAddPaletteBtns")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-add-item]");
       if (!btn || !window.Trivien3DViewer) return;
+      if (btn.dataset.addItem === "bed") {
+        const picker = $("#v3dBedAddPicker");
+        if (picker) {
+          const opening = picker.style.display === "none";
+          if (opening) renderBedAddPicker();
+          picker.style.display = opening ? "block" : "none";
+          return;
+        }
+      }
       if (!v3dEditMode) set3DStudioMode("edit");
       const added = window.Trivien3DViewer.addItem(btn.dataset.addItem);
       if (added) showToast(`➕ '${added.label}' 추가됨! 드래그하거나 아래 인스펙터에서 크기·색상을 조절하세요.`);
     });
 
-    // CAD Inspector live events (lock, hide, dup, del, nudge, rotate, dim steppers, finish, color swatch)
+    $("#v3dBedAddPicker")?.addEventListener("change", (e) => {
+      if (e.target.id === "v3dBedAddFrameChk") {
+        v3dBedWithFrame = !!e.target.checked;
+        renderBedAddPicker();
+        if (v3dSelectedItem?.kind === "bed") render3DInspector(v3dSelectedItem);
+      }
+    });
+
+    $("#v3dBedAddPicker")?.addEventListener("click", (e) => {
+      if (e.target.closest("#v3dBedAddCloseBtn")) {
+        $("#v3dBedAddPicker").style.display = "none";
+        return;
+      }
+      const bedBtn = e.target.closest("[data-add-bed]");
+      if (!bedBtn || !window.Trivien3DViewer) return;
+      const preset = BED_SIZE_PRESETS.find((p) => p.code === bedBtn.dataset.addBed);
+      if (!preset) return;
+      if (!v3dEditMode) set3DStudioMode("edit");
+      const dims = getBedPresetDims(preset, v3dBedWithFrame);
+      const added = window.Trivien3DViewer.addItem("bed", {
+        label: formatBedLabel("", preset, v3dBedWithFrame),
+        w: dims.w,
+        d: dims.d
+      });
+      $("#v3dBedAddPicker").style.display = "none";
+      if (added) showToast(`🛏️ '${added.label}' (${dims.wCm}×${dims.dCm}cm) 추가 완료!`);
+    });
+
+    // CAD Inspector live events (lock, hide, dup, del, nudge, rotate, dim steppers, bed presets, finish, color swatch)
+    $("#v3dInspector")?.addEventListener("change", (e) => {
+      if (e.target.id === "v3dInspBedFrameChk" && v3dSelectedItem?.kind === "bed") {
+        v3dBedWithFrame = !!e.target.checked;
+        const wCm = Math.round((v3dSelectedItem.w || 1.5) * 100);
+        const dCm = Math.round((v3dSelectedItem.d || 2.0) * 100);
+        const matched = findMatchedBedPreset(wCm, dCm);
+        if (matched && !v3dSelectedItem.locked && !v3dSelectedItem.structural) {
+          const dims = getBedPresetDims(matched, v3dBedWithFrame);
+          window.Trivien3DViewer?.updateSelected(
+            {
+              w: dims.w,
+              d: dims.d,
+              label: formatBedLabel(v3dSelectedItem.label, matched, v3dBedWithFrame)
+            },
+            true
+          );
+          showToast(`🛏️ ${matched.name}(${matched.code}) ${v3dBedWithFrame ? "프레임 포함" : "매트리스 기준"} (${dims.wCm}×${dims.dCm}cm) 적용`);
+        } else {
+          render3DInspector(v3dSelectedItem);
+        }
+      }
+    });
+
     $("#v3dInspector")?.addEventListener("click", (e) => {
       if (!window.Trivien3DViewer) return;
+      const bedSizeBtn = e.target.closest("[data-bed-size]");
+      if (bedSizeBtn && v3dSelectedItem && !v3dSelectedItem.locked && !v3dSelectedItem.structural) {
+        const preset = BED_SIZE_PRESETS.find((p) => p.code === bedSizeBtn.dataset.bedSize);
+        if (preset) {
+          const dims = getBedPresetDims(preset, v3dBedWithFrame);
+          window.Trivien3DViewer.updateSelected(
+            {
+              w: dims.w,
+              d: dims.d,
+              label: formatBedLabel(v3dSelectedItem.label, preset, v3dBedWithFrame)
+            },
+            true
+          );
+          showToast(`🛏️ ${preset.name}(${preset.code}) ${dims.wCm}×${dims.dCm}cm로 변경했습니다!`);
+        }
+        return;
+      }
       if (e.target.closest("#v3dInspClose")) {
         window.Trivien3DViewer.selectItem(null);
         return;
