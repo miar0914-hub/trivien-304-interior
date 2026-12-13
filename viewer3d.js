@@ -449,6 +449,20 @@ function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
         finish: "matte"
       },
       {
+        id: "it-tv-side-cab",
+        label: "기둥① 옆 창가 히든 수납장 (102×32)",
+        kind: "box",
+        x: -4.84,
+        z: -2.04,
+        w: 1.02,
+        d: 0.32,
+        h: 2.28,
+        y: 0,
+        rotY: 0,
+        color: "#EAE2D6",
+        finish: "matte"
+      },
+      {
         id: "it-sofa",
         label: "3.5인 패브릭 소파",
         kind: "sofa",
@@ -4146,7 +4160,7 @@ class Trivien3DApp {
   detectCabinetFrontFace(item, w, d, fz) {
     // 1) 기본 배치 304호 주요 가구 정밀 지정 (벽 반대쪽 100% 보장)
     if (item.id === "it-shoe") return { axis: "x", sign: -1 }; // 전실 동측벽 → 서쪽(전실) 열림
-    if (item.id === "it-hall-closet" || item.id === "it-hidden1") return { axis: "z", sign: fz }; // 북측벽 → 남쪽(복도) 열림
+    if (item.id === "it-hall-closet" || item.id === "it-hidden1" || item.id === "it-tv-side-cab") return { axis: "z", sign: fz }; // 북측벽 → 남쪽(복도/거실) 열림
     if (item.id === "it-master-ward" || item.id === "it-hidden2" || item.id === "it-game-cab") return { axis: "z", sign: -fz }; // 남측벽 → 북쪽(방/거실) 열림
     if (item.id === "it-partition") return { axis: "z", sign: fz }; // 침실2 방향 열림
 
