@@ -370,16 +370,16 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
     },
     {
       id: "it-washer",
-      label: "투인원 세탁건조기",
+      label: "LG 워시콤보+미니워시 (70×83×135)",
       kind: "washer",
       x: pxToX(230),
       z: pyToZ(568),
       w: 0.7,
-      d: 0.8,
-      h: 1.55,
+      d: 0.83,
+      h: 1.35,
       y: 0,
       rotY: 0,
-      color: "#E6E4E0",
+      color: "#E8E3DA",
       finish: "satin"
     },
     {
@@ -2501,16 +2501,40 @@ class Trivien3DApp {
         break;
       }
       case "washer": {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
-        const dr = Math.min(w, h * 0.45) * 0.33;
-        const d1 = new THREE.Mesh(new THREE.CylinderGeometry(dr, dr, 0.04, 24), matDark);
-        d1.rotation.x = Math.PI / 2;
-        d1.position.set(0, h * 0.3, -fz * (d / 2 + 0.01));
-        grp.add(d1);
-        const d2 = new THREE.Mesh(new THREE.CylinderGeometry(dr, dr, 0.04, 24), matDark);
-        d2.rotation.x = Math.PI / 2;
-        d2.position.set(0, h * 0.72, -fz * (d / 2 + 0.01));
-        grp.add(d2);
+        // LG 트롬 오브제컬렉션 워시콤보(상단 올인원 드럼 99cm) + 하단 미니워시(서랍형 소형 통돌이 36cm) = 총 135cm!
+        const miniH = h * 0.27;
+        const mainH = h - miniH;
+        const frontZ = -fz * (d / 2 + 0.008);
+        const bezelMat = new THREE.MeshStandardMaterial({ color: 0xb9afa2, roughness: 0.35, metalness: 0.45 });
+        // 하단 미니워시 (서랍형 소형 통돌이)
+        this.addBox(grp, w, miniH - 0.012, d, 0, (miniH - 0.012) / 2, 0, matMain);
+        this.addBox(grp, w * 0.98, 0.02, d + 0.006, 0, miniH, 0, matDark, false, false);
+        this.addBox(grp, w * 0.42, 0.026, 0.022, 0, miniH - 0.055, frontZ, bezelMat, false, false);
+        // 상단 워시콤보 (올인원 세탁+건조 드럼 1구 + 상단 LCD 디스플레이)
+        this.addBox(grp, w, mainH - 0.01, d, 0, miniH + mainH / 2, 0, matMain);
+        const dr = Math.min(w * 0.36, mainH * 0.32);
+        const drumY = miniH + mainH * 0.46;
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(dr + 0.028, dr + 0.028, 0.032, 28), bezelMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, drumY, frontZ);
+        grp.add(ring);
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(dr, dr, 0.042, 28), matDark);
+        drum.rotation.x = Math.PI / 2;
+        drum.position.set(0, drumY, frontZ - fz * 0.006);
+        grp.add(drum);
+        // 상단 미니멀 LCD 디스플레이 바
+        this.addBox(grp, w * 0.62, 0.055, 0.018, 0, h - 0.085, frontZ, matDark, false, false);
+        // 동선체크 ON 시: 하단 미니워시 서랍 + 드럼 도어 열림 반경(50cm) 표시
+        if (this.options.showFlow) {
+          const openD = 0.5;
+          const clr = new THREE.Mesh(
+            new THREE.PlaneGeometry(w + 0.06, openD),
+            new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+          );
+          clr.rotation.x = -Math.PI / 2;
+          clr.position.set(0, 0.032, -fz * (d / 2 + openD / 2));
+          grp.add(clr);
+        }
         break;
       }
       case "litter": {
