@@ -2254,6 +2254,78 @@ class Trivien3DApp {
       else if (intoX > 0 && alongZ < 0) arcStart = 0;
       else if (intoX < 0 && alongZ < 0) arcStart = Math.PI / 2;
       else arcStart = Math.PI;
+    } else if (id === "door-balcony") {
+      // 실제 한국 아파트 단열 터닝도어 (두꺼운 화이트 PVC 프레임 + 대형 불투명 복층유리 + 외측 3단 노출 경첩 + 전용 레버 손잡이 + 고무 가스켓!)
+      const alongX = swingDir.along;
+      const intoZ = swingDir.intoY * fz;
+      const pvcMat = new THREE.MeshStandardMaterial({ color: 0xf8f7f4, roughness: 0.36, metalness: 0.04 });
+      const gasketMat = new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.8 });
+      const turnGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xedf3f7,
+        emissive: 0xfffaf0,
+        emissiveIntensity: 0.1,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.28,
+        metalness: 0.04
+      });
+      const turnHandleMat = new THREE.MeshStandardMaterial({ color: 0xb4bac0, roughness: 0.22, metalness: 0.85 });
+
+      // 고정 외측 화이트 PVC 터닝도어 문틀 (좌·우 잼 + 상부 프레임 + 하부 단열 문턱)
+      const frameDepth = 0.135;
+      const frameThick = 0.048;
+      const frameCX = hx + (alongX * len) / 2;
+      this.addBox(parent, frameThick, doorH, frameDepth, hx - alongX * (frameThick * 0.35), doorH / 2, hz, pvcMat, false, true);
+      this.addBox(parent, frameThick, doorH, frameDepth, hx + alongX * (len + frameThick * 0.35), doorH / 2, hz, pvcMat, false, true);
+      this.addBox(parent, len + frameThick * 1.4, frameThick, frameDepth, frameCX, doorH + frameThick * 0.3, hz, pvcMat, false, true);
+      this.addBox(parent, len + frameThick * 1.4, 0.04, frameDepth, frameCX, 0.02, hz, pvcMat, false, true);
+
+      // 터닝도어 본체 도어짝 (두께 6.8cm · 좌우 세로바 11cm · 하단 14cm · 상단 11cm · 중앙 대형 불투명 복층유리!)
+      const leafT = 0.068;
+      const stileW = 0.105;
+      const botRailH = 0.135;
+      const topRailH = 0.105;
+      const glassW = Math.max(0.24, len - stileW * 2);
+      const glassH = Math.max(0.45, doorH - botRailH - topRailH);
+      const glassCY = botRailH + glassH / 2;
+      const cxLocal = (alongX * len) / 2;
+
+      const addTurnPart = (bw, bh, bd, lx, ly, lz, mat, cast = true) => {
+        const m = this.addBox(pivot, bw, bh, bd, lx, ly, lz, mat, cast, true);
+        m.userData.doorId = id;
+        return m;
+      };
+      // 4면 두꺼운 화이트 PVC 도어 프레임
+      addTurnPart(stileW, doorH, leafT, alongX * (stileW / 2), doorH / 2, 0, pvcMat);
+      addTurnPart(stileW, doorH, leafT, alongX * (len - stileW / 2), doorH / 2, 0, pvcMat);
+      addTurnPart(glassW, botRailH, leafT, cxLocal, botRailH / 2, 0, pvcMat);
+      addTurnPart(glassW, topRailH, leafT, cxLocal, doorH - topRailH / 2, 0, pvcMat);
+      // 유리 테두리 블랙 EPDM 가스켓 라인 + 중앙 대형 불투명 복층유리
+      addTurnPart(glassW + 0.012, glassH + 0.012, leafT * 0.56, cxLocal, glassCY, 0, gasketMat, false);
+      addTurnPart(glassW - 0.014, glassH - 0.014, 0.024, cxLocal, glassCY, 0, turnGlassMat, false);
+      // 터닝도어 시그니처: 발코니쪽 노출형 3단 화이트 대형 경첩
+      const hingeYList = doorH >= 1.75 ? [0.34, doorH * 0.52, doorH - 0.28] : [0.28, doorH * 0.62, doorH - 0.16];
+      hingeYList.forEach((hy) => {
+        addTurnPart(0.055, 0.095, 0.028, alongX * 0.032, hy, intoZ * (leafT / 2 + 0.012), pvcMat, false);
+        addTurnPart(0.018, 0.11, 0.018, alongX * 0.008, hy, intoZ * (leafT / 2 + 0.018), turnHandleMat, false);
+      });
+      // 터닝도어 전용 세로형 잠금 플레이트 + 실버 레버 손잡이 (양면)
+      const hX = alongX * (len - 0.055);
+      const hY = Math.min(0.98, doorH * 0.55);
+      addTurnPart(0.036, 0.17, 0.014, hX, hY, leafT / 2 + 0.007, turnHandleMat, false);
+      addTurnPart(0.036, 0.17, 0.014, hX, hY, -(leafT / 2 + 0.007), turnHandleMat, false);
+      addTurnPart(0.115, 0.022, 0.02, hX - alongX * 0.045, hY + 0.02, leafT / 2 + 0.042, turnHandleMat, false);
+      addTurnPart(0.115, 0.022, 0.02, hX - alongX * 0.045, hY + 0.02, -(leafT / 2 + 0.042), turnHandleMat, false);
+
+      openRotY = -alongX * intoZ * (Math.PI * 0.48);
+      swingMinX = Math.min(hx, hx + alongX * len);
+      swingMaxX = Math.max(hx, hx + alongX * len);
+      swingMinZ = Math.min(hz, hz + intoZ * len);
+      swingMaxZ = Math.max(hz, hz + intoZ * len);
+      if (alongX > 0 && intoZ > 0) arcStart = -Math.PI / 2;
+      else if (alongX > 0 && intoZ < 0) arcStart = 0;
+      else if (alongX < 0 && intoZ < 0) arcStart = Math.PI / 2;
+      else arcStart = Math.PI;
     } else {
       const alongX = swingDir.along;
       const intoZ = swingDir.intoY * fz;
@@ -2510,8 +2582,37 @@ class Trivien3DApp {
     const rugB = this.rectBounds(252, 336, 358, 412);
     this.addBox(g, rugB.w, 0.012, rugB.d, rugB.cx, 0.016, rugB.cz, rugMat, false, true);
 
-    // 거실↔발코니 터닝도어 (일반 단열형, 펫도어 미시공!)
-    this.addHingedDoor(g, 212, 448, 38, "h", { along: 1, intoY: 1 }, wallH, matIvoryCab, "발코니 터닝도어", "door-balcony");
+    // 거실↔발코니 단열 터닝도어 (실제 화이트 PVC 프레임 + 불투명 복층유리 + 3단 경첩, 폭 90cm, 좌측 우수관 간섭 ZERO!)
+    this.addWallSegment(g, 207, 448, 215, 448, wallH);
+    this.addHingedDoor(g, 215, 448, 36, "h", { along: 1, intoY: 1 }, wallH, matIvoryCab, "발코니 터닝도어", "door-balcony");
+    this.addWallSegment(g, 251, 448, 255, 448, wallH);
+
+    // 안방 발코니 실물 설비 (로운인테리어 사례 기준): 터닝도어 좌측 외벽 코너 우수관(Ø110) + 베란다 청소건 + 세탁기 슬림 수전 + 바닥 배수구!
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.48 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0xd5d0c7, roughness: 0.45, metalness: 0.25 });
+    const balChromeMat = new THREE.MeshStandardMaterial({ color: 0xbec5cc, roughness: 0.2, metalness: 0.85 });
+    const dpX = this.wx(210.8);
+    const dpZ = this.wz(453.2);
+    // 바닥~천장(wallH) 수직 우수관 (외벽 x=207, 터닝도어 y=448 바로 안쪽 코너!)
+    const drainPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, wallH, 20), pipeMat);
+    drainPipe.position.set(dpX, wallH / 2, dpZ);
+    drainPipe.castShadow = true;
+    drainPipe.receiveShadow = true;
+    g.add(drainPipe);
+    // 우수관 바닥 소켓 & 고정 밴드 클램프
+    const pipeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.055, 20), collarMat);
+    pipeBase.position.set(dpX, 0.028, dpZ);
+    g.add(pipeBase);
+    if (wallH >= 1.2) {
+      const clamp1 = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.024, 18), collarMat);
+      clamp1.position.set(dpX, 1.05, dpZ);
+      g.add(clamp1);
+    }
+    // 외벽(x=207) 창턱 아래: 베란다 청소건(y=470) + 세탁기 벽밀착 슬림 수전(y=536) + 바닥 거름망 배수구
+    this.addBox(g, 0.04, 0.05, 0.08, this.wx(209.8), 0.56, this.wz(470), balChromeMat, false, false);
+    this.addBox(g, 0.035, 0.14, 0.035, this.wx(210.4), 0.72, this.wz(470), pipeMat, false, false);
+    this.addBox(g, 0.045, 0.04, 0.18, this.wx(209.8), 0.68, this.wz(536), balChromeMat, false, false);
+    this.addBox(g, 0.11, 0.008, 0.11, this.wx(218), 0.004, this.wz(458), balChromeMat, false, false);
 
     // 고정 배관 도기 (투피스 양변기 · 사각 도기 세면대 · 거위목 수전 · 우드 슬라이드 거울장 · 원형 샤워거울 & 레인샤워기!)
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xbec5cc, roughness: 0.2, metalness: 0.85 });
