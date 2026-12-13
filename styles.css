@@ -1452,3 +1452,237 @@ button {
   color: var(--text-muted);
   line-height: 1.45;
 }
+
+/* 3D Multi-Draft Manager & Direct Editor UI */
+.v3d-mode-seg {
+  display: inline-flex;
+  background: #ECE6DC;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.v3d-mode-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.v3d-mode-btn.active {
+  background: var(--primary);
+  color: #FFF;
+}
+
+.v3d-mode-btn.active[data-mode="edit"] {
+  background: var(--accent);
+}
+
+.v3d-draft-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 11px;
+  margin-bottom: 10px;
+}
+
+.v3d-draft-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.v3d-draft-chips {
+  flex: 1;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.v3d-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v3d-draft-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 7px;
+}
+
+.v3d-edit-palette {
+  background: #FFFBF6;
+  border: 1.5px dashed var(--accent);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.v3d-palette-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 7px;
+}
+
+.v3d-palette-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v3d-add-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  transition: all 0.12s ease;
+}
+
+.v3d-add-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.v3d-edit-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  background: rgba(47, 42, 36, 0.86);
+  color: #FFF;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3d-inspector {
+  margin-top: 10px;
+  background: #FFFBF6;
+  border: 1.5px solid var(--accent);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.v3d-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.v3d-insp-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 9px;
+}
+
+.v3d-insp-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .v3d-insp-grid {
+    grid-template-columns: 1fr 1.25fr;
+  }
+}
+
+.v3d-insp-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.v3d-insp-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.v3d-nudge-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 5px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.v3d-nudge-btn {
+  height: 34px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.v3d-nudge-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.v3d-rot-row {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+
+.v3d-dim-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.v3d-dim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.v3d-dim-field input {
+  width: 100%;
+  padding: 5px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.v3d-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v3d-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+
+.v3d-swatch.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px #FFF, 0 0 0 4px var(--accent);
+}

@@ -1425,6 +1425,188 @@
     renderCompare();
     renderBudgetAndMaterials();
     renderSchedule();
+    render3DDraftsUI();
+  }
+
+  // ============================================================
+  // 3D MULTI-DRAFT MANAGER & DIRECT EDITOR
+  // ============================================================
+  const v3dUndoMap = {};
+  let v3dEditMode = false;
+  let v3dSelectedItem = null;
+
+  function ensureLayout3DState() {
+    if (state.layout3d && Array.isArray(state.layout3d.drafts) && state.layout3d.drafts.length > 0) {
+      if (!state.layout3d.drafts.find((d) => d.id === state.layout3d.activeDraftId)) {
+        state.layout3d.activeDraftId = state.layout3d.drafts[0].id;
+      }
+      return state.layout3d;
+    }
+    if (!window.Trivien3DViewer) return null;
+    const now = new Date().toISOString();
+    const itemsA = window.Trivien3DViewer.createDefaultItems("A", "sliding");
+    const itemsB = window.Trivien3DViewer.createDefaultItems("B", "swing");
+    state.layout3d = {
+      activeDraftId: "draft-1",
+      drafts: [
+        {
+          id: "draft-1",
+          name: "가안 1 (안방벽 TV)",
+          baseTemplate: "A",
+          baseDoor: "sliding",
+          items: deepClone(itemsA),
+          savedSnapshot: deepClone(itemsA),
+          savedAt: now,
+          updatedAt: now
+        },
+        {
+          id: "draft-2",
+          name: "가안 2 (기둥사이 TV)",
+          baseTemplate: "B",
+          baseDoor: "swing",
+          items: deepClone(itemsB),
+          savedSnapshot: deepClone(itemsB),
+          savedAt: now,
+          updatedAt: now
+        }
+      ]
+    };
+    return state.layout3d;
+  }
+
+  function getActive3DDraft() {
+    const l3 = ensureLayout3DState();
+    if (!l3) return null;
+    return l3.drafts.find((d) => d.id === l3.activeDraftId) || l3.drafts[0];
+  }
+
+  function push3DUndo(draftId, prevItems) {
+    if (!draftId || !Array.isArray(prevItems)) return;
+    v3dUndoMap[draftId] = v3dUndoMap[draftId] || [];
+    v3dUndoMap[draftId].push(deepClone(prevItems));
+    if (v3dUndoMap[draftId].length > 25) v3dUndoMap[draftId].shift();
+  }
+
+  function formatShortTime(iso) {
+    if (!iso) return "";
+    try {
+      const d = new Date(iso);
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function render3DDraftsUI() {
+    const chipsEl = $("#v3dDraftChips");
+    const metaEl = $("#v3dDraftMeta");
+    const delBtn = $("#v3dDelDraftBtn");
+    const undoBtn = $("#v3dUndoBtn");
+    const restoreBtn = $("#v3dRestoreSnapBtn");
+    if (!chipsEl) return;
+
+    const l3 = ensureLayout3DState();
+    if (!l3) return;
+    const active = getActive3DDraft();
+
+    chipsEl.innerHTML = l3.drafts
+      .map(
+        (d) => `<button class="chip ${d.id === active.id ? "active" : ""}" data-draft-id="${esc(d.id)}" type="button">📐 ${esc(d.name)}</button>`
+      )
+      .join("");
+
+    if (delBtn) delBtn.disabled = l3.drafts.length <= 1;
+    const undoCount = (v3dUndoMap[active.id] || []).length;
+    if (undoBtn) undoBtn.disabled = undoCount === 0;
+    if (restoreBtn) restoreBtn.disabled = !Array.isArray(active.savedSnapshot);
+
+    if (metaEl && active) {
+      const snapTxt = active.savedAt ? `마지막 시점 저장: ${formatShortTime(active.savedAt)}` : "시점 저장 전";
+      metaEl.textContent = `현재 [${active.name}] · 요소 ${active.items.length}개 · ${snapTxt} · 실시간 자동 동기화`;
+    }
+
+    if (window.Trivien3DViewer && active && isApplyingRemote) {
+      window.Trivien3DViewer.setItems(active.items, true);
+    }
+  }
+
+  function render3DInspector(item) {
+    v3dSelectedItem = item;
+    const box = $("#v3dInspector");
+    if (!box) return;
+    if (!v3dEditMode || !item) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+
+    const swatches = [
+      { key: "oak", hex: "#C29B70", label: "오크" },
+      { key: "ivory", hex: "#F4EFE7", label: "화이트" },
+      { key: "stone", hex: "#E6DFD3", label: "스톤" },
+      { key: "gray", hex: "#8D8A84", label: "그레이" },
+      { key: "dark", hex: "#262523", label: "다크" },
+      { key: "appliance", hex: "#E6E4E0", label: "가전" }
+    ];
+
+    const wCm = Math.round((item.w || 0.6) * 100);
+    const dCm = Math.round((item.d || 0.6) * 100);
+    const hCm = Math.round((item.h || 0.8) * 100);
+    const rot = Math.round(item.rotY || 0);
+
+    box.style.display = "block";
+    box.innerHTML = `
+      <div class="v3d-insp-head">
+        <input id="v3dInspName" class="input v3d-insp-name" value="${esc(item.label || "")}" placeholder="요소 이름" />
+        <button id="v3dInspDup" class="btn btn-soft btn-sm" type="button">📋 복제</button>
+        <button id="v3dInspDel" class="btn btn-danger btn-sm" type="button">🗑️ 삭제</button>
+        <button id="v3dInspClose" class="btn btn-soft btn-sm" type="button">✕</button>
+      </div>
+      <div class="v3d-insp-grid">
+        <div class="v3d-insp-section">
+          <div class="v3d-insp-label">📍 위치 이동 (10cm) & 회전 (${rot}°)</div>
+          <div class="v3d-nudge-pad">
+            <div></div>
+            <button class="v3d-nudge-btn" data-nudge="0,-0.1" type="button" title="위로 10cm">↑</button>
+            <div></div>
+            <button class="v3d-nudge-btn" data-nudge="-0.1,0" type="button" title="왼쪽 10cm">←</button>
+            <button class="v3d-nudge-btn" data-nudge="0,0.1" type="button" title="아래로 10cm">↓</button>
+            <button class="v3d-nudge-btn" data-nudge="0.1,0" type="button" title="오른쪽 10cm">→</button>
+          </div>
+          <div class="v3d-rot-row">
+            <button class="btn btn-soft btn-sm" data-rot="-15" type="button">↺ -15°</button>
+            <button class="btn btn-soft btn-sm" data-rot="15" type="button">↻ +15°</button>
+            <button class="btn btn-primary btn-sm" data-rot="90" type="button">↻ 90°</button>
+          </div>
+        </div>
+        <div class="v3d-insp-section">
+          <div class="v3d-insp-label">📐 크기 조절 (cm) & 재질 색상</div>
+          <div class="v3d-dim-row">
+            <label class="v3d-dim-field">가로 W(cm)
+              <input id="v3dDimW" class="input" type="number" min="6" max="600" step="5" value="${wCm}" />
+            </label>
+            <label class="v3d-dim-field">깊이 D(cm)
+              <input id="v3dDimD" class="input" type="number" min="6" max="600" step="5" value="${dCm}" />
+            </label>
+            <label class="v3d-dim-field">높이 H(cm)
+              <input id="v3dDimH" class="input" type="number" min="10" max="240" step="5" value="${hCm}" />
+            </label>
+          </div>
+          <div class="v3d-color-row">
+            ${swatches
+              .map(
+                (s) =>
+                  `<button class="v3d-swatch ${item.color === s.key ? "active" : ""}" data-swatch="${s.key}" title="${s.label}" style="background:${s.hex};" type="button"></button>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   // ============================================================
@@ -1445,21 +1627,25 @@
       });
     });
 
-    // 3D Viewer Controls
-    let v3dInitialized = false;
-    function update3DOptionNote() {
-      const noteEl = $("#v3dOptionNote");
-      if (!noteEl) return;
-      const opts = window.Trivien3DViewer ? window.Trivien3DViewer.getOptions() : { livingLayout: "A", middleDoor: "sliding" };
-      const livingTxt =
-        opts.livingLayout === "A"
-          ? "🛋️ <strong>거실 A안</strong>: 안방벽 TV 반매립 + 터닝도어 옆 세로형 게임기 수납장(PS5·스위치·셋탑 매립), 북측벽 3.5인 소파 배치."
-          : "🛋️ <strong>거실 B안</strong>: 북측벽 두 돌출 기둥 사이에 TV 반매립 + 거실장 없는 하부 매립 구성, 안방벽 소파 배치(실측 시 기둥 내경 폭 확인 필수).";
-      const doorTxt =
-        opts.middleDoor === "sliding"
-          ? "🚪 <strong>중문 A안 (패브릭 슬라이드)</strong>: 문 열림 반경이 없어 전실 신발 벤치·동선 간섭 제로! 상부 연동 무레일 추천."
-          : "🚪 <strong>중문 B안 (비대칭 양개형 스윙)</strong>: 주황색 바닥 반경처럼 전실 쪽으로 열릴 때 신발 벤치·현관문 간섭 여부를 실측에서 꼭 확인하세요.";
-      noteEl.innerHTML = `${livingTxt}<br />${doorTxt}`;
+    // 3D Viewer & Multi-Draft Direct Editor Events
+    function syncActiveDraftToViewer(keepSel = false) {
+      const draft = getActive3DDraft();
+      if (!draft || !window.Trivien3DViewer) return;
+      window.Trivien3DViewer.setItems(draft.items, keepSel);
+      render3DDraftsUI();
+    }
+
+    function set3DEditMode(on) {
+      v3dEditMode = !!on;
+      $$("#v3dModeSeg .v3d-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === (v3dEditMode ? "edit" : "view")));
+      const pal = $("#v3dEditPalette");
+      const hint = $("#v3dEditHintPill");
+      if (pal) pal.style.display = v3dEditMode ? "block" : "none";
+      if (hint) hint.style.display = v3dEditMode ? "block" : "none";
+      if (window.Trivien3DViewer) {
+        window.Trivien3DViewer.setOptions({ editMode: v3dEditMode });
+      }
+      if (!v3dEditMode) render3DInspector(null);
     }
 
     function ensure3DViewerMounted() {
@@ -1468,10 +1654,21 @@
       if (!host) return;
       const tryMount = (attempt = 0) => {
         if (window.Trivien3DViewer) {
-          window.Trivien3DViewer.mount(host, labelLayer);
+          ensureLayout3DState();
+          window.Trivien3DViewer.mount(host, labelLayer, {
+            onSelect: (item) => render3DInspector(item),
+            onChange: (nextItems, pushUndo) => {
+              const draft = getActive3DDraft();
+              if (!draft) return;
+              if (pushUndo) push3DUndo(draft.id, draft.items);
+              draft.items = nextItems;
+              draft.updatedAt = new Date().toISOString();
+              render3DDraftsUI();
+              saveState(false);
+            }
+          });
+          syncActiveDraftToViewer(false);
           setTimeout(() => window.Trivien3DViewer.resize(), 80);
-          v3dInitialized = true;
-          update3DOptionNote();
         } else if (attempt < 25) {
           setTimeout(() => tryMount(attempt + 1), 120);
         } else {
@@ -1481,28 +1678,269 @@
       requestAnimationFrame(() => tryMount(0));
     }
 
-    $("#v3dLivingSeg")?.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-living]");
+    // Mode switch (👀 보기 / ✏️ 편집)
+    $("#v3dModeSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-mode]");
       if (!btn) return;
-      $$("#v3dLivingSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      if (window.Trivien3DViewer) {
-        window.Trivien3DViewer.setOptions({ livingLayout: btn.dataset.living });
-        window.Trivien3DViewer.setPreset("living");
-        $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === "living"));
-      }
-      update3DOptionNote();
+      set3DEditMode(btn.dataset.mode === "edit");
+      showToast(v3dEditMode ? "✏️ 편집 모드: 3D 안의 가구·가벽을 터치해 이동/수정하세요!" : "👀 보기 모드로 전환했습니다.");
     });
 
-    $("#v3dDoorSeg")?.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-door]");
+    // Draft switching
+    $("#v3dDraftChips")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-draft-id]");
       if (!btn) return;
-      $$("#v3dDoorSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      if (window.Trivien3DViewer) {
-        window.Trivien3DViewer.setOptions({ middleDoor: btn.dataset.door });
-        window.Trivien3DViewer.setPreset("entry");
-        $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === "entry"));
+      const l3 = ensureLayout3DState();
+      if (!l3) return;
+      l3.activeDraftId = btn.dataset.draftId;
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+    });
+
+    // + 새 가안
+    $("#v3dAddDraftBtn")?.addEventListener("click", () => {
+      const l3 = ensureLayout3DState();
+      if (!l3 || !window.Trivien3DViewer) return;
+      const nextNum = l3.drafts.length + 1;
+      openFormModal(
+        "📐 새 3D 배치 가안 만들기",
+        `
+        <div class="field-row">
+          <label class="field-label">가안 이름</label>
+          <input id="ndName" class="input" value="가안 ${nextNum}" placeholder="예: 가안 3 (아일랜드 주방)" />
+        </div>
+        <div class="field-row">
+          <label class="field-label">시작 구성 선택</label>
+          <select id="ndBase" class="select">
+            <option value="clone">현재 가안 그대로 복사해서 시작</option>
+            <option value="A">304호 기본 A안 (안방벽 TV + 슬라이드 중문)</option>
+            <option value="B">304호 기본 B안 (기둥사이 TV + 양개형 중문)</option>
+            <option value="empty">빈 집 (고정 벽체만 두고 직접 배치)</option>
+          </select>
+        </div>
+        <button id="ndCreate" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">가안 생성</button>
+      `,
+        (box) => {
+          box.querySelector("#ndCreate").addEventListener("click", () => {
+            const name = box.querySelector("#ndName").value.trim() || `가안 ${nextNum}`;
+            const base = box.querySelector("#ndBase").value;
+            const cur = getActive3DDraft();
+            let items = [];
+            let baseTemplate = "A";
+            let baseDoor = "sliding";
+            if (base === "clone" && cur) {
+              items = deepClone(cur.items);
+              baseTemplate = cur.baseTemplate || "A";
+              baseDoor = cur.baseDoor || "sliding";
+            } else if (base === "A") {
+              items = window.Trivien3DViewer.createDefaultItems("A", "sliding");
+            } else if (base === "B") {
+              items = window.Trivien3DViewer.createDefaultItems("B", "swing");
+              baseTemplate = "B";
+              baseDoor = "swing";
+            }
+            const now = new Date().toISOString();
+            const newDraft = {
+              id: uid("draft"),
+              name,
+              baseTemplate,
+              baseDoor,
+              items: deepClone(items),
+              savedSnapshot: deepClone(items),
+              savedAt: now,
+              updatedAt: now
+            };
+            l3.drafts.push(newDraft);
+            l3.activeDraftId = newDraft.id;
+            render3DInspector(null);
+            syncActiveDraftToViewer(false);
+            saveState(true);
+            closeFormModal();
+            showToast(`📐 '${name}' 가안이 생성되었습니다!`);
+          });
+        }
+      );
+    });
+
+    // ✏️ 이름 수정
+    $("#v3dRenameDraftBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft) return;
+      openFormModal(
+        "✏️ 가안 이름 수정",
+        `
+        <div class="field-row">
+          <label class="field-label">새 가안 이름</label>
+          <input id="rnDraftName" class="input" value="${esc(draft.name)}" />
+        </div>
+        <button id="rnDraftSave" class="btn btn-primary" style="width:100%;margin-top:6px;" type="button">이름 저장</button>
+      `,
+        (box) => {
+          const inp = box.querySelector("#rnDraftName");
+          setTimeout(() => inp.focus(), 50);
+          const commit = () => {
+            const val = inp.value.trim();
+            if (!val) return showToast("이름을 입력해 주세요.");
+            draft.name = val;
+            draft.updatedAt = new Date().toISOString();
+            render3DDraftsUI();
+            saveState(true);
+            closeFormModal();
+            showToast(`✏️ 이름이 '${val}'(으)로 변경되었습니다.`);
+          };
+          box.querySelector("#rnDraftSave").addEventListener("click", commit);
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") commit();
+          });
+        }
+      );
+    });
+
+    // 📋 현재 가안 복제
+    $("#v3dDupDraftBtn")?.addEventListener("click", () => {
+      const l3 = ensureLayout3DState();
+      const cur = getActive3DDraft();
+      if (!l3 || !cur) return;
+      const now = new Date().toISOString();
+      const copy = {
+        ...deepClone(cur),
+        id: uid("draft"),
+        name: `${cur.name} (복사)`,
+        savedSnapshot: deepClone(cur.items),
+        savedAt: now,
+        updatedAt: now
+      };
+      l3.drafts.push(copy);
+      l3.activeDraftId = copy.id;
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast(`📋 '${copy.name}' 가안으로 복제했습니다.`);
+    });
+
+    // 💾 시점 저장 (복구용 스냅샷 저장)
+    $("#v3dSaveSnapBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft) return;
+      draft.savedSnapshot = deepClone(draft.items);
+      draft.savedAt = new Date().toISOString();
+      draft.updatedAt = draft.savedAt;
+      render3DDraftsUI();
+      saveState(true);
+      showToast(`💾 '${draft.name}' 현재 배치를 복구 시점으로 저장했습니다!`);
+    });
+
+    // ⏪ 마지막 저장 시점으로 복구
+    $("#v3dRestoreSnapBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft || !Array.isArray(draft.savedSnapshot)) return showToast("저장된 복구 시점이 없습니다.");
+      if (!confirm(`'${draft.name}'을(를) 마지막 저장 시점(${formatShortTime(draft.savedAt)})으로 복구할까요?`)) return;
+      push3DUndo(draft.id, draft.items);
+      draft.items = deepClone(draft.savedSnapshot);
+      draft.updatedAt = new Date().toISOString();
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast("⏪ 마지막 저장 시점으로 복구했습니다.");
+    });
+
+    // ↩️ 되돌리기 (Undo)
+    $("#v3dUndoBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft) return;
+      const stack = v3dUndoMap[draft.id] || [];
+      if (stack.length === 0) return showToast("더 이상 되돌릴 내역이 없습니다.");
+      draft.items = stack.pop();
+      draft.updatedAt = new Date().toISOString();
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast("↩️ 이전 단계로 되돌렸습니다.");
+    });
+
+    // 🔄 304호 기본 배치 복구
+    $("#v3dResetDraftBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft || !window.Trivien3DViewer) return;
+      if (!confirm(`'${draft.name}'을(를) 304호 초기 기본 배치로 되돌릴까요?`)) return;
+      push3DUndo(draft.id, draft.items);
+      draft.items = window.Trivien3DViewer.createDefaultItems(draft.baseTemplate || "A", draft.baseDoor || "sliding");
+      draft.updatedAt = new Date().toISOString();
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast("🔄 304호 기본 배치로 복원했습니다.");
+    });
+
+    // 🗑️ 가안 삭제
+    $("#v3dDelDraftBtn")?.addEventListener("click", () => {
+      const l3 = ensureLayout3DState();
+      const draft = getActive3DDraft();
+      if (!l3 || !draft) return;
+      if (l3.drafts.length <= 1) return showToast("최소 1개의 가안은 남겨야 합니다.");
+      if (!confirm(`'${draft.name}' 가안을 삭제할까요?`)) return;
+      l3.drafts = l3.drafts.filter((d) => d.id !== draft.id);
+      l3.activeDraftId = l3.drafts[0].id;
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast("🗑️ 가안을 삭제했습니다.");
+    });
+
+    // + 가벽·가구 추가 팔레트
+    $("#v3dAddPaletteBtns")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-add-item]");
+      if (!btn || !window.Trivien3DViewer) return;
+      if (!v3dEditMode) set3DEditMode(true);
+      const added = window.Trivien3DViewer.addItem(btn.dataset.addItem);
+      if (added) showToast(`➕ '${added.label}' 추가됨! 드래그하거나 아래 화살표로 이동하세요.`);
+    });
+
+    // Inspector live events (name, nudge, rotate, cm dims, swatch, dup, del)
+    $("#v3dInspector")?.addEventListener("click", (e) => {
+      if (!window.Trivien3DViewer) return;
+      if (e.target.closest("#v3dInspClose")) {
+        window.Trivien3DViewer.selectItem(null);
+        return;
       }
-      update3DOptionNote();
+      if (e.target.closest("#v3dInspDup")) {
+        window.Trivien3DViewer.duplicateSelected();
+        showToast("📋 요소를 복제했습니다.");
+        return;
+      }
+      if (e.target.closest("#v3dInspDel")) {
+        window.Trivien3DViewer.deleteSelected();
+        showToast("🗑️ 요소를 삭제했습니다.");
+        return;
+      }
+      const nudgeBtn = e.target.closest("[data-nudge]");
+      if (nudgeBtn) {
+        const [dx, dz] = nudgeBtn.dataset.nudge.split(",").map(Number);
+        window.Trivien3DViewer.nudgeSelected(dx, dz);
+        return;
+      }
+      const rotBtn = e.target.closest("[data-rot]");
+      if (rotBtn) {
+        window.Trivien3DViewer.rotateSelected(Number(rotBtn.dataset.rot));
+        return;
+      }
+      const swBtn = e.target.closest("[data-swatch]");
+      if (swBtn) {
+        window.Trivien3DViewer.updateSelected({ color: swBtn.dataset.swatch }, true);
+      }
+    });
+
+    $("#v3dInspector")?.addEventListener("change", (e) => {
+      if (!window.Trivien3DViewer) return;
+      const t = e.target;
+      if (t.id === "v3dInspName") {
+        window.Trivien3DViewer.updateSelected({ label: t.value.trim() || "가구" }, false);
+      } else if (t.id === "v3dDimW" || t.id === "v3dDimD" || t.id === "v3dDimH") {
+        const w = Math.max(6, Math.min(600, Number($("#v3dDimW").value) || 60)) / 100;
+        const d = Math.max(6, Math.min(600, Number($("#v3dDimD").value) || 60)) / 100;
+        const h = Math.max(10, Math.min(240, Number($("#v3dDimH").value) || 80)) / 100;
+        window.Trivien3DViewer.updateSelected({ w, d, h }, true);
+      }
     });
 
     $("#v3dWallSeg")?.addEventListener("click", (e) => {
@@ -1540,8 +1978,6 @@
         window.Trivien3DViewer.setPreset(btn.dataset.preset);
       }
     });
-
-    update3DOptionNote();
 
     // Subtabs: Compare & Budget
     $("#compareSubtabs").addEventListener("click", (e) => {
