@@ -1432,6 +1432,7 @@
   // 3D MULTI-DRAFT MANAGER & DIRECT EDITOR
   // ============================================================
   const v3dUndoMap = {};
+  const v3dRedoMap = {};
   let v3dEditMode = false;
   let v3dSelectedItem = null;
 
@@ -1496,11 +1497,12 @@
     return l3.drafts.find((d) => d.id === l3.activeDraftId) || l3.drafts[0];
   }
 
-  function push3DUndo(draftId, prevItems) {
+  function push3DUndo(draftId, prevItems, clearRedo = true) {
     if (!draftId || !Array.isArray(prevItems)) return;
     v3dUndoMap[draftId] = v3dUndoMap[draftId] || [];
     v3dUndoMap[draftId].push(deepClone(prevItems));
     if (v3dUndoMap[draftId].length > 25) v3dUndoMap[draftId].shift();
+    if (clearRedo) v3dRedoMap[draftId] = [];
   }
 
   function formatShortTime(iso) {
@@ -1522,6 +1524,7 @@
     const metaEl = $("#v3dDraftMeta");
     const delBtn = $("#v3dDelDraftBtn");
     const undoBtn = $("#v3dUndoBtn");
+    const redoBtn = $("#v3dRedoBtn");
     const restoreBtn = $("#v3dRestoreSnapBtn");
     if (!chipsEl) return;
 
@@ -1537,7 +1540,9 @@
 
     if (delBtn) delBtn.disabled = l3.drafts.length <= 1;
     const undoCount = (v3dUndoMap[active.id] || []).length;
+    const redoCount = (v3dRedoMap[active.id] || []).length;
     if (undoBtn) undoBtn.disabled = undoCount === 0;
+    if (redoBtn) redoBtn.disabled = redoCount === 0;
     if (restoreBtn) restoreBtn.disabled = !Array.isArray(active.savedSnapshot);
 
     if (metaEl && active) {
@@ -1721,7 +1726,7 @@
         </div>
 
         <div class="v3d-insp-section">
-          <div class="v3d-insp-label">📐 길이 · 두께 · 높이 정밀 지정 (cm)</div>
+          <div class="v3d-insp-label">📐 길이·두께·높이 (cm) · 점유 ${(((item.w || 0.6) * (item.d || 0.6))).toFixed(2)}㎡ (${(((item.w || 0.6) * (item.d || 0.6)) / 3.3058).toFixed(2)}평)</div>
           <div class="v3d-dim-slider-row">
             <span>가로·길이 W</span>
             <input id="v3dRangeW" type="range" min="4" max="500" step="1" value="${Math.min(500, wCm)}" ${disAttr} />
@@ -1742,6 +1747,12 @@
             <button class="v3d-step-btn" data-dim-step="h,-5" type="button" ${disAttr}>－</button>
             <input id="v3dDimH" class="input" type="number" min="5" max="260" step="1" value="${hCm}" ${disAttr} />
             <button class="v3d-step-btn" data-dim-step="h,5" type="button" ${disAttr}>＋</button>
+          </div>
+          <div class="v3d-quick-cad-row">
+            <button class="btn btn-soft btn-sm" data-cad-act="snap-wall" type="button" ${disAttr}>🧲 가까운 벽 밀착</button>
+            <button class="btn btn-soft btn-sm" data-cad-act="swap-wd" type="button" ${disAttr}>↔️ W↔D 교체</button>
+            <button class="btn btn-soft btn-sm" data-cad-act="full-h" type="button" ${disAttr}>⬆️ 천장맞춤(230)</button>
+            <button class="btn btn-soft btn-sm" data-cad-act="floor-y" type="button" ${disAttr}>⬇️ 바닥(Y=0)</button>
           </div>
 
           <div class="v3d-insp-label" style="margin-top:8px;">🎨 자유 색상 & 표면 재질</div>
@@ -1889,6 +1900,7 @@
             <button data-ctx-rot="90" type="button" ${isFrozen ? "disabled" : ""}>↻ 90°</button>
           </div>
           <button class="v3d-ctx-item" data-ctx-act="edit" type="button">✏️ 선택해서 치수·색상 편집</button>
+          <button class="v3d-ctx-item" data-ctx-act="snap" type="button" ${isFrozen ? "disabled" : ""}>🧲 가까운 벽에 밀착</button>
           <button class="v3d-ctx-item" data-ctx-act="dup" type="button">📋 바로 복제</button>
           <button class="v3d-ctx-item" data-ctx-act="struct" type="button">${it.structural ? "🔓 내력·기둥 고정 해제" : "🏛️ 내력벽·기둥 고정"}</button>
           <button class="v3d-ctx-item" data-ctx-act="hide" type="button">🙈 숨기기</button>
@@ -1964,6 +1976,11 @@
             if (!v3dEditMode) set3DStudioMode("edit");
             window.Trivien3DViewer.selectItem(id);
             $("#v3dInspector")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } else if (act === "snap") {
+            if (!v3dEditMode) set3DStudioMode("edit");
+            window.Trivien3DViewer.selectItem(id);
+            const ok = window.Trivien3DViewer.snapSelectedToNearestWall();
+            showToast(ok ? "🧲 가장 가까운 벽에 밀착시켰습니다!" : "🔒 잠겨 있거나 밀착할 수 없습니다.");
           } else if (act === "dup") {
             if (!v3dEditMode) set3DStudioMode("edit");
             window.Trivien3DViewer.selectItem(id);
@@ -2060,7 +2077,26 @@
       if (v3dSelectedItem) render3DInspector(v3dSelectedItem);
     });
 
-    // 🧱 내력벽·거실 못나니 기둥 붉은 강조 토글
+    // ☀️ 채광·시간대 조명 시뮬레이션
+    $("#v3dLightSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-light]");
+      if (!btn) return;
+      $$("#v3dLightSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      window.Trivien3DViewer?.setOptions({ lighting: btn.dataset.light });
+    });
+
+    // 📐 2D CAD 직교 투영 모드 토글 (왜곡 없는 평면 설계 뷰)
+    $("#v3dOrthoBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dOrthoBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      if (next && v3dWalkMode) set3DStudioMode("view");
+      window.Trivien3DViewer.setOptions({ ortho2D: next });
+      showToast(next ? "📐 2D 직교 설계도 모드: 왜곡 없이 평면 정렬하기 좋습니다." : "🧊 3D 투시 모드로 복귀했습니다.");
+    });
+
+    // 🧱 내력벽·거실 기둥 강조 토글
     $("#v3dStructBtn")?.addEventListener("click", () => {
       const btn = $("#v3dStructBtn");
       const next = !btn.classList.contains("active");
@@ -2310,12 +2346,90 @@
       if (!draft) return;
       const stack = v3dUndoMap[draft.id] || [];
       if (stack.length === 0) return showToast("더 이상 되돌릴 내역이 없습니다.");
+      v3dRedoMap[draft.id] = v3dRedoMap[draft.id] || [];
+      v3dRedoMap[draft.id].push(deepClone(draft.items));
       draft.items = stack.pop();
       draft.updatedAt = new Date().toISOString();
       render3DInspector(null);
       syncActiveDraftToViewer(false);
       saveState(true);
       showToast("↩️ 이전 단계로 되돌렸습니다.");
+    });
+
+    // ↪️ 다시실행 (Redo)
+    $("#v3dRedoBtn")?.addEventListener("click", () => {
+      const draft = getActive3DDraft();
+      if (!draft) return;
+      const rstack = v3dRedoMap[draft.id] || [];
+      if (rstack.length === 0) return showToast("다시 실행할 내역이 없습니다.");
+      push3DUndo(draft.id, draft.items, false);
+      draft.items = rstack.pop();
+      draft.updatedAt = new Date().toISOString();
+      render3DInspector(null);
+      syncActiveDraftToViewer(false);
+      saveState(true);
+      showToast("↪️ 다시 실행했습니다.");
+    });
+
+    // 📷 현재 3D 시점 고화질 PNG 캡처 저장 (실장님·부부 카톡 공유용)
+    $("#v3dCaptureBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const dataUrl = window.Trivien3DViewer.captureSnapshotDataUrl();
+      if (!dataUrl) return showToast("캡처할 3D 화면이 준비되지 않았습니다.");
+      const draft = getActive3DDraft();
+      const safeName = (draft?.name || "가안").replace(/[^\w가-힣-]+/g, "_");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `트리비앙304_${safeName}_${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+      showToast("📷 현재 3D 화면을 PNG 이미지로 저장했습니다!");
+    });
+
+    // ⚖️ 저장된 가안 전체 스펙 한눈에 비교
+    $("#v3dCompareDraftBtn")?.addEventListener("click", () => {
+      const l3 = ensureLayout3DState();
+      if (!l3) return;
+      const keyLabels = [
+        ["TV", (it) => it.kind === "tv"],
+        ["소파", (it) => it.kind === "sofa"],
+        ["식탁·아일랜드", (it) => it.kind === "dining_round" || it.kind === "dining_rect" || it.kind === "island"],
+        ["중문", (it) => it.kind === "door_sliding" || it.kind === "door_swing"],
+        ["가벽·파티션", (it) => it.kind === "wall"]
+      ];
+      const fmtList = (items, pred) => {
+        const found = (items || []).filter((x) => !x.hidden && pred(x));
+        if (!found.length) return `<span style="color:var(--text-muted);">없음</span>`;
+        return found
+          .map((f) => `${esc(f.label)} <small>(${Math.round(f.w * 100)}×${Math.round(f.d * 100)}cm)</small>`)
+          .join("<br/>");
+      };
+      const rows = l3.drafts
+        .map(
+          (d) => `
+          <tr>
+            <td><strong>${esc(d.name)}</strong><br/><small style="color:var(--text-muted);">총 ${(d.items || []).length}개 요소</small></td>
+            ${keyLabels.map(([, pred]) => `<td>${fmtList(d.items, pred)}</td>`).join("")}
+          </tr>`
+        )
+        .join("");
+
+      openFormModal(
+        "⚖️ 저장된 3D 가안 치수·구성 비교",
+        `
+        <div style="overflow-x:auto;">
+          <table class="v3d-cmp-table">
+            <thead>
+              <tr>
+                <th>가안</th>
+                ${keyLabels.map(([title]) => `<th>${title}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <p style="font-size:11.5px;color:var(--text-muted);margin:10px 0 0;">각 가안의 주요 가구·가벽 치수를 비교하고, 원하는 가안을 열어 📷 캡처저장으로 실장님께 바로 공유해 보세요.</p>
+      `
+      );
     });
 
     // 🏠 304호 초기 기본 배치 언제든 불러오기 (현재 가안 덮어쓰기 또는 새 가안으로 불러오기)
@@ -2466,6 +2580,22 @@
         window.Trivien3DViewer.updateSelected({ [axis]: nextCm / 100 }, true);
         return;
       }
+      const cadActBtn = e.target.closest("[data-cad-act]");
+      if (cadActBtn && v3dSelectedItem) {
+        const act = cadActBtn.dataset.cadAct;
+        if (act === "snap-wall") {
+          const ok = window.Trivien3DViewer.snapSelectedToNearestWall();
+          showToast(ok ? "🧲 가장 가까운 벽에 밀착시켰습니다!" : "🔒 밀착할 수 없습니다.");
+        } else if (act === "swap-wd") {
+          window.Trivien3DViewer.updateSelected({ w: v3dSelectedItem.d, d: v3dSelectedItem.w }, true);
+        } else if (act === "full-h") {
+          window.Trivien3DViewer.updateSelected({ y: 0, h: 2.3 }, true);
+          showToast("⬆️ 천장 높이(230cm)에 맞췄습니다.");
+        } else if (act === "floor-y") {
+          window.Trivien3DViewer.updateSelected({ y: 0 }, true);
+        }
+        return;
+      }
       const finBtn = e.target.closest("[data-finish]");
       if (finBtn) {
         window.Trivien3DViewer.updateSelected({ finish: finBtn.dataset.finish }, true);
@@ -2567,6 +2697,11 @@
         $("#v3dUndoBtn")?.click();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        $("#v3dRedoBtn")?.click();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && v3dSelectedItem) {
         e.preventDefault();
         window.Trivien3DViewer.duplicateSelected();
@@ -2630,6 +2765,8 @@
       const btn = e.target.closest("[data-preset]");
       if (!btn) return;
       $$("#v3dPresetBar .chip").forEach((c) => c.classList.toggle("active", c === btn));
+      $("#v3dOrthoBtn")?.classList.remove("active");
+      if (v3dWalkMode) set3DStudioMode("view");
       if (window.Trivien3DViewer) {
         window.Trivien3DViewer.setPreset(btn.dataset.preset);
       }

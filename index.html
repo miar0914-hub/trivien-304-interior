@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=34" />
   <script type="importmap">
   {
     "imports": {
@@ -126,6 +126,9 @@
             <button id="v3dSaveSnapBtn" class="btn btn-accent btn-sm" type="button">💾 시점 저장</button>
             <button id="v3dRestoreSnapBtn" class="btn btn-soft btn-sm" type="button">⏪ 저장 복구</button>
             <button id="v3dUndoBtn" class="btn btn-soft btn-sm" type="button">↩️ 되돌리기</button>
+            <button id="v3dRedoBtn" class="btn btn-soft btn-sm" type="button">↪️ 다시실행</button>
+            <button id="v3dCompareDraftBtn" class="btn btn-soft btn-sm" type="button">⚖️ 가안비교</button>
+            <button id="v3dCaptureBtn" class="btn btn-soft btn-sm" type="button">📷 캡처저장</button>
             <button id="v3dResetDraftBtn" class="btn btn-soft btn-sm" type="button">🏠 초기배치 불러오기</button>
             <button id="v3dDelDraftBtn" class="btn btn-danger btn-sm" type="button">🗑️ 삭제</button>
           </div>
@@ -146,7 +149,14 @@
               <button class="v3d-seg-btn" data-snap="0.1" type="button">10cm</button>
               <button class="v3d-seg-btn" data-snap="0" type="button">자유</button>
             </div>
+            <div class="v3d-seg" id="v3dLightSeg" title="채광 · 조명 시뮬레이션">
+              <button class="v3d-seg-btn active" data-light="day" type="button">☀️ 낮</button>
+              <button class="v3d-seg-btn" data-light="morning" type="button">🌅 아침</button>
+              <button class="v3d-seg-btn" data-light="sunset" type="button">🌇 노을</button>
+              <button class="v3d-seg-btn" data-light="night" type="button">🌙 저녁등</button>
+            </div>
             <div class="v3d-mini-actions">
+              <button id="v3dOrthoBtn" class="layer-chip" type="button" title="왜곡 없는 2D 직교 설계도 시점">📐 2D직교</button>
               <button id="v3dStructBtn" class="layer-chip active" type="button">🧱 내력·기둥표시</button>
               <button id="v3dBlueprintBtn" class="layer-chip" type="button">🗺️ 2D도면</button>
               <button id="v3dFlipVBtn" class="layer-chip active" type="button">↕️ 상하반전</button>
@@ -591,9 +601,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=33"></script>
-  <script src="data-defaults.js?v=33"></script>
-  <script type="module" src="viewer3d.js?v=33"></script>
-  <script src="app.js?v=33"></script>
+  <script src="firebase-config.js?v=34"></script>
+  <script src="data-defaults.js?v=34"></script>
+  <script type="module" src="viewer3d.js?v=34"></script>
+  <script src="app.js?v=34"></script>
 </body>
 </html>

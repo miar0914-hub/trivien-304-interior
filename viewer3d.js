@@ -38,6 +38,16 @@ function resolveColorHex(val) {
   return COLOR_MAP[val] || "#C29B70";
 }
 
+const ROOM_WALL_LINES_X = [187, 207, 255, 378, 387, 428, 450, 502, 526, 618];
+const ROOM_WALL_LINES_Y = [179, 237, 272, 295, 307, 370, 448, 486, 503, 592];
+
+const LIGHTING_PRESETS = {
+  day: { bg: "#F3EFE8", sunPos: [-7, 13, 8], sunColor: 0xfff7ea, sunInt: 1.15, hemiInt: 0.88, fillInt: 0.42, exposure: 1.06, moodOn: false },
+  morning: { bg: "#F6EFE6", sunPos: [11, 7.5, -6], sunColor: 0xffdfb8, sunInt: 1.25, hemiInt: 0.72, fillInt: 0.3, exposure: 1.02, moodOn: false },
+  sunset: { bg: "#ECE2D6", sunPos: [-13, 5.2, 5], sunColor: 0xffb36b, sunInt: 1.35, hemiInt: 0.56, fillInt: 0.25, exposure: 0.98, moodOn: true },
+  night: { bg: "#1E1C1A", sunPos: [-4, 10, 6], sunColor: 0x7b93b8, sunInt: 0.22, hemiInt: 0.26, fillInt: 0.14, exposure: 0.96, moodOn: true }
+};
+
 const FP_SPOTS = {
   entry: { label: "🚪 현관 입구", from: [568, 292], to: [460, 342] },
   living: { label: "🛋️ 거실 진입", from: [418, 348], to: [220, 385] },
@@ -463,13 +473,20 @@ class Trivien3DApp {
     this.renderer = null;
     this.scene = null;
     this.camera = null;
+    this.perspCamera = null;
+    this.orthoCamera = null;
     this.controls = null;
     this.shellGroup = null;
     this.editableGroup = null;
     this.blueprintMesh = null;
     this.blueprintTex = null;
     this.selectionHelper = null;
+    this.clearanceGroup = null;
     this.measureGroup = null;
+    this.moodLightsGroup = null;
+    this.hemiLight = null;
+    this.sunLight = null;
+    this.fillLight = null;
     this.rafId = null;
     this.mounted = false;
 
@@ -491,7 +508,9 @@ class Trivien3DApp {
       editMode: false,
       measureMode: false,
       fpMode: false, // 1인칭 사람 눈높이 워크스루 모드
-      fpEyeHeight: 1.65, // 1.68(남편) | 1.55(아내) | 1.10(앉음) | 0.35(고양이)
+      fpEyeHeight: 1.68, // 1.68(남편) | 1.55(아내) | 1.10(앉음) | 0.35(고양이)
+      ortho2D: false, // 진짜 CAD 2D 직교 평면 투영
+      lighting: "day", // day | morning | sunset | night
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
       blueprintOpacity: 0, // 0 | 0.55 | 0.92
       activePreset: "overview"
@@ -528,6 +547,11 @@ class Trivien3DApp {
     this.measurePtB = null;
     this.measureBadgeEl = null;
     this.selBadgeEl = null;
+    this.clearanceBadgeEls = [];
+    this.clearanceData = [];
+    this.fpRadarEl = null;
+    this.fpRadarDot = null;
+    this.fpRadarCone = null;
 
     this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null };
     this.labelEls = [];
@@ -561,8 +585,16 @@ class Trivien3DApp {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#F3EFE8");
 
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 80);
-    this.camera.position.set(...CAMERA_PRESETS.overview.pos);
+    this.perspCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 80);
+    this.perspCamera.position.set(...CAMERA_PRESETS.overview.pos);
+
+    const aspect = w / h;
+    const frustum = 7.4;
+    this.orthoCamera = new THREE.OrthographicCamera(-frustum * aspect, frustum * aspect, frustum, -frustum, 0.1, 60);
+    this.orthoCamera.position.set(0.1, 18, 0.01);
+    this.orthoCamera.lookAt(0.1, 0, 0);
+
+    this.camera = this.perspCamera;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setSize(w, h);
@@ -609,7 +641,9 @@ class Trivien3DApp {
   }
 
   setupLights() {
-    this.scene.add(new THREE.HemisphereLight(0xfffaf2, 0xd8cec2, 0.88));
+    this.hemiLight = new THREE.HemisphereLight(0xfffaf2, 0xd8cec2, 0.88);
+    this.scene.add(this.hemiLight);
+
     const sun = new THREE.DirectionalLight(0xfff7ea, 1.15);
     sun.position.set(-7, 13, 8);
     sun.castShadow = true;
@@ -623,11 +657,48 @@ class Trivien3DApp {
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
     sun.shadow.bias = -0.0005;
+    this.sunLight = sun;
     this.scene.add(sun);
 
-    const fill = new THREE.DirectionalLight(0xeef4ff, 0.42);
-    fill.position.set(9, 8, -7);
-    this.scene.add(fill);
+    this.fillLight = new THREE.DirectionalLight(0xeef4ff, 0.42);
+    this.fillLight.position.set(9, 8, -7);
+    this.scene.add(this.fillLight);
+
+    this.applyLightingPreset(this.options.lighting || "day");
+  }
+
+  applyLightingPreset(mode = "day") {
+    this.options.lighting = mode;
+    const p = LIGHTING_PRESETS[mode] || LIGHTING_PRESETS.day;
+    if (this.scene) this.scene.background = new THREE.Color(p.bg);
+    if (this.sunLight) {
+      this.sunLight.position.set(...p.sunPos);
+      this.sunLight.color.setHex(p.sunColor);
+      this.sunLight.intensity = p.sunInt;
+    }
+    if (this.hemiLight) this.hemiLight.intensity = p.hemiInt;
+    if (this.fillLight) this.fillLight.intensity = p.fillInt;
+    if (this.renderer) this.renderer.toneMappingExposure = p.exposure;
+    this.rebuildMoodLights(p.moodOn);
+  }
+
+  rebuildMoodLights(on) {
+    this.disposeGroup(this.moodLightsGroup);
+    if (!on || !this.scene) return;
+    const g = new THREE.Group();
+    this.moodLightsGroup = g;
+    const addWarm = (px, py, y, inten, dist) => {
+      const l = new THREE.PointLight(0xffcf87, inten, dist, 1.6);
+      l.position.set(this.wx(px), y, this.wz(py));
+      g.add(l);
+    };
+    addWarm(306, 368, 2.05, 1.9, 10); // 거실 우물천장 간접등
+    addWarm(512, 445, 1.9, 1.5, 8); // 주방·식탁 펜던트
+    addWarm(580, 325, 0.45, 1.1, 4.5); // 전실 띄움 신발장 하부등
+    addWarm(470, 355, 1.6, 0.9, 4.5); // 복도 거울 간접등
+    addWarm(315, 515, 1.9, 1.1, 7); // 안방 간접등
+    addWarm(475, 270, 1.95, 0.9, 5); // 공용욕실 간접등
+    this.scene.add(g);
   }
 
   setupGround() {
@@ -971,6 +1042,7 @@ class Trivien3DApp {
     this.scene.add(g);
     this.syncBlueprintTransform();
     this.rebuildCeiling();
+    this.applyLightingPreset(this.options.lighting || "day");
   }
 
   // 1인칭 사람 눈높이 모드 전용 실내 천장 (곡선 우물천장 간접등 + 실내 조명, 실링팬 없음)
@@ -1293,6 +1365,63 @@ class Trivien3DApp {
       this.selectionHelper.material?.dispose();
       this.selectionHelper = null;
     }
+    this.clearClearanceLines();
+  }
+
+  clearClearanceLines() {
+    this.disposeGroup(this.clearanceGroup);
+    this.clearanceGroup = null;
+    this.clearanceData = [];
+    this.clearanceBadgeEls.forEach((el) => (el.style.opacity = "0"));
+  }
+
+  // 실시간 4방향 벽 여유 간격 CAD 치수선 계산 (선택/드래그 시 자동 표시!)
+  updateClearanceLines() {
+    this.clearClearanceLines();
+    if (!this.options.editMode || !this.selectedId) return;
+    const grp = this.itemMeshMap.get(this.selectedId);
+    if (!grp) return;
+
+    const box = new THREE.Box3().setFromObject(grp);
+    if (box.isEmpty()) return;
+
+    const wallsX = ROOM_WALL_LINES_X.map((px) => this.wx(px)).sort((a, b) => a - b);
+    const wallsZ = ROOM_WALL_LINES_Y.map((py) => this.wz(py)).sort((a, b) => a - b);
+
+    const cx = (box.min.x + box.max.x) / 2;
+    const cz = (box.min.z + box.max.z) / 2;
+
+    const nearestLeft = wallsX.filter((w) => w <= box.min.x + 0.01).pop();
+    const nearestRight = wallsX.find((w) => w >= box.max.x - 0.01);
+    const nearestTop = wallsZ.filter((w) => w <= box.min.z + 0.01).pop();
+    const nearestBottom = wallsZ.find((w) => w >= box.max.z - 0.01);
+
+    const g = new THREE.Group();
+    this.clearanceGroup = g;
+    const yLine = 0.06;
+
+    const addSeg = (ax, az, bx, bz) => {
+      const distM = Math.hypot(bx - ax, bz - az);
+      const distCm = Math.round(distM * 100);
+      if (distCm < 4 || distCm > 450) return;
+      const col = distCm >= 90 ? 0x16a34a : distCm >= 60 ? 0xd97706 : 0xe11d48;
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ax, yLine, az), new THREE.Vector3(bx, yLine, bz)]);
+      g.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col })));
+      this.clearanceData.push({
+        mx: (ax + bx) / 2,
+        my: yLine + 0.06,
+        mz: (az + bz) / 2,
+        cm: distCm,
+        cls: distCm >= 90 ? "ok" : distCm >= 60 ? "warn" : "tight"
+      });
+    };
+
+    if (nearestLeft !== undefined) addSeg(nearestLeft, cz, box.min.x, cz);
+    if (nearestRight !== undefined) addSeg(box.max.x, cz, nearestRight, cz);
+    if (nearestTop !== undefined) addSeg(cx, nearestTop, cx, box.min.z);
+    if (nearestBottom !== undefined) addSeg(cx, box.max.z, cx, nearestBottom);
+
+    this.scene.add(g);
   }
 
   updateSelectionHelper() {
@@ -1305,6 +1434,7 @@ class Trivien3DApp {
     const helper = new THREE.BoxHelper(grp, col);
     this.selectionHelper = helper;
     this.scene.add(helper);
+    this.updateClearanceLines();
   }
 
   // ============================================================
@@ -1464,6 +1594,7 @@ class Trivien3DApp {
       grp.position.z = nextZ * fz;
       this.didMoveDrag = true;
       if (this.selectionHelper) this.selectionHelper.update();
+      this.updateClearanceLines();
     }
   }
 
@@ -1664,6 +1795,49 @@ class Trivien3DApp {
     return true;
   }
 
+  // 가장 가까운 벽면에 0cm 밀착 스냅 (CAD 정렬 유틸)
+  snapSelectedToNearestWall() {
+    if (!this.selectedId) return false;
+    const item = this.items.find((x) => x.id === this.selectedId);
+    const grp = this.itemMeshMap.get(this.selectedId);
+    if (!item || !grp || item.locked || item.structural) return false;
+
+    const box = new THREE.Box3().setFromObject(grp);
+    const halfX = (box.max.x - box.min.x) / 2;
+    const halfZ = (box.max.z - box.min.z) / 2;
+    const fz = this.options.flippedV ? -1 : 1;
+    const wallsX = ROOM_WALL_LINES_X.map((px) => this.wx(px));
+    const wallsZ = ROOM_WALL_LINES_Y.map((py) => this.wz(py));
+
+    let best = { dist: Infinity, axis: null, val: 0 };
+    for (const wx of wallsX) {
+      const dL = Math.abs(box.min.x - (wx + WALL_THICK / 2));
+      if (dL < best.dist) best = { dist: dL, axis: "x", val: wx + WALL_THICK / 2 + halfX };
+      const dR = Math.abs(box.max.x - (wx - WALL_THICK / 2));
+      if (dR < best.dist) best = { dist: dR, axis: "x", val: wx - WALL_THICK / 2 - halfX };
+    }
+    for (const wz of wallsZ) {
+      const dT = Math.abs(box.min.z - (wz + WALL_THICK / 2));
+      if (dT < best.dist) best = { dist: dT, axis: "z", val: (wz + WALL_THICK / 2 + halfZ) * fz };
+      const dB = Math.abs(box.max.z - (wz - WALL_THICK / 2));
+      if (dB < best.dist) best = { dist: dB, axis: "z", val: (wz - WALL_THICK / 2 - halfZ) * fz };
+    }
+
+    if (best.axis === "x") item.x = Number(best.val.toFixed(2));
+    else if (best.axis === "z") item.z = Number(best.val.toFixed(2));
+    else return false;
+
+    this.rebuildEditableItems();
+    this.emitChange(true);
+    return true;
+  }
+
+  captureSnapshotDataUrl() {
+    if (!this.renderer || !this.scene || !this.camera) return null;
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL("image/png");
+  }
+
   deleteSelected() {
     if (!this.selectedId) return false;
     return this.deleteItemById(this.selectedId);
@@ -1701,6 +1875,41 @@ class Trivien3DApp {
     this.selBadgeEl.className = "v3d-cad-badge sel";
     this.selBadgeEl.style.opacity = "0";
     this.labelLayer.appendChild(this.selBadgeEl);
+
+    // 4-direction CAD clearance badges
+    this.clearanceBadgeEls = [];
+    for (let i = 0; i < 4; i++) {
+      const cel = document.createElement("div");
+      cel.className = "v3d-clear-badge";
+      cel.style.opacity = "0";
+      this.labelLayer.appendChild(cel);
+      this.clearanceBadgeEls.push(cel);
+    }
+
+    // 1st-person minimap radar HUD
+    const radar = document.createElement("div");
+    radar.className = "v3d-fp-radar";
+    radar.style.display = "none";
+    radar.innerHTML = `
+      <svg viewBox="175 170 460 435" width="118" height="112">
+        <rect x="207" y="179" width="171" height="116" fill="#E8E1D5" stroke="#5A534B" stroke-width="4" />
+        <rect x="187" y="295" width="247" height="153" fill="#EFEAE2" stroke="#5A534B" stroke-width="4" />
+        <rect x="434" y="370" width="184" height="116" fill="#EFEAE2" stroke="#5A534B" stroke-width="4" />
+        <rect x="434" y="307" width="68" height="63" fill="#EFEAE2" stroke="#5A534B" stroke-width="4" />
+        <rect x="502" y="272" width="116" height="98" fill="#D4D2CE" stroke="#5A534B" stroke-width="4" />
+        <rect x="428" y="237" width="98" height="70" fill="#DDE6EB" stroke="#5A534B" stroke-width="4" />
+        <rect x="207" y="448" width="48" height="144" fill="#DCDAD6" stroke="#5A534B" stroke-width="4" />
+        <rect x="255" y="448" width="132" height="144" fill="#E8E1D5" stroke="#5A534B" stroke-width="4" />
+        <rect x="387" y="503" width="63" height="89" fill="#DDE6EB" stroke="#5A534B" stroke-width="4" />
+        <rect x="450" y="486" width="168" height="106" fill="#E8E1D5" stroke="#5A534B" stroke-width="4" />
+        <polygon id="v3dRadarCone" points="0,0 0,0 0,0" fill="rgba(37,99,235,0.28)" />
+        <circle id="v3dRadarDot" cx="350" cy="360" r="12" fill="#2563EB" stroke="#FFF" stroke-width="4" />
+      </svg>
+    `;
+    this.labelLayer.appendChild(radar);
+    this.fpRadarEl = radar;
+    this.fpRadarDot = radar.querySelector("#v3dRadarDot");
+    this.fpRadarCone = radar.querySelector("#v3dRadarCone");
   }
 
   projectToScreen(vx, vy, vz, w, h) {
@@ -1784,9 +1993,54 @@ class Trivien3DApp {
         this.selBadgeEl.style.opacity = "0";
       }
     }
+
+    // 4-direction CAD clearance badges
+    for (let i = 0; i < this.clearanceBadgeEls.length; i++) {
+      const el = this.clearanceBadgeEls[i];
+      const d = this.clearanceData[i];
+      if (!d || !this.options.editMode) {
+        el.style.opacity = "0";
+        continue;
+      }
+      const pt = this.projectToScreen(d.mx, d.my, d.mz, w, h);
+      if (!pt) {
+        el.style.opacity = "0";
+      } else {
+        el.className = `v3d-clear-badge ${d.cls}`;
+        el.textContent = `${d.cm}cm`;
+        el.style.opacity = "1";
+        el.style.transform = `translate(-50%, -50%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+      }
+    }
+
+    // 1st-person minimap radar dot & gaze cone
+    if (this.fpRadarEl) {
+      this.fpRadarEl.style.display = this.options.fpMode ? "block" : "none";
+      if (this.options.fpMode && this.fpRadarDot && this.fpRadarCone) {
+        const fz = this.options.flippedV ? -1 : 1;
+        const px = this.fpPos.x * SCALE + ORIGIN_X;
+        const py = (this.fpPos.z * fz) * SCALE + ORIGIN_Y;
+        const svgEl = this.fpRadarEl.querySelector("svg");
+        if (svgEl) svgEl.style.transform = this.options.flippedV ? "scaleY(-1)" : "none";
+        this.fpRadarDot.setAttribute("cx", px.toFixed(1));
+        this.fpRadarDot.setAttribute("cy", py.toFixed(1));
+        const coneLen = 78;
+        const spread = 0.52;
+        const a1 = this.fpYaw - spread;
+        const a2 = this.fpYaw + spread;
+        const x1 = px + -Math.sin(a1) * coneLen;
+        const y1 = py + -Math.cos(a1) * fz * coneLen;
+        const x2 = px + -Math.sin(a2) * coneLen;
+        const y2 = py + -Math.cos(a2) * fz * coneLen;
+        this.fpRadarCone.setAttribute("points", `${px.toFixed(1)},${py.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+      }
+    }
   }
 
   setPreset(presetKey) {
+    if (this.options.ortho2D) {
+      this.setOptions({ ortho2D: false });
+    }
     const preset = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.overview;
     this.options.activePreset = presetKey;
     const fz = this.options.flippedV ? -1 : 1;
@@ -1813,21 +2067,54 @@ class Trivien3DApp {
     const prevMeas = this.options.measureMode;
     const prevStruct = this.options.showStructural;
     const prevFP = this.options.fpMode;
+    const prevOrtho = this.options.ortho2D;
+    const prevLight = this.options.lighting;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
 
+    // 2D CAD 직교 투영 모드 전환 (왜곡 없는 평면 설계 뷰)
+    if (prevOrtho !== this.options.ortho2D) {
+      if (this.options.ortho2D) {
+        if (this.options.fpMode) this.options.fpMode = false;
+        this.camera = this.orthoCamera;
+        this.orthoCamera.position.set(0.1, 18, 0.01);
+        this.orthoCamera.zoom = 1.08;
+        this.orthoCamera.updateProjectionMatrix();
+        this.controls.object = this.orthoCamera;
+        this.controls.target.set(0.1, 0, 0);
+        this.controls.enableRotate = false;
+        this.controls.update();
+      } else {
+        this.camera = this.perspCamera;
+        this.controls.object = this.perspCamera;
+        this.controls.enableRotate = true;
+        this.controls.update();
+      }
+      this.resize();
+    }
+
+    if (prevLight !== this.options.lighting) {
+      this.applyLightingPreset(this.options.lighting);
+    }
+
     // 1인칭 사람 눈높이 모드 진입/해제 처리
     if (prevFP !== this.options.fpMode) {
       if (this.options.fpMode) {
-        this.prevOrbitPos.copy(this.camera.position);
+        if (this.options.ortho2D) {
+          this.options.ortho2D = false;
+          this.camera = this.perspCamera;
+          this.controls.object = this.perspCamera;
+          this.controls.enableRotate = true;
+        }
+        this.prevOrbitPos.copy(this.perspCamera.position);
         this.prevOrbitTarget.copy(this.controls.target);
         this.prevWallModeBeforeFP = prevWall;
         this.options.wallMode = "full";
         this.controls.enabled = false;
         this.animatingCamera = false;
-        this.camera.fov = 64;
-        this.camera.updateProjectionMatrix();
+        this.perspCamera.fov = 64;
+        this.perspCamera.updateProjectionMatrix();
         this.teleportFP("living");
         this.rebuildShell();
         this.rebuildEditableItems();
@@ -1837,9 +2124,9 @@ class Trivien3DApp {
         this.options.wallMode = this.prevWallModeBeforeFP || "cutaway";
         this.fpMove = { forward: false, back: false, left: false, right: false };
         this.controls.enabled = true;
-        this.camera.fov = 42;
-        this.camera.updateProjectionMatrix();
-        this.camera.position.copy(this.prevOrbitPos);
+        this.perspCamera.fov = 42;
+        this.perspCamera.updateProjectionMatrix();
+        this.perspCamera.position.copy(this.prevOrbitPos);
         this.controls.target.copy(this.prevOrbitTarget);
         this.controls.update();
         this.rebuildShell();
@@ -1871,12 +2158,21 @@ class Trivien3DApp {
   }
 
   resize() {
-    if (!this.container || !this.renderer || !this.camera) return;
+    if (!this.container || !this.renderer || !this.perspCamera) return;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (w < 40 || h < 40) return;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const aspect = w / h;
+    this.perspCamera.aspect = aspect;
+    this.perspCamera.updateProjectionMatrix();
+    if (this.orthoCamera) {
+      const frustum = 7.4;
+      this.orthoCamera.left = -frustum * aspect;
+      this.orthoCamera.right = frustum * aspect;
+      this.orthoCamera.top = frustum;
+      this.orthoCamera.bottom = -frustum;
+      this.orthoCamera.updateProjectionMatrix();
+    }
     this.renderer.setSize(w, h);
   }
 
@@ -1961,6 +2257,8 @@ window.Trivien3DViewer = {
   deleteSelected: () => instance.deleteSelected(),
   deleteItemById: (id) => instance.deleteItemById(id),
   clearMeasure: () => instance.clearMeasure(),
+  snapSelectedToNearestWall: () => instance.snapSelectedToNearestWall(),
+  captureSnapshotDataUrl: () => instance.captureSnapshotDataUrl(),
   teleportFP: (spotKey) => instance.teleportFP(spotKey),
   setFPMove: (dir, active) => instance.setFPMove(dir, active),
   setFPEyeHeight: (m) => instance.setFPEyeHeight(m),
