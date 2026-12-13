@@ -60,7 +60,7 @@ const ROOM_LABELS = [
   { id: "kitchen", text: "④ 주방·다이닝", px: 520, py: 425, y: 1.6 },
   { id: "north", text: "⑤ 북측방", px: 292, py: 235, y: 1.55 },
   { id: "master", text: "⑥ 안방", px: 320, py: 520, y: 1.6 },
-  { id: "room2", text: "⑦ 침실2 (드레스룸)", px: 534, py: 540, y: 1.6 },
+  { id: "room2", text: "⑦ 침실2 (확장방)", px: 534, py: 540, y: 1.6 },
   { id: "bath-main", text: "⑧ 공용욕실", px: 476, py: 272, y: 1.55 },
   { id: "bath-master", text: "⑨ 부부욕실", px: 418, py: 548, y: 1.5 },
   { id: "balcony", text: "⑩ 캣존·세탁", px: 231, py: 520, y: 1.5 },
@@ -293,6 +293,53 @@ class Trivien3DApp {
     }
   }
 
+  // Interior hinged door helper (renders wood door leaf ajar + subtle floor swing arc)
+  addHingedDoor(parent, hingePx, hingePy, widthPx, orientation, swingDir, wallH, matDoor) {
+    const fz = this.options.flippedV ? -1 : 1;
+    const doorH = Math.min(2.02, Math.max(1.05, wallH));
+    const len = widthPx / SCALE;
+    const hx = this.wx(hingePx);
+    const hz = this.wz(hingePy);
+
+    // orientation: "v" (door lies along Z wall when closed) or "h" (door lies along X wall when closed)
+    // swingDir: { dx, dy } in original pixel coords indicating hinge->latch (base) and open direction
+    const openAngle = 0.62; // ~35 deg ajar so entrance & direction are unmistakable
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, doorH, len), matDoor);
+    leaf.castShadow = true;
+
+    if (orientation === "v") {
+      // Hinge at (hx, hz), closed latch at hz + swingDir.along * fz * len, opens toward swingDir.intoX
+      const alongZ = swingDir.along * fz;
+      const intoX = swingDir.intoX;
+      const cx = hx + intoX * (len / 2) * Math.sin(openAngle);
+      const cz = hz + alongZ * (len / 2) * Math.cos(openAngle);
+      leaf.position.set(cx, doorH / 2, cz);
+      leaf.rotation.y = alongZ * intoX * openAngle;
+      parent.add(leaf);
+    } else {
+      // Horizontal wall: closed latch at hx + swingDir.along * len, opens toward swingDir.intoY * fz
+      const alongX = swingDir.along;
+      const intoZ = swingDir.intoY * fz;
+      const hLeaf = new THREE.Mesh(new THREE.BoxGeometry(len, doorH, 0.04), matDoor);
+      hLeaf.castShadow = true;
+      const cx = hx + alongX * (len / 2) * Math.cos(openAngle);
+      const cz = hz + intoZ * (len / 2) * Math.sin(openAngle);
+      hLeaf.position.set(cx, doorH / 2, cz);
+      hLeaf.rotation.y = -alongX * intoZ * openAngle;
+      parent.add(hLeaf);
+    }
+
+    // Subtle wooden door threshold line on floor so opening is crystal clear from above
+    const threshMat = new THREE.MeshBasicMaterial({ color: 0xb67b52, transparent: true, opacity: 0.45 });
+    if (orientation === "v") {
+      const alongZ = swingDir.along * fz;
+      this.addBox(parent, 0.09, 0.015, len, hx, 0.018, hz + (alongZ * len) / 2, threshMat, false, false);
+    } else {
+      const alongX = swingDir.along;
+      this.addBox(parent, len, 0.015, 0.09, hx + (alongX * len) / 2, 0.018, hz, threshMat, false, false);
+    }
+  }
+
   rebuildModel() {
     if (this.unitGroup) {
       this.scene.remove(this.unitGroup);
@@ -362,12 +409,15 @@ class Trivien3DApp {
     this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01); // ⑩ 안방 발코니 (127cm)
 
     // ============================================================
-    // 3. 주요 외벽 & 내력벽 + 창호
+    // 3. 주요 외벽 & 내력벽 + 창호 + 실측 출입구 문 (clean-orig-304.png 정확 반영)
     // ============================================================
-    // 북측방 외벽 & 창호
+    const matRoomDoor = new THREE.MeshStandardMaterial({ color: 0xebe4d8, roughness: 0.55 });
+
+    // 북측방 외벽 & 창호 + 우측 출입구 (x=378, y=258..291)
     this.addWindowWall(g, 207, 179, 378, 179, wallH);
     this.addWindowWall(g, 207, 179, 207, 295, wallH);
-    this.addWallSegment(g, 378, 179, 378, 295, wallH);
+    this.addWallSegment(g, 378, 179, 378, 258, wallH); // 북측방 문 상단 벽
+    this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor); // ⑤ 북측방 입구 문
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
     // 거실 좌측 파노라마 확장창
@@ -381,13 +431,16 @@ class Trivien3DApp {
     const col2 = this.rectBounds(354, 295, 371, 305);
     this.addBox(g, col2.w, wallH, col2.d, col2.cx, wallH / 2, col2.cz, matStoneWall);
 
-    // 안방 & 안방 발코니 외벽
+    // 안방 & 안방 발코니 외벽 + 안방 입구 (x=387, y=456..489) + 부부욕실 입구 (x=387, y=508..538)
     this.addWindowWall(g, 207, 448, 207, 592, wallH);
     this.addWallSegment(g, 207, 592, 618, 592, wallH);
     this.addWallSegment(g, 255, 448, 387, 448, wallH); // 거실↔안방 내력벽
     this.addWindowWall(g, 255, 448, 255, 592, wallH); // 안방↔발코니 분합창
-    this.addWallSegment(g, 387, 448, 387, 518, wallH); // 안방 우측벽 (하단 출입구/욕실 연결)
-    this.addWallSegment(g, 387, 556, 387, 592, wallH);
+    this.addWallSegment(g, 387, 448, 387, 456, wallH); // 안방 문 상단 짧은 벽
+    this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor); // ⑥ 안방 입구 문
+    this.addWallSegment(g, 387, 489, 387, 508, wallH); // 안방 문↔부부욕실 문 사이 기둥
+    this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // ⑨ 부부욕실 입구 문
+    this.addWallSegment(g, 387, 538, 387, 592, wallH);
 
     // 부부욕실 벽체
     this.addWallSegment(g, 387, 503, 450, 503, wallH);
@@ -405,11 +458,12 @@ class Trivien3DApp {
     const frontDoor = this.rectBounds(554, 270, 596, 275);
     this.addBox(g, frontDoor.w, Math.min(2.1, wallH), frontDoor.d, frontDoor.cx, Math.min(2.1, wallH) / 2, frontDoor.cz, matDarkMetal);
 
-    // 공용욕실 벽체
+    // 공용욕실 벽체 + 출입구 (x=428, y=272..302)
     this.addWallSegment(g, 428, 237, 526, 237, wallH);
     this.addWallSegment(g, 526, 237, 526, 307, wallH);
-    this.addWallSegment(g, 428, 237, 428, 260, wallH); // 공용욕실 문 상단
-    this.addWallSegment(g, 428, 295, 428, 307, wallH);
+    this.addWallSegment(g, 428, 237, 428, 272, wallH); // 공용욕실 문 상단
+    this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // ⑧ 공용욕실 입구 문
+    this.addWallSegment(g, 428, 302, 428, 307, wallH);
     this.addWallSegment(g, 428, 307, 502, 307, wallH); // 복도 상단벽
 
     // 복도↔주방 경계벽 (거울 벽면!)
@@ -545,11 +599,11 @@ class Trivien3DApp {
     const sinkBase = this.rectBounds(440, 374, 562, 398);
     this.addBox(g, sinkBase.w, 0.84, sinkBase.d, sinkBase.cx, 0.42, sinkBase.cz, matOak);
     this.addBox(g, sinkBase.w + 0.02, 0.04, sinkBase.d + 0.02, sinkBase.cx, 0.86, sinkBase.cz, matCeramic);
-    // 싱크볼 & 인덕션
-    const bowl = this.rectBounds(464, 378, 492, 394);
-    this.addBox(g, bowl.w, 0.02, bowl.d, bowl.cx, 0.885, bowl.cz, matDarkMetal);
-    const ind = this.rectBounds(524, 378, 548, 394);
+    // 인덕션(좌측·원본 배관 위치) & 언더싱크볼(우측)
+    const ind = this.rectBounds(468, 378, 496, 394);
     this.addBox(g, ind.w, 0.02, ind.d, ind.cx, 0.885, ind.cz, tvMat);
+    const bowl = this.rectBounds(518, 378, 548, 394);
+    this.addBox(g, bowl.w, 0.02, bowl.d, bowl.cx, 0.885, bowl.cz, matDarkMetal);
 
     // 확장 베란다 냉장고 (매트 아이보리 빌트인) + 보일러실 히든 도어
     const fridge = this.rectBounds(570, 374, 612, 404);
@@ -579,11 +633,12 @@ class Trivien3DApp {
     const partWall = this.rectBounds(486, 482, 616, 506);
     const partH = Math.min(1.95, Math.max(1.25, wallH));
     this.addBox(g, partWall.w, partH, partWall.d, partWall.cx, partH / 2, partWall.cz, matIvoryCab);
-    // 침실2 출입구 도어 프레임 (좌측 x=450..486)
-    this.addWallSegment(g, 450, 486, 456, 486, wallH);
+    // ⑦ 침실2 출입구 도어 (좌측 x=454..484, 안쪽으로 열림)
+    this.addWallSegment(g, 450, 486, 454, 486, wallH);
+    this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor);
 
     // ============================================================
-    // 8. ⑥ 안방 (퀸 침대 + 하단 붙박이장 재설치) & ⑦ 침실2 드레스룸
+    // 8. ⑥ 안방 (퀸 침대 + 하단 붙박이장 재설치) & ⑦ 침실2 (확장방 · 드레스룸 아님)
     // ============================================================
     // 안방 퀸 침대
     const fz = this.options.flippedV ? -1 : 1;
@@ -599,25 +654,18 @@ class Trivien3DApp {
     const masterWard = this.rectBounds(260, 568, 382, 588);
     this.addBox(g, masterWard.w, Math.min(1.95, wallH), masterWard.d, masterWard.cx, Math.min(1.95, wallH) / 2, masterWard.cz, matIvoryCab);
 
-    // 침실2 드레스룸 시스템 행거 (우측 & 하단)
-    const dressR = this.rectBounds(596, 512, 614, 586);
-    this.addBox(g, dressR.w, Math.min(1.75, wallH), dressR.d, dressR.cx, Math.min(1.75, wallH) / 2, dressR.cz, matOak);
-    const dressB = this.rectBounds(464, 570, 594, 588);
-    this.addBox(g, dressB.w, Math.min(1.75, wallH), dressB.d, dressB.cx, Math.min(1.75, wallH) / 2, dressB.cz, matOak);
-
     // ============================================================
-    // 9. ⑧ 공용욕실 (욕조 X, 좌식/입식 샤워 벤치 + 하프 파티션) & ⑨ 부부욕실
+    // 9. ⑧ 공용욕실 (원본 도면 배관 정확 반영: 좌상 변기 · 중상 세면대 · 우측 샤워벤치) & ⑨ 부부욕실
     // ============================================================
-    // 공용욕실: 조적 하프 파티션 (x=472) + 좌식 샤워 벤치 (x=496..522)
-    const halfPart = this.rectBounds(470, 240, 474, 286);
-    this.addBox(g, halfPart.w, Math.min(1.15, wallH), halfPart.d, halfPart.cx, Math.min(1.15, wallH) / 2, halfPart.cz, matStoneWall);
-    const showerBench = this.rectBounds(498, 242, 522, 284);
-    this.addBox(g, showerBench.w, 0.43, showerBench.d, showerBench.cx, 0.215, showerBench.cz, matStoneWall);
-    // 세면대 & 투피스 양변기
-    const mainSink = this.rectBounds(444, 240, 466, 258);
-    this.addBox(g, mainSink.w, 0.78, mainSink.d, mainSink.cx, 0.39, mainSink.cz, matCeramic);
-    const mainToilet = this.rectBounds(432, 272, 448, 296);
+    // 공용욕실: 투피스 양변기(좌상) + 언더볼 세면대(중상) + 조적 하프파티션 + 좌식/입식 샤워 벤치(우측)
+    const mainToilet = this.rectBounds(436, 240, 454, 260);
     this.addBox(g, mainToilet.w, 0.42, mainToilet.d, mainToilet.cx, 0.21, mainToilet.cz, matCeramic);
+    const mainSink = this.rectBounds(462, 240, 486, 258);
+    this.addBox(g, mainSink.w, 0.78, mainSink.d, mainSink.cx, 0.39, mainSink.cz, matCeramic);
+    const halfPart = this.rectBounds(490, 240, 494, 286);
+    this.addBox(g, halfPart.w, Math.min(1.15, wallH), halfPart.d, halfPart.cx, Math.min(1.15, wallH) / 2, halfPart.cz, matStoneWall);
+    const showerBench = this.rectBounds(502, 242, 523, 286);
+    this.addBox(g, showerBench.w, 0.43, showerBench.d, showerBench.cx, 0.215, showerBench.cz, matStoneWall);
 
     // 부부욕실: 작은 세면대 + 샤워 가능 동선 + 양변기
     const subSink = this.rectBounds(424, 508, 444, 524);
@@ -737,6 +785,19 @@ class Trivien3DApp {
     }
   }
 
+  setCameraRaw(pos, target, fov = 42) {
+    this.animatingCamera = false;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.position.set(pos[0], pos[1], pos[2]);
+    this.controls.target.set(target[0], target[1], target[2]);
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL("image/png");
+  }
+
   resize() {
     if (!this.container || !this.renderer || !this.camera) return;
     const w = this.container.clientWidth;
@@ -771,5 +832,6 @@ window.Trivien3DViewer = {
   resize: () => instance.resize(),
   setPreset: (k) => instance.setPreset(k),
   setOptions: (opts) => instance.setOptions(opts),
+  setCameraRaw: (pos, target, fov) => instance.setCameraRaw(pos, target, fov),
   getOptions: () => ({ ...instance.options })
 };

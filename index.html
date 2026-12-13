@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
   <script type="importmap">
   {
     "imports": {
@@ -157,6 +157,45 @@
 
         <!-- 현재 선택 옵션 요약 가이드 -->
         <div id="v3dOptionNote" class="v3d-option-note"></div>
+      </div>
+
+      <!-- 304호 3D 실사 투시도 (3D 모델 시점 고정 렌더링) -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🖼️ 304호 3D 실사 투시도 (실측 배치 고정)</h2>
+          <span style="font-size:12px;color:var(--text-muted);">사진 탭 → 확대</span>
+        </div>
+        <p class="section-desc">위 304호 3D 모델의 실제 카메라 시점·벽체·창문·출입문·배관 방향을 그대로 고정해 렌더링한 투시도입니다.</p>
+        <div class="render-gallery">
+          <figure class="render-card">
+            <img src="assets/render-3d-isometric.jpg?v=23" alt="304호 전체 3D 조감도 (상하반전 기준)" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>① 전체 3D 조감도 (상하반전 기준)</strong>
+              <span>위: 발코니(투인원·리터로봇4)·안방·부부욕실·침실2(비움+수납가벽) / 아래: 북측방·공용욕실·그레이 전실</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-living.jpg?v=23" alt="304호 거실 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>② 거실 (복도→확장창 시점 · 실링팬 X)</strong>
+              <span>좌: 안방벽 TV 반매립·게임기 수납장·터닝도어 캣도어 / 우: 북측벽 2개 돌출 기둥·소파 / 곡선 우물천장</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-kitchen.jpg?v=23" alt="304호 주방 다이닝 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>③ 주방·다이닝 (거실→확장창 시점)</strong>
+              <span>좌: 인덕션(앞)·언더싱크볼(안쪽)·확장부 빌트인 냉장고 / 우: 침실2 입구·수납 겸용 가벽·원형 식탁</span>
+            </figcaption>
+          </figure>
+          <figure class="render-card">
+            <img src="assets/render-3d-bath.jpg?v=23" alt="304호 공용욕실 3D 투시도" data-lightbox="1" loading="lazy" />
+            <figcaption>
+              <strong>④ 공용욕실 (출입문→샤워존 시점 · 욕조 X)</strong>
+              <span>좌: 변기·언더볼 세면대·우드 슬라이드장 / 중: 조적 하프파티션 / 우: 좌식·입식 겸용 조적 샤워 벤치</span>
+            </figcaption>
+          </figure>
+        </div>
       </div>
 
       <!-- 오늘의집 25평 레퍼런스 & 3D 인테리어 바로가기 -->
@@ -449,9 +488,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=22"></script>
-  <script src="data-defaults.js?v=22"></script>
-  <script type="module" src="viewer3d.js?v=22"></script>
-  <script src="app.js?v=22"></script>
+  <script src="firebase-config.js?v=23"></script>
+  <script src="data-defaults.js?v=23"></script>
+  <script type="module" src="viewer3d.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
