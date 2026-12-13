@@ -2063,6 +2063,7 @@
       const btn = $("#v3dFullscreenBtn");
       if (!stage) return;
       stage.classList.toggle("pure-fullscreen", !!on);
+      document.body.classList.toggle("v3d-pure-fs", !!on);
       if (hud) hud.style.display = on ? "flex" : "none";
       if (btn) btn.textContent = on ? "✕ 전체화면 닫기" : "⛶ 입체 전체화면";
       document.body.style.overflow = on ? "hidden" : "";
@@ -2091,7 +2092,12 @@
       $(`#v3dLightSeg [data-light="${target}"]`)?.click();
       $("#v3dFsNightBtn")?.classList.toggle("active", target === "night");
     });
+    $("#v3dFsListBtn")?.addEventListener("click", () => {
+      $("#v3dListToggleBtn")?.click();
+      $("#v3dFsListBtn")?.classList.toggle("active", v3dShowObjList);
+    });
     $("#v3dFsUndoBtn")?.addEventListener("click", () => $("#v3dUndoBtn")?.click());
+    $("#v3dFsSaveBtn")?.addEventListener("click", () => $("#v3dSaveSnapBtn")?.click());
     $("#v3dFsCapBtn")?.addEventListener("click", () => $("#v3dCaptureBtn")?.click());
     $("#v3dFsWalkSub")?.addEventListener("click", (e) => {
       const eyeBtn = e.target.closest("[data-fs-eye]");
