@@ -446,31 +446,17 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
   } else {
     items.push(
       {
-        id: "it-tv",
-        label: "65인치 TV (기둥사이 반매립)",
-        kind: "tv",
-        x: pxToX(304),
-        z: pyToZ(303),
-        w: 1.5,
-        d: 0.08,
-        h: 0.85,
-        y: 0.5,
-        rotY: 180,
-        color: "#262523",
-        finish: "gloss"
-      },
-      {
-        id: "it-tv-recess",
-        label: "기둥사이 하부 매립선반",
-        kind: "box",
-        x: pxToX(303),
-        z: pyToZ(304),
-        w: 2.45,
-        d: 0.24,
-        h: 0.28,
-        y: 0.14,
+        id: "it-tv-recess-wall",
+        label: "기둥사이 TV 반매립 월·히든수납 (PS5·셋탑)",
+        kind: "tv_recess_wall",
+        x: pxToX(302.5),
+        z: pyToZ(303.5),
+        w: 2.52,
+        d: 0.32,
+        h: 2.28,
+        y: 0,
         rotY: 0,
-        color: "#F4EFE7",
+        color: "#EAE2D6",
         finish: "matte"
       },
       {
@@ -2591,6 +2577,142 @@ class Trivien3DApp {
       }
       case "tv": {
         this.addBox(grp, w, h, Math.max(0.04, d), 0, h / 2, 0, matMain);
+        break;
+      }
+      case "tv_recess_wall": {
+        // 양기둥 사이 풀플러시 TV 반매립 아트월 + 하부/좌우 히든 푸시도어 수납장 (셋탑·공유기·PS5·스위치 수납!)
+        const effH = Math.min(h, Math.max(1.25, this.getWallHeight()));
+        const isOpen = this.furnitureOpenMap.has(item.id) ? this.furnitureOpenMap.get(item.id) : !!this.options.furnDoorsOpen;
+        const sign = fz; // 북측 기둥벽 → 거실(+py = +fz) 정면!
+        const t = 0.025;
+        const doorT = 0.022;
+        const innerMat = new THREE.MeshStandardMaterial({ color: 0xddd3c4, roughness: 0.82 });
+        const nicheMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.72 });
+        const tvScreenMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.18, metalness: 0.3 });
+        const seamMat = new THREE.MeshStandardMaterial({ color: 0x9c9286, roughness: 0.65 });
+        const psWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+        const ledGreenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+        const ledBlueMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+        const ledRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+        const lowerH = Math.min(0.64, effH * 0.42);
+        const tvBottom = lowerH + 0.02;
+        const tvBoxH = Math.min(0.96, Math.max(0.45, effH - tvBottom - 0.14));
+        const tvTop = tvBottom + tvBoxH;
+        const tvBoxW = Math.min(1.62, w * 0.66);
+        const sideW = Math.max(0.18, (w - tvBoxW) / 2);
+
+        const bodyD = Math.max(0.16, d - doorT);
+        const bodyZ = -sign * (doorT / 2);
+        const frontDoorZ = sign * (d / 2 - doorT / 2);
+        const panels = [];
+
+        // 1) 전체 후면 백패널 + 좌/우/바닥 외곽 프레임
+        this.addBox(grp, w, effH, t, 0, effH / 2, bodyZ - sign * (bodyD / 2 - t / 2), matMain);
+        this.addBox(grp, t, effH, bodyD, -w / 2 + t / 2, effH / 2, bodyZ, matMain);
+        this.addBox(grp, t, effH, bodyD, w / 2 - t / 2, effH / 2, bodyZ, matMain);
+        this.addBox(grp, w, t, bodyD, 0, t / 2, bodyZ, matMain);
+        // 하부↔TV 경계 선반 & TV 상단 아트월 일체형 패널
+        this.addBox(grp, w, t, bodyD, 0, lowerH, bodyZ, innerMat);
+        if (effH - tvTop > 0.06) {
+          const topH = effH - tvTop;
+          this.addBox(grp, w, topH, d, 0, tvTop + topH / 2, 0, matMain);
+          // 웜스톤 세로 음각 라인 포인트 (레퍼런스 감성)
+          [-w * 0.34, 0, w * 0.34].forEach((lx) => {
+            this.addBox(grp, 0.008, topH - 0.02, 0.008, lx, tvTop + topH / 2, sign * (d / 2 + 0.003), seamMat, false, false);
+          });
+        }
+
+        // 2) 중앙 반매립 TV 니치 박스 + 65인치 TV (벽면과 깔끔하게 반매립!) + 은은한 간접조명
+        const nicheBackZ = sign * (d / 2 - 0.13);
+        this.addBox(grp, tvBoxW, tvBoxH, 0.025, 0, tvBottom + tvBoxH / 2, nicheBackZ, nicheMat, false, true);
+        // 니치 좌/우/상/하 테두리
+        this.addBox(grp, 0.022, tvBoxH, 0.14, -tvBoxW / 2 + 0.011, tvBottom + tvBoxH / 2, sign * (d / 2 - 0.07), innerMat, false, false);
+        this.addBox(grp, 0.022, tvBoxH, 0.14, tvBoxW / 2 - 0.011, tvBottom + tvBoxH / 2, sign * (d / 2 - 0.07), innerMat, false, false);
+        // 65인치 TV 본체 (반매립 상태: 앞면이 아트월과 일자!)
+        const screenW = Math.max(0.6, tvBoxW - 0.12);
+        const screenH = Math.max(0.35, tvBoxH - 0.1);
+        this.addBox(grp, screenW, screenH, 0.055, 0, tvBottom + tvBoxH / 2, sign * (d / 2 - 0.045), tvScreenMat);
+        // TV 뒤 은은한 간접등 라인
+        this.addBox(grp, screenW * 0.88, 0.018, 0.018, 0, tvBottom + tvBoxH - 0.03, nicheBackZ + sign * 0.02, matGlow, false, false);
+
+        // 3) 하부 반매립 히든 수납장 내부 (선반 + 셋탑박스 + 공유기 + 닌텐도 스위치 + PS5!)
+        this.addBox(grp, w - t * 2, 0.018, bodyD - t * 2, 0, lowerH * 0.48, bodyZ, innerMat, false, false);
+        // 중앙 세로 칸막이
+        this.addBox(grp, 0.02, lowerH, bodyD - t, 0, lowerH / 2, bodyZ, innerMat, false, false);
+        // 내부 기기 디테일 (문 열면 셋탑·공유기·스위치·PS5가 쏙 들어가 있는 모습!)
+        // - 셋탑박스 (좌측 상단)
+        this.addBox(grp, 0.24, 0.045, 0.18, -w * 0.34, lowerH * 0.54, bodyZ, matDark, false, false);
+        this.addBox(grp, 0.025, 0.01, 0.01, -w * 0.34 + 0.08, lowerH * 0.54, bodyZ + sign * 0.095, ledGreenMat, false, false);
+        // - Wi-Fi 공유기 (좌측 중앙)
+        this.addBox(grp, 0.22, 0.05, 0.14, -w * 0.12, lowerH * 0.54, bodyZ, psWhiteMat, false, false);
+        this.addBox(grp, 0.01, 0.13, 0.01, -w * 0.12 - 0.07, lowerH * 0.62, bodyZ - sign * 0.04, matDark, false, false);
+        this.addBox(grp, 0.01, 0.13, 0.01, -w * 0.12 + 0.07, lowerH * 0.62, bodyZ - sign * 0.04, matDark, false, false);
+        // - 닌텐도 스위치 독 (우측 중앙)
+        this.addBox(grp, 0.22, 0.11, 0.06, w * 0.14, lowerH * 0.58, bodyZ, matDark, false, false);
+        this.addBox(grp, 0.032, 0.1, 0.022, w * 0.14 - 0.11, lowerH * 0.58, bodyZ, ledBlueMat, false, false);
+        this.addBox(grp, 0.032, 0.1, 0.022, w * 0.14 + 0.11, lowerH * 0.58, bodyZ, ledRedMat, false, false);
+        // - PS5 게임기 (우측 하부 가로 배치 + 측면 수납칸)
+        this.addBox(grp, 0.38, 0.1, 0.22, w * 0.3, lowerH * 0.18, bodyZ, psWhiteMat, false, false);
+        this.addBox(grp, 0.35, 0.055, 0.23, w * 0.3, lowerH * 0.18, bodyZ, matDark, false, false);
+
+        // 하부 4짝 손잡이 없는 히든 푸시도어 (닫으면 깔끔한 플러시 벽면, 열면 92° 개방!)
+        const lowCount = 4;
+        const lowSlotW = w / lowCount;
+        for (let i = 0; i < lowCount; i++) {
+          const isRightHinge = i % 2 === 1;
+          const leftEdge = -w / 2 + i * lowSlotW;
+          const pw = lowSlotW - 0.008;
+          const pivot = new THREE.Group();
+          pivot.position.set(isRightHinge ? leftEdge + lowSlotW - 0.004 : leftEdge + 0.004, lowerH / 2, frontDoorZ);
+          const leafOffX = isRightHinge ? -pw / 2 : pw / 2;
+          this.addBox(pivot, pw, lowerH - 0.012, doorT, leafOffX, 0, 0, matMain);
+          // 초슬림 히든 섀도우 갭 라인 (손잡이 없이 푸시 오픈!)
+          this.addBox(pivot, pw, 0.006, 0.004, leafOffX, lowerH / 2 - 0.008, sign * (doorT / 2 + 0.002), seamMat, false, false);
+          const openRotY = (isRightHinge ? 1 : -1) * sign * 1.6;
+          pivot.rotation.y = isOpen ? openRotY : 0;
+          grp.add(pivot);
+          panels.push({ pivot, openRotY });
+        }
+
+        // 4) TV 좌·우 반매립 틈새 세로 히든 수납장 (2짝 푸시도어 → 바깥쪽 힌지로 TV 간섭 ZERO!)
+        if (sideW >= 0.24 && tvBoxH >= 0.5) {
+          [-1, 1].forEach((side) => {
+            const scx = side * (tvBoxW / 2 + sideW / 2);
+            // 내부 세로 선반 2단
+            [0.34, 0.68].forEach((ry) => {
+              this.addBox(grp, sideW - 0.04, 0.018, bodyD - 0.04, scx, tvBottom + tvBoxH * ry, bodyZ, innerMat, false, false);
+            });
+            // 좌측칸에 세로형 PS5/NAS/멀티탭 보관 연출
+            if (side === -1) {
+              this.addBox(grp, 0.1, 0.34, 0.2, scx, tvBottom + 0.18, bodyZ, psWhiteMat, false, false);
+              this.addBox(grp, 0.055, 0.32, 0.21, scx, tvBottom + 0.18, bodyZ, matDark, false, false);
+            }
+            const isRightHinge = side === 1;
+            const pw = sideW - 0.01;
+            const pivot = new THREE.Group();
+            const hingeX = side === -1 ? -w / 2 + 0.005 : w / 2 - 0.005;
+            pivot.position.set(hingeX, tvBottom + tvBoxH / 2, frontDoorZ);
+            const leafOffX = isRightHinge ? -pw / 2 : pw / 2;
+            this.addBox(pivot, pw, tvBoxH - 0.01, doorT, leafOffX, 0, 0, matMain);
+            const openRotY = (isRightHinge ? 1 : -1) * sign * 1.6;
+            pivot.rotation.y = isOpen ? openRotY : 0;
+            grp.add(pivot);
+            panels.push({ pivot, openRotY });
+          });
+        }
+
+        grp.traverse((o) => {
+          o.userData.furnDoorId = item.id;
+        });
+        this.furnitureDoorControllers.push({
+          id: item.id,
+          name: item.label || "TV 반매립 히든수납",
+          isOpen,
+          progress: isOpen ? 1 : 0,
+          panels,
+          drawers: []
+        });
         break;
       }
       case "floating_cab": {
