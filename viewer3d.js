@@ -723,7 +723,7 @@ class Trivien3DApp {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#F3EFE8");
 
-    this.perspCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 280);
+    this.perspCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 380);
     this.perspCamera.position.set(...CAMERA_PRESETS.overview.pos);
 
     const aspect = w / h;
@@ -978,28 +978,21 @@ class Trivien3DApp {
     const g = new THREE.Group();
     this.sunVisualGroup = g;
 
-    // 1) 하늘 위 빛나는 태양 구슬 (멀리 배치해 1인칭 창밖에서도 실제 해가 보임!)
-    if (!isNight) {
-      const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(2.8, 20, 16),
-        new THREE.MeshBasicMaterial({ color: sunHex })
-      );
-      orb.position.set(sx, Math.max(4, sy), sz);
-      g.add(orb);
+    const extOn = !!this.options.showExterior;
+    // 바깥 전망 ON일 때는 주변 아파트 동(32~68m)보다 훨씬 먼 하늘(반지름 96m)에 태양 궤적 아크와 태양을 배치!
+    // → 실제로 태양이 212동·211동 뒤로 숨었다가 정문 트임 사이로 나오는 모습이 완벽하게 보임!
+    const arcR = extOn ? 96 : 11.2;
+    const cur = computeChangwonSun(this.options.sunHour ?? 14.5, this.options.sunSeason || "spring");
+    const cd = this.compassToWorldDir(cur.azDeg);
+    const chr = Math.cos(Math.max(0.02, cur.altRad)) * arcR;
+    const px = cd.x * chr;
+    const py = Math.max(extOn ? 3.0 : 0.8, Math.sin(Math.max(0.02, cur.altRad)) * arcR);
+    const pz = cd.z * chr;
 
-      const halo = new THREE.Mesh(
-        new THREE.SphereGeometry(4.8, 18, 14),
-        new THREE.MeshBasicMaterial({ color: sunHex, transparent: true, opacity: 0.24 })
-      );
-      halo.position.copy(orb.position);
-      g.add(halo);
-    }
-
-    // 2) 조감도에서 한눈에 보이는 오늘의 태양 궤적 아크 + 현재 해 마커 (1인칭에서는 시야 방해 없게 숨김)
+    // 1) 조감도에서 하늘 멀리(인접 아파트 동 뒤편!) 그려지는 오늘의 태양 궤적 아크
     if (!this.options.fpMode) {
       const arcPts = [];
-      const arcR = 11.2;
-      for (let h = 5.5; h <= 19.5; h += 0.35) {
+      for (let h = 5.5; h <= 19.5; h += 0.3) {
         const s = computeChangwonSun(h, this.options.sunSeason || "spring");
         if (s.altDeg <= 0) continue;
         const d = this.compassToWorldDir(s.azDeg);
@@ -1009,32 +1002,36 @@ class Trivien3DApp {
       if (arcPts.length >= 2) {
         const arcCurve = new THREE.CatmullRomCurve3(arcPts);
         const arcTube = new THREE.Mesh(
-          new THREE.TubeGeometry(arcCurve, 40, 0.055, 6, false),
-          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.72 })
+          new THREE.TubeGeometry(arcCurve, 48, extOn ? 0.36 : 0.055, 6, false),
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: extOn ? 0.65 : 0.72, fog: false })
         );
         g.add(arcTube);
       }
+    }
 
-      // 현재 시각 태양 위치 인디케이터 (아크 위 황금 구슬 + 채광 방향선)
-      if (!isNight) {
-        const cur = computeChangwonSun(this.options.sunHour ?? 14.5, this.options.sunSeason || "spring");
-        const cd = this.compassToWorldDir(cur.azDeg);
-        const chr = Math.cos(cur.altRad) * arcR;
-        const px = cd.x * chr;
-        const py = Math.sin(cur.altRad) * arcR;
-        const pz = cd.z * chr;
-        const marker = new THREE.Mesh(
-          new THREE.SphereGeometry(0.55, 16, 12),
-          new THREE.MeshBasicMaterial({ color: 0xffb703 })
-        );
-        marker.position.set(px, py, pz);
-        g.add(marker);
+    // 2) 단일 태양 구슬 + 후광 + 304호 방향 채광선 (아크와 정확히 일치, 중복 태양 제거!)
+    if (!isNight) {
+      const sunRad = extOn ? 3.2 : 0.55;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(sunRad, 20, 16),
+        new THREE.MeshBasicMaterial({ color: extOn ? sunHex : 0xffb703, fog: false })
+      );
+      orb.position.set(px, py, pz);
+      g.add(orb);
 
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(sunRad * 1.75, 18, 14),
+        new THREE.MeshBasicMaterial({ color: sunHex, transparent: true, opacity: 0.26, fog: false })
+      );
+      halo.position.copy(orb.position);
+      g.add(halo);
+
+      if (!this.options.fpMode) {
         const rayGeo = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(px, py, pz),
-          new THREE.Vector3(0, 0.2, 0)
+          new THREE.Vector3(0, 0.4, 0)
         ]);
-        g.add(new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.48 })));
+        g.add(new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.42, fog: false })));
       }
     }
 
