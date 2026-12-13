@@ -2462,28 +2462,20 @@ class Trivien3DApp {
     this.addWallSegment(g, 428, 302, 428, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addWallSegment(g, 428, 307, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
 
-    // 복도↔주방 경계벽 + 레퍼런스(ref-hallway-overall.jpg) 대형 프레임리스 타원 거울 & 간접 백라이트!
+    // 복도↔주방 경계벽 + 레퍼런스(ref-hallway-mirror.jpg) 길쭉한 풀하이트 프레임리스 전신거울 (폭 70cm × 바닥~천장)!
     this.addWallSegment(g, 434, 370, 618, 370, wallH);
-    const mirrorB = this.rectBounds(450, 364, 490, 367);
-    const mirrorH = Math.min(1.58, wallH * 0.82);
-    const mirrorW = Math.min(0.68, mirrorB.w * 0.74);
-    const mirrorY = Math.min(0.28 + mirrorH / 2, wallH - mirrorH / 2 - 0.06);
-    const mirrorRimMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.35, metalness: 0.6 });
-    const ovalRim = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2 + 0.016, mirrorW / 2 + 0.016, 0.024, 32), mirrorRimMat);
-    ovalRim.rotation.x = Math.PI / 2;
-    ovalRim.scale.set(1, 1, mirrorH / mirrorW);
-    ovalRim.position.set(mirrorB.cx, mirrorY, mirrorB.cz);
-    g.add(ovalRim);
-    const ovalGlass = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2, mirrorW / 2, 0.028, 32), matMirror);
-    ovalGlass.rotation.x = Math.PI / 2;
-    ovalGlass.scale.set(1, 1, mirrorH / mirrorW);
-    ovalGlass.position.set(mirrorB.cx, mirrorY, mirrorB.cz);
-    g.add(ovalGlass);
-    const ovalGlow = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2 + 0.04, mirrorW / 2 + 0.04, 0.01, 28), matGlow);
-    ovalGlow.rotation.x = Math.PI / 2;
-    ovalGlow.scale.set(1, 1, mirrorH / mirrorW);
-    ovalGlow.position.set(mirrorB.cx, mirrorY, mirrorB.cz + (this.options.flippedV ? -0.015 : 0.015));
-    g.add(ovalGlow);
+    const mirrorB = this.rectBounds(458, 366.2, 486, 367.6);
+    const mirrorW = mirrorB.w; // 70cm
+    const mirrorH = Math.max(0.4, wallH - 0.04); // 바닥(2cm)~천장(2cm) 길쭉한 풀하이트!
+    const mirrorY = 0.02 + mirrorH / 2;
+    const mirrorZ = mirrorB.cz;
+    const mirrorZOff = this.options.flippedV ? -1 : 1;
+    const mirrorTrimMat = new THREE.MeshStandardMaterial({ color: 0xc8c0b4, roughness: 0.3, metalness: 0.55 });
+    // 초슬림 매립 알루미늄 헤어라인 프레임 + 풀하이트 거울 유리 + 양측 은은한 세로 간접 라인
+    this.addBox(g, mirrorW + 0.016, mirrorH + 0.012, 0.016, mirrorB.cx, mirrorY, mirrorZ + mirrorZOff * 0.004, mirrorTrimMat, false, false);
+    this.addBox(g, mirrorW, mirrorH, 0.02, mirrorB.cx, mirrorY, mirrorZ, matMirror, false, false);
+    this.addBox(g, 0.012, mirrorH - 0.06, 0.008, mirrorB.cx - mirrorW / 2 - 0.012, mirrorY, mirrorZ + mirrorZOff * 0.008, matGlow, false, false);
+    this.addBox(g, 0.012, mirrorH - 0.06, 0.008, mirrorB.cx + mirrorW / 2 + 0.012, mirrorY, mirrorZ + mirrorZOff * 0.008, matGlow, false, false);
 
     // 거실 코지 부클레 러그 (거실 소파·테이블 존을 따뜻하게 잡아주는 패브릭 러그!)
     const rugTex = this.getScaledTex("fabricWeave", 5, 4);
