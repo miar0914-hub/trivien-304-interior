@@ -2909,9 +2909,9 @@
           <label class="field-label">시작 구성 선택</label>
           <select id="ndBase" class="select">
             <option value="clone">현재 가안 그대로 복사해서 시작</option>
-            <option value="A">304호 기본 A안 (안방벽 TV + 주방 확장)</option>
-            <option value="B">304호 기본 B안 (기둥사이 TV + 주방 확장)</option>
-            <option value="C">304호 기본 C안 (주방 베란다 유지 + RF85 뚱냉)</option>
+            <option value="B">★ 메인 · 기둥사이 TV 반매립 (주방 확장)</option>
+            <option value="C">C안 · 기둥사이 TV 반매립 (주방 베란다 유지 · RF85)</option>
+            <option value="A">비교안 · 안방벽 TV (주방 확장)</option>
             <option value="empty">빈 집 (고정 벽체만 두고 직접 배치)</option>
           </select>
         </div>
@@ -3152,8 +3152,9 @@
         <div class="field-row">
           <label class="field-label">1) 불러올 초기 304호 기준안</label>
           <select id="rsPresetType" class="select">
-            <option value="A" ${(draft.baseTemplate || "A") === "A" ? "selected" : ""}>초기 A안 · 안방벽 TV 반매립 + 패브릭 슬라이드 중문</option>
-            <option value="B" ${draft.baseTemplate === "B" ? "selected" : ""}>초기 B안 · 북측벽 기둥사이 TV + 패브릭 슬라이드 중문</option>
+            <option value="B" ${(draft.baseTemplate || "B") === "B" ? "selected" : ""}>★ 메인 · 북측 양기둥 사이 TV 반매립 (주방 확장)</option>
+            <option value="C" ${draft.baseTemplate === "C" ? "selected" : ""}>C안 · 양기둥 사이 TV 반매립 (주방 베란다 유지 · RF85)</option>
+            <option value="A" ${draft.baseTemplate === "A" ? "selected" : ""}>비교안 · 안방벽 TV 반매립 (주방 확장)</option>
           </select>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">

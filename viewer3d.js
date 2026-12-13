@@ -151,7 +151,7 @@ function snapVal(v, step = 0.05) {
   return Number((Math.round(v / step) * step).toFixed(2));
 }
 
-function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
+function createDefaultItems(livingLayout = "B", middleDoor = "sliding") {
   const items = [
     // 전실 & 복도
     {
@@ -398,7 +398,7 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
     }
   ];
 
-  if (livingLayout === "A" || livingLayout === "C") {
+  if (livingLayout === "A") {
     items.push(
       {
         id: "it-tv",
@@ -661,7 +661,7 @@ class Trivien3DApp {
     this.fpMove = { forward: false, back: false, left: false, right: false, sprint: false };
     this.fpPointerLocked = false;
     this.lastFrameTime = performance.now();
-    this.items = createDefaultItems("A", "sliding");
+    this.items = createDefaultItems("B", "sliding");
     this.selectedId = null;
     this.itemMeshMap = new Map();
 
@@ -2632,7 +2632,11 @@ class Trivien3DApp {
   }
 
   teleportFP(spotKey = "living") {
-    const spot = FP_SPOTS[spotKey] || FP_SPOTS.living;
+    let spot = FP_SPOTS[spotKey] || FP_SPOTS.living;
+    // 기둥사이 TV 반매립(메인) 가안일 때는 '소파→TV' 버튼 클릭 시 안방벽 소파에서 북측 양기둥 TV를 바라보도록 자동 맞춤!
+    if (spotKey === "sofa" && this.items.some((x) => !x.hidden && x.kind === "tv_recess_wall")) {
+      spot = { label: "📺 소파→TV", from: [312, 412], to: [302, 304] };
+    }
     const fx = this.wx(spot.from[0]);
     const fz = this.wz(spot.from[1]);
     const tx = this.wx(spot.to[0]);
