@@ -1553,9 +1553,9 @@
         <button id="v3dCloseObjListBtn" class="btn btn-soft btn-sm" type="button">닫기</button>
       </div>
       <div class="v3d-struct-shell-box">
-        <strong>🏛️ 설계도 기본 내력벽 · 못나니 기둥 (고정 · 철거/이동 불가)</strong><br />
-        • 거실 북측벽 돌출 <strong>못나니 기둥 ①</strong>(창가 쪽) & <strong>못나니 기둥 ②</strong>(복도 쪽)<br />
-        • 세대 외벽 · 거실/안방 내력벽 · 욕실/전실 기본 벽체 *(상단 [🧱 내력·기둥표시]로 붉은 강조 On/Off)*
+        <strong>🏛️ 설계도 기본 내력벽 · 기둥 (고정 · 철거/이동 불가)</strong><br />
+        • 거실 북측벽 돌출 <strong>기둥 ①</strong>(창가 쪽) & <strong>기둥 ②</strong>(복도 쪽)<br />
+        • 세대 외벽 · 거실/안방 내력벽 · 욕실/전실 기본 벽체 *(상단 [🧱 내력·기둥표시]로 강조 On/Off)*
       </div>
       <div style="max-height:240px;overflow-y:auto;">
         ${draft.items
@@ -2009,7 +2009,7 @@
       const next = !btn.classList.contains("active");
       btn.classList.toggle("active", next);
       window.Trivien3DViewer?.setOptions({ showStructural: next });
-      showToast(next ? "🧱 내력벽·거실 못나니 기둥 강조 표시 ON" : "내력벽·기둥 강조 표시 OFF");
+      showToast(next ? "🧱 내력벽·기둥 강조 표시 ON" : "내력벽·기둥 강조 표시 OFF");
     });
 
     // 2D Blueprint floor underlay cycle (0 -> 55% -> 92% -> 0)

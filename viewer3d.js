@@ -63,9 +63,9 @@ const ROOM_LABELS = [
 ];
 
 const STRUCTURAL_LABELS = [
-  { id: "st-col1", text: "🏛️ 못나니 기둥 ① (철거불가)", px: 241, py: 302, y: 1.6 },
-  { id: "st-col2", text: "🏛️ 못나니 기둥 ② (철거불가)", px: 363, py: 302, y: 1.6 },
-  { id: "st-wing", text: "🧱 날개·내력벽 (고정)", px: 202, py: 448, y: 1.5 },
+  { id: "st-col1", text: "🏛️ 기둥 ① (고정)", px: 241, py: 302, y: 1.6 },
+  { id: "st-col2", text: "🏛️ 기둥 ② (고정)", px: 363, py: 302, y: 1.6 },
+  { id: "st-wing", text: "🧱 내력벽 (고정)", px: 202, py: 448, y: 1.5 },
   { id: "st-mainwall", text: "🧱 안방 내력벽 (고정)", px: 320, py: 448, y: 1.5 }
 ];
 
@@ -478,7 +478,7 @@ class Trivien3DApp {
       wallMode: "cutaway", // cutaway | full | low
       flippedV: true,
       showLabels: true,
-      showStructural: true, // 내력벽·거실 못나니 기둥 강조 표시
+      showStructural: true, // 내력벽·거실 기둥 강조 표시
       editMode: false,
       measureMode: false,
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
@@ -880,8 +880,8 @@ class Trivien3DApp {
         this.addBox(g, b.w + 0.06, 0.014, b.d + 0.06, b.cx, 0.018, b.cz, baseMat, false, false);
       }
     };
-    addStructuralPillar(232, 295, 252, 310); // 못나니 기둥 ① (창가 쪽)
-    addStructuralPillar(353, 295, 373, 310); // 못나니 기둥 ② (복도 쪽)
+    addStructuralPillar(232, 295, 252, 310); // 기둥 ① (창가 쪽)
+    addStructuralPillar(353, 295, 373, 310); // 기둥 ② (복도 쪽)
 
     // 안방 · 발코니 · 부부욕실 · 침실2 외벽
     this.addWindowWall(g, 207, 448, 207, 592, wallH);
