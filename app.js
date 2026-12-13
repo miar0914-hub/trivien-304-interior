@@ -1050,6 +1050,18 @@
   }
 
   function renderCompare() {
+    // 비공개 잠금 상태에서는 DOM에 업체명·견적 데이터를 단 1바이트도 렌더링하지 않음!
+    if (!privateUnlocked) {
+      ["#companyCards", "#questionsList", "#quoteSummary", "#quoteTableBody", "#quoteAuditWrap"].forEach((sel) => {
+        const el = $(sel);
+        if (el) el.innerHTML = "";
+      });
+      if ($("#thCompA")) $("#thCompA").textContent = "업체 A";
+      if ($("#thCompB")) $("#thCompB").textContent = "업체 B";
+      if ($("#syncQuoteABtn")) $("#syncQuoteABtn").textContent = "↳ 업체 A 총액을 예산에 반영";
+      if ($("#syncQuoteBBtn")) $("#syncQuoteBBtn").textContent = "↳ 업체 B 총액을 예산에 반영";
+      return;
+    }
     const cA = state.companies.A;
     const cB = state.companies.B;
     const nameA = cA.name ? cA.name : cA.label;
@@ -1176,6 +1188,7 @@
         <tr>
           <td>
             <div style="font-weight:600;">${esc(row.category)}</div>
+            ${row.note ? `<div class="quote-row-note">${esc(row.note)}</div>` : ""}
           </td>
           <td><input class="num-input" style="${styleA}" type="number" min="0" data-qt-id="${esc(row.id)}" data-qt-field="amountA" value="${a || ""}" placeholder="0" /></td>
           <td><input class="num-input" style="${styleB}" type="number" min="0" data-qt-id="${esc(row.id)}" data-qt-field="amountB" value="${b || ""}" placeholder="0" /></td>
@@ -1184,10 +1197,101 @@
       `;
       })
       .join("");
+
+    // 4) Private Quote Audit Report (Firestore quoteAudits -> 비공개 잠금 해제 시에만 표시)
+    const auditWrap = $("#quoteAuditWrap");
+    if (auditWrap) {
+      const audits = state.quoteAudits || {};
+      const entries = Object.entries(audits).filter(([, v]) => v && v.companyName);
+      if (!entries.length) {
+        auditWrap.innerHTML = "";
+      } else {
+        auditWrap.innerHTML = entries
+          .map(
+            ([key, au]) => `
+          <div class="card" style="border:1.5px solid #F2D29B;">
+            <div class="card-header" style="margin-bottom:6px;">
+              <h2 class="card-title">🔍 업체 ${esc(key)} (${esc(au.companyName)}) 견적 정밀 감사</h2>
+              <span class="badge badge-must">${esc(au.date || "")} · 비공개</span>
+            </div>
+            <p class="section-desc" style="margin-bottom:8px;">
+              검산 합계: <strong>${Number(au.totalWon || 0).toLocaleString()}원</strong>
+              (직접비 ${Number(au.directSumWon || 0).toLocaleString()}원 + 기업이윤 5% ${Number(au.profit5Won || 0).toLocaleString()}원)
+              ${au.serviceNote ? `<br/>🎁 ${esc(au.serviceNote)}` : ""}
+            </p>
+
+            ${
+              (au.redFlags || []).length
+                ? `<div class="audit-section-title" style="color:#9B2C2C;">🚨 계약 전 반드시 짚고 넘어가야 할 핵심 이슈 (${au.redFlags.length}건)</div>
+                   ${au.redFlags
+                     .map(
+                       (f) => `
+                     <div class="audit-flag-item">
+                       <div class="audit-flag-head">
+                         <span class="audit-flag-tag">${esc(f.tag)}</span>
+                         <span class="audit-flag-impact">${esc(f.impact)}</span>
+                       </div>
+                       <div class="audit-flag-text">${esc(f.text)}</div>
+                     </div>`
+                     )
+                     .join("")}`
+                : ""
+            }
+
+            ${
+              (au.missingExtras || []).length
+                ? `<div class="audit-section-title" style="color:#92400E;">💸 총액(공급가액)에서 빠진 공란·옵션·누락 항목</div>
+                   <table class="audit-miss-table">
+                     <tbody>
+                       ${au.missingExtras
+                         .map(
+                           (m) => `
+                         <tr>
+                           <td><strong>${esc(m.item)}</strong><div class="quote-row-note">${esc(m.note)}</div></td>
+                           <td class="audit-miss-est">${esc(m.est)}</td>
+                         </tr>`
+                         )
+                         .join("")}
+                     </tbody>
+                   </table>`
+                : ""
+            }
+
+            ${au.estRealSummary ? `<div class="audit-summary-banner">💡 ${esc(au.estRealSummary)}</div>` : ""}
+
+            ${
+              (au.specChecks || []).length
+                ? `<div class="audit-section-title" style="color:#1E3A8A;">🛠️ 우리 체크리스트 대비 시공 스펙 수정·확인 포인트</div>
+                   <ul class="audit-list">
+                     ${au.specChecks.map((s) => `<li>${esc(s)}</li>`).join("")}
+                   </ul>`
+                : ""
+            }
+
+            ${
+              (au.pros || []).length
+                ? `<div class="audit-section-title" style="color:#166534;">✅ 잘 반영된 장점</div>
+                   <ul class="audit-list">
+                     ${au.pros.map((p) => `<li>${esc(p)}</li>`).join("")}
+                   </ul>`
+                : ""
+            }
+          </div>`
+          )
+          .join("");
+      }
+    }
   }
 
   // TAB 4: Budget & Materials
   function renderBudgetAndMaterials() {
+    if (!privateUnlocked) {
+      ["#budgetStats", "#budgetList", "#materialsList"].forEach((sel) => {
+        const el = $(sel);
+        if (el) el.innerHTML = "";
+      });
+      return;
+    }
     const target = Number(state.budget.targetTotal) || 0;
     $("#targetBudgetInput").value = target;
 
@@ -1402,7 +1506,9 @@
       renderPrivateMode();
       renderBriefing();
       renderRooms();
-      showToast("🔓 비공개 메뉴와 레퍼런스 링크가 열렸습니다.");
+      renderCompare();
+      renderBudgetAndMaterials();
+      showToast("🔓 비공개 메뉴와 견적 분석 리포트가 열렸습니다.");
       return true;
     }
     showToast("❌ 비밀번호가 올바르지 않습니다.");
@@ -1415,7 +1521,9 @@
     renderPrivateMode();
     renderBriefing();
     renderRooms();
-    showToast("🔒 상담 모드: 비공개 메뉴와 링크를 숨겼습니다.");
+    renderCompare();
+    renderBudgetAndMaterials();
+    showToast("🔒 상담 모드: 비공개 메뉴와 견적 내용을 완전히 숨겼습니다.");
   }
 
   function renderAll() {
