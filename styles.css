@@ -2856,3 +2856,45 @@ body.v3d-pure-fs #v3dFlowBar {
 .audit-list li {
   margin-bottom: 4px;
 }
+
+/* 🪵 밤부하우스 자재 조합 테마 스와치 바 */
+.v3d-theme-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fbf8f2 0%, #f3ece1 100%);
+  border: 1px solid #e2d6c3;
+  margin-top: 2px;
+}
+.v3d-theme-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5c4632;
+}
+.v3d-swatch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v3d-swatch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #e4dbcd;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a3f35;
+}
+.v3d-swatch-chip i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}

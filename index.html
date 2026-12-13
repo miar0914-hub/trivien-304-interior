@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=75" />
+  <link rel="stylesheet" href="styles.css?v=76" />
   <script type="importmap">
   {
     "imports": {
@@ -155,6 +155,10 @@
               <button class="v3d-seg-btn" data-light="sunset" type="button">🌇 노을</button>
               <button class="v3d-seg-btn" data-light="night" type="button">🌙 저녁등</button>
             </div>
+            <div class="v3d-seg" id="v3dThemeSeg" title="마감재 컬러·텍스처 조합 비교 전환">
+              <button class="v3d-seg-btn active" data-theme="default" type="button">🪨 기본 (웜스톤)</button>
+              <button class="v3d-seg-btn" data-theme="bamboo" type="button">🪵 밤부 (우드&amp;화이트)</button>
+            </div>
             <div class="v3d-mini-actions">
               <button id="v3dSunPanelBtn" class="layer-chip active" type="button" title="221동 304호 시간대·계절별 태양 채광 및 바깥 전망">☀️ 221동 채광·전망</button>
               <button id="v3dTextureBtn" class="layer-chip active" type="button" title="레퍼런스 기반 실사 마감재 질감 (웜스톤·600각타일·오크마루·우드결·패브릭)">🎨 실사질감</button>
@@ -169,6 +173,21 @@
               <button id="v3dFlipVBtn" class="layer-chip active" type="button">↕️ 상하반전</button>
               <button id="v3dLabelBtn" class="layer-chip active" type="button">🏷️ 공간명</button>
               <button id="v3dListToggleBtn" class="layer-chip" type="button">📋 목록</button>
+            </div>
+          </div>
+
+          <!-- 🪵 밤부하우스 우드앤화이트 자재 조합 팔레트 레전드 (밤부 테마 활성화 시 표시) -->
+          <div id="v3dThemeBar" class="v3d-theme-bar" style="display:none;">
+            <span class="v3d-theme-title">🪵 밤부하우스 우드&amp;화이트 자재 조합 적용 중</span>
+            <div class="v3d-swatch-list">
+              <span class="v3d-swatch-chip"><i style="background:#F4F0E8;"></i>도배: 디아망 내추럴 회벽 크림화이트</span>
+              <span class="v3d-swatch-chip"><i style="background:#DDD5C9;"></i>바닥: 마뷸러스 엘 900각 젠틀판타지</span>
+              <span class="v3d-swatch-chip"><i style="background:#C2AC90;"></i>주방·중문·가벽: 한솔 메종라이트오크</span>
+              <span class="v3d-swatch-chip"><i style="background:#CEB492;"></i>침실우드: 한솔 조슈아라이트</span>
+              <span class="v3d-swatch-chip"><i style="background:#EFECE6;"></i>방문·몰딩: 영림 PS170</span>
+              <span class="v3d-swatch-chip"><i style="background:#E1DDD6;"></i>붙박이·수납: 한솔 포그그레이</span>
+              <span class="v3d-swatch-chip"><i style="background:#E6E0D5;"></i>현관·홈바: 벨라세라믹 아이보리</span>
+              <span class="v3d-swatch-chip"><i style="background:#E6DED2;"></i>식탁·벤치: 트래버틴 스톤</span>
             </div>
           </div>
 
@@ -320,6 +339,7 @@
               <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
               <button id="v3dFsExteriorBtn" class="v3d-fs-pill active" type="button" title="221동 3층 바깥전망 ON/OFF">🌳 전망</button>
               <button id="v3dFsTextureBtn" class="v3d-fs-pill active" type="button" title="레퍼런스 기반 실사 마감재 질감 ON/OFF">🎨 질감</button>
+              <button id="v3dFsThemeBtn" class="v3d-fs-pill" type="button" title="기본(웜스톤) ↔ 밤부하우스(우드&화이트) 자재 테마 전환">🪵 밤부우드</button>
               <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
               <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
               <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
@@ -715,9 +735,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=75"></script>
-  <script src="data-defaults.js?v=75"></script>
-  <script type="module" src="viewer3d.js?v=75"></script>
-  <script src="app.js?v=75"></script>
+  <script src="firebase-config.js?v=76"></script>
+  <script src="data-defaults.js?v=76"></script>
+  <script type="module" src="viewer3d.js?v=76"></script>
+  <script src="app.js?v=76"></script>
 </body>
 </html>

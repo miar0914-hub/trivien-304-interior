@@ -2706,6 +2706,42 @@
     });
     $("#v3dFsTextureBtn")?.addEventListener("click", () => $("#v3dTextureBtn")?.click());
 
+    // 🪵 마감재 자재 테마 전환 (기본 웜스톤·그레이 ↔ 밤부하우스 우드앤화이트 조합!)
+    const applyV3dMaterialTheme = (theme) => {
+      if (!window.Trivien3DViewer) return;
+      const isBamboo = theme === "bamboo";
+      $$("#v3dThemeSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
+      const fsBtn = $("#v3dFsThemeBtn");
+      if (fsBtn) {
+        fsBtn.classList.toggle("active", isBamboo);
+        fsBtn.textContent = isBamboo ? "🪨 기본테마" : "🪵 밤부우드";
+      }
+      const themeBar = $("#v3dThemeBar");
+      if (themeBar) themeBar.style.display = isBamboo ? "flex" : "none";
+      // 밤부 테마 선택 시 실사질감이 꺼져 있으면 자동 ON
+      if (isBamboo && !$("#v3dTextureBtn")?.classList.contains("active")) {
+        $("#v3dTextureBtn")?.classList.add("active");
+        $("#v3dFsTextureBtn")?.classList.add("active");
+        window.Trivien3DViewer.setOptions({ texturesOn: true, materialTheme: theme });
+      } else {
+        window.Trivien3DViewer.setOptions({ materialTheme: theme });
+      }
+      showToast(
+        isBamboo
+          ? "🪵 밤부하우스 자재 조합 적용! (디아망 크림화이트 · 마뷸러스엘 900각 · 메종라이트오크 · 포그그레이 · 트래버틴)"
+          : "🪨 기본 자재 테마(웜스톤 월패널 · 600각 · 그레이 전실 · 오크 마루)로 돌아왔습니다."
+      );
+    };
+    $("#v3dThemeSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme]");
+      if (!btn) return;
+      applyV3dMaterialTheme(btn.dataset.theme);
+    });
+    $("#v3dFsThemeBtn")?.addEventListener("click", () => {
+      const curBamboo = $("#v3dFsThemeBtn")?.classList.contains("active");
+      applyV3dMaterialTheme(curBamboo ? "default" : "bamboo");
+    });
+
     // ☀️ 채광·시간대 조명 시뮬레이션
     $("#v3dLightSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-light]");
