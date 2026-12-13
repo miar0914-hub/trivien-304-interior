@@ -483,7 +483,12 @@ class Trivien3DApp {
     this.selectionHelper = null;
     this.clearanceGroup = null;
     this.measureGroup = null;
+    this.flowGroup = null;
     this.moodLightsGroup = null;
+    this.wallColliders = []; // 고정 건축 벽체 AABB 충돌 박스 목록
+    this.doorControllers = []; // 개폐 애니메이션 + 문 간섭 체크용 문 목록
+    this.doorInterferences = []; // 실시간 문 간섭 감지 결과
+    this.doorWarnEls = [];
     this.hemiLight = null;
     this.sunLight = null;
     this.fillLight = null;
@@ -511,6 +516,9 @@ class Trivien3DApp {
       fpEyeHeight: 1.68, // 1.68(남편) | 1.55(아내) | 1.10(앉음) | 0.35(고양이)
       ortho2D: false, // 진짜 CAD 2D 직교 평면 투영
       lighting: "day", // day | morning | sunset | night
+      collisionOn: true, // 벽·가구 침범 방지 (반 이상 밀면 옆방 통과)
+      doorsOpen: true, // 전체 문 열림/닫힘 상태
+      showFlowCheck: false, // 문 회전반경 간섭 + 생활 동선 체크 오버레이
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
       blueprintOpacity: 0, // 0 | 0.55 | 0.92
       activePreset: "overview"
@@ -553,7 +561,7 @@ class Trivien3DApp {
     this.fpRadarDot = null;
     this.fpRadarCone = null;
 
-    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null };
+    this.callbacks = { onSelect: null, onChange: null, onMeasure: null, onContextMenu: null, onFlowStatus: null, onDoorToggle: null };
     this.labelEls = [];
     this.structLabelEls = [];
 
@@ -569,6 +577,8 @@ class Trivien3DApp {
     if (callbacks.onChange) this.callbacks.onChange = callbacks.onChange;
     if (callbacks.onMeasure) this.callbacks.onMeasure = callbacks.onMeasure;
     if (callbacks.onContextMenu) this.callbacks.onContextMenu = callbacks.onContextMenu;
+    if (callbacks.onFlowStatus) this.callbacks.onFlowStatus = callbacks.onFlowStatus;
+    if (callbacks.onDoorToggle) this.callbacks.onDoorToggle = callbacks.onDoorToggle;
     if (!containerEl) return;
 
     if (this.mounted && this.container === containerEl) {
@@ -829,6 +839,24 @@ class Trivien3DApp {
     cap.position.set((ax + bx) / 2, yBase + wallH + (highlight ? 0.016 : 0.01), (az + bz) / 2);
     cap.rotation.y = mesh.rotation.y;
     parent.add(cap);
+
+    // 충돌 감지용 고정 벽체 AABB 등록 (축정렬 벽)
+    if (yBase === 0 && wallH >= 0.4) {
+      const halfT = thickness / 2;
+      const minX = Math.min(ax, bx) - (Math.abs(dx) < 0.02 ? halfT : 0);
+      const maxX = Math.max(ax, bx) + (Math.abs(dx) < 0.02 ? halfT : 0);
+      const minZ = Math.min(az, bz) - (Math.abs(dz) < 0.02 ? halfT : 0);
+      const maxZ = Math.max(az, bz) + (Math.abs(dz) < 0.02 ? halfT : 0);
+      this.wallColliders.push({
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+        isVertical: Math.abs(dx) < 0.02,
+        cx: (minX + maxX) / 2,
+        cz: (minZ + maxZ) / 2
+      });
+    }
   }
 
   addWindowWall(parent, x1, y1, x2, y2, wallH) {
@@ -863,31 +891,89 @@ class Trivien3DApp {
     }
   }
 
-  addHingedDoor(parent, hingePx, hingePy, widthPx, orientation, swingDir, wallH, matDoor) {
+  addHingedDoor(parent, hingePx, hingePy, widthPx, orientation, swingDir, wallH, matDoor, doorName = "방문", doorId = "") {
     const fz = this.options.flippedV ? -1 : 1;
     const doorH = Math.min(2.02, Math.max(1.05, wallH));
     const len = widthPx / SCALE;
     const hx = this.wx(hingePx);
     const hz = this.wz(hingePy);
-    const openAngle = 0.62;
+
+    // 힌지 중심 Pivot Group (0° 닫힘 ~ 88° 열림 부드럽게 애니메이션!)
+    const pivot = new THREE.Group();
+    pivot.position.set(hx, 0, hz);
+    const id = doorId || `door-${hingePx}-${hingePy}`;
+    pivot.userData.doorId = id;
+
+    let openRotY = 0;
+    let swingMinX = hx,
+      swingMaxX = hx,
+      swingMinZ = hz,
+      swingMaxZ = hz;
+    let arcStart = 0;
 
     if (orientation === "v") {
       const alongZ = swingDir.along * fz;
       const intoX = swingDir.intoX;
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, doorH, len), matDoor);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.045, doorH, len), matDoor);
       leaf.castShadow = true;
-      leaf.position.set(hx + intoX * (len / 2) * Math.sin(openAngle), doorH / 2, hz + alongZ * (len / 2) * Math.cos(openAngle));
-      leaf.rotation.y = alongZ * intoX * openAngle;
-      parent.add(leaf);
+      leaf.position.set(0, doorH / 2, (alongZ * len) / 2);
+      leaf.userData.doorId = id;
+      pivot.add(leaf);
+      // 손잡이 디테일
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3b3733, metalness: 0.6 }));
+      knob.position.set(intoX * 0.035, 0.92, alongZ * (len - 0.1));
+      pivot.add(knob);
+
+      openRotY = alongZ * intoX * (Math.PI * 0.48); // ~86도 열림
+      swingMinX = Math.min(hx, hx + intoX * len);
+      swingMaxX = Math.max(hx, hx + intoX * len);
+      swingMinZ = Math.min(hz, hz + alongZ * len);
+      swingMaxZ = Math.max(hz, hz + alongZ * len);
+      // RingGeometry after rotation.x = -PI/2 maps angle a -> (+cos a, -sin a) in XZ
+      if (intoX > 0 && alongZ > 0) arcStart = -Math.PI / 2;
+      else if (intoX > 0 && alongZ < 0) arcStart = 0;
+      else if (intoX < 0 && alongZ < 0) arcStart = Math.PI / 2;
+      else arcStart = Math.PI;
     } else {
       const alongX = swingDir.along;
       const intoZ = swingDir.intoY * fz;
-      const hLeaf = new THREE.Mesh(new THREE.BoxGeometry(len, doorH, 0.04), matDoor);
+      const hLeaf = new THREE.Mesh(new THREE.BoxGeometry(len, doorH, 0.045), matDoor);
       hLeaf.castShadow = true;
-      hLeaf.position.set(hx + alongX * (len / 2) * Math.cos(openAngle), doorH / 2, hz + intoZ * (len / 2) * Math.sin(openAngle));
-      hLeaf.rotation.y = -alongX * intoZ * openAngle;
-      parent.add(hLeaf);
+      hLeaf.position.set((alongX * len) / 2, doorH / 2, 0);
+      hLeaf.userData.doorId = id;
+      pivot.add(hLeaf);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3b3733, metalness: 0.6 }));
+      knob.position.set(alongX * (len - 0.1), 0.92, intoZ * 0.035);
+      pivot.add(knob);
+
+      openRotY = -alongX * intoZ * (Math.PI * 0.48);
+      swingMinX = Math.min(hx, hx + alongX * len);
+      swingMaxX = Math.max(hx, hx + alongX * len);
+      swingMinZ = Math.min(hz, hz + intoZ * len);
+      swingMaxZ = Math.max(hz, hz + intoZ * len);
+      if (alongX > 0 && intoZ > 0) arcStart = -Math.PI / 2;
+      else if (alongX > 0 && intoZ < 0) arcStart = 0;
+      else if (alongX < 0 && intoZ < 0) arcStart = Math.PI / 2;
+      else arcStart = Math.PI;
     }
+
+    const isOpen = this.options.doorsOpen;
+    pivot.rotation.y = isOpen ? openRotY : 0;
+    parent.add(pivot);
+
+    this.doorControllers.push({
+      id,
+      name: doorName,
+      pivot,
+      openRotY,
+      isOpen,
+      curRotY: pivot.rotation.y,
+      hx,
+      hz,
+      len,
+      arcStart,
+      swingBox: { minX: swingMinX, maxX: swingMaxX, minZ: swingMinZ, maxZ: swingMaxZ }
+    });
 
     const threshMat = new THREE.MeshBasicMaterial({ color: 0xb67b52, transparent: true, opacity: 0.45 });
     if (orientation === "v") {
@@ -904,6 +990,8 @@ class Trivien3DApp {
   // ============================================================
   rebuildShell() {
     this.disposeGroup(this.shellGroup);
+    this.wallColliders = [];
+    this.doorControllers = [];
     const g = new THREE.Group();
     this.shellGroup = g;
     const wallH = this.getWallHeight();
@@ -946,14 +1034,14 @@ class Trivien3DApp {
     this.addFloorRect(g, 391, 503, 450, 592, 0xd3c7b8, -0.005);
     this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01);
 
-    // 외벽 · 내력벽 · 5개 실측 출입문
+    // 외벽 · 내력벽 · 5개 실측 출입문 (개별 이름·개폐·간섭체크 연동)
     this.addWindowWall(g, 207, 179, 378, 179, wallH);
     this.addWindowWall(g, 207, 179, 207, 295, wallH);
     this.addWallSegment(g, 378, 179, 378, 258, wallH);
-    this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor);
+    this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor, "북측방 문", "door-north");
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
-    // 거실 확장창 + 북측벽 돌출 '못나니 기둥' 2개 (철거 불가 구조 기둥 강조)
+    // 거실 확장창 + 북측벽 돌출 기둥 2개 (충돌 박스 포함)
     this.addWindowWall(g, 187, 295, 187, 448, wallH);
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
@@ -969,8 +1057,16 @@ class Trivien3DApp {
       const b = this.rectBounds(x1, y1, x2, y2);
       this.addBox(g, b.w, wallH, b.d, b.cx, wallH / 2, b.cz, structColMat);
       this.addBox(g, b.w + 0.016, 0.04, b.d + 0.016, b.cx, wallH + 0.02, b.cz, structCapMat, false, false);
+      this.wallColliders.push({
+        minX: b.cx - b.w / 2,
+        maxX: b.cx + b.w / 2,
+        minZ: b.cz - b.d / 2,
+        maxZ: b.cz + b.d / 2,
+        isVertical: false,
+        cx: b.cx,
+        cz: b.cz
+      });
       if (this.options.showStructural) {
-        // 바닥 외곽선 표시 (실제 돌출 면적 확인용)
         const baseMat = new THREE.MeshBasicMaterial({ color: 0xc84b31, transparent: true, opacity: 0.32 });
         this.addBox(g, b.w + 0.06, 0.014, b.d + 0.06, b.cx, 0.018, b.cz, baseMat, false, false);
       }
@@ -978,38 +1074,37 @@ class Trivien3DApp {
     addStructuralPillar(232, 295, 252, 310); // 기둥 ① (창가 쪽)
     addStructuralPillar(353, 295, 373, 310); // 기둥 ② (복도 쪽)
 
-    // 안방 · 발코니 · 부부욕실 · 침실2 외벽
+    // 안방 · 발코니 · 부부욕실 · 침실2 외벽 + 문
     this.addWindowWall(g, 207, 448, 207, 592, wallH);
     this.addWallSegment(g, 207, 592, 618, 592, wallH);
     this.addWallSegment(g, 255, 448, 387, 448, wallH);
     this.addWindowWall(g, 255, 448, 255, 592, wallH);
     this.addWallSegment(g, 387, 448, 387, 456, wallH);
-    this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor);
+    this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor, "안방 문", "door-master");
     this.addWallSegment(g, 387, 489, 387, 508, wallH);
-    this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor);
+    this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor, "부부욕실 문", "door-mbath");
     this.addWallSegment(g, 387, 538, 387, 592, wallH);
 
     this.addWallSegment(g, 387, 503, 450, 503, wallH);
     this.addWallSegment(g, 450, 486, 450, 592, wallH);
     this.addWallSegment(g, 450, 486, 454, 486, wallH);
-    this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor);
+    this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor, "침실2 문", "door-room2");
 
     // 우측 외벽
     this.addWallSegment(g, 618, 272, 618, 372, wallH);
     this.addWindowWall(g, 618, 372, 618, 486, wallH);
     this.addWindowWall(g, 618, 486, 618, 592, wallH);
 
-    // 현관 방화문 & 공용욕실 외벽 (전실과 완벽 밀봉)
+    // 현관 방화문 (개폐 가능!) & 공용욕실 외벽 (전실과 완벽 밀봉)
     this.addWallSegment(g, 526, 272, 554, 272, wallH);
     this.addWallSegment(g, 596, 272, 618, 272, wallH);
-    const frontDoor = this.rectBounds(554, 270, 596, 275);
-    this.addBox(g, frontDoor.w, Math.min(2.1, wallH), frontDoor.d, frontDoor.cx, Math.min(2.1, wallH) / 2, frontDoor.cz, matDarkMetal);
+    this.addHingedDoor(g, 554, 272, 42, "h", { along: 1, intoY: 1 }, wallH, matDarkMetal, "현관 방화문", "door-front");
 
     this.addWallSegment(g, 378, 237, 428, 237, wallH);
     this.addWallSegment(g, 428, 237, 526, 237, wallH);
     this.addWallSegment(g, 526, 237, 526, 307, wallH);
     this.addWallSegment(g, 428, 237, 428, 272, wallH);
-    this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor);
+    this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor, "공용욕실 문", "door-cbath");
     this.addWallSegment(g, 428, 302, 428, 307, wallH);
     this.addWallSegment(g, 428, 307, 526, 307, wallH);
 
@@ -1020,11 +1115,10 @@ class Trivien3DApp {
     this.addBox(g, mirrorB.w, mirrorH, 0.03, mirrorB.cx, 0.35 + mirrorH / 2, mirrorB.cz, matMirror, false, false);
     this.addBox(g, mirrorB.w, 0.025, 0.04, mirrorB.cx, 0.35 + mirrorH + 0.03, mirrorB.cz, matGlow, false, false);
 
-    // 터닝도어 + 캣도어
-    const turnDoor = this.rectBounds(212, 446, 250, 450);
-    this.addBox(g, turnDoor.w, Math.min(2.0, wallH), 0.06, turnDoor.cx, Math.min(2.0, wallH) / 2, turnDoor.cz, matIvoryCab);
+    // 거실↔발코니 터닝도어 (개폐 가능!) + 캣도어 표시
+    this.addHingedDoor(g, 212, 448, 38, "h", { along: 1, intoY: 1 }, wallH, matIvoryCab, "발코니 터닝도어", "door-balcony");
     const petDoor = this.rectBounds(226, 445, 236, 451);
-    this.addBox(g, petDoor.w, 0.26, 0.08, petDoor.cx, 0.18, petDoor.cz, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 }));
+    this.addBox(g, petDoor.w, 0.24, 0.05, petDoor.cx, 0.16, petDoor.cz, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 }));
 
     // 고정 배관 도기 (양변기·세면대)
     const mainToilet = this.rectBounds(436, 240, 454, 260);
@@ -1287,7 +1381,10 @@ class Trivien3DApp {
         break;
       }
       case "door_sliding": {
-        this.addBox(grp, Math.max(0.04, w), h, d, 0, h / 2, 0, matGlass, false, false);
+        // 문 열림/닫힘 상태에 따라 슬라이드 도어 이동!
+        const slideOff = this.options.doorsOpen ? -fz * (d * 0.65) : 0;
+        const leaf = this.addBox(grp, Math.max(0.04, w), h, d, 0, h / 2, slideOff, matGlass, false, false);
+        leaf.userData.isSlideLeaf = true;
         this.addBox(grp, Math.max(0.07, w + 0.02), 0.06, d + 0.08, 0, h, 0, matMain);
         break;
       }
@@ -1356,6 +1453,230 @@ class Trivien3DApp {
 
     this.scene.add(g);
     this.updateSelectionHelper();
+    this.rebuildFlowCheck();
+  }
+
+  // ============================================================
+  // 2.5 스마트 충돌 방지 (벽 멈춤 + 반 이상 밀면 옆방 이동 + 가구 침범 차단)
+  // ============================================================
+  getItemFootprintHalf(item) {
+    const rad = THREE.MathUtils.degToRad(item.rotY || 0);
+    const c = Math.abs(Math.cos(rad));
+    const s = Math.abs(Math.sin(rad));
+    const w = Math.max(0.04, item.w || 0.6);
+    const d = Math.max(0.04, item.d || 0.6);
+    return {
+      hx: (w * c + d * s) / 2,
+      hz: (w * s + d * c) / 2
+    };
+  }
+
+  resolveItemCollision(item, candX, candZ) {
+    if (!this.options.collisionOn) return { x: candX, z: candZ };
+    // 중문/TV는 벽에 밀착·매립되는 특수 요소라 충돌 완화
+    if (item.kind === "door_sliding" || item.kind === "door_swing" || item.kind === "door_room") {
+      return { x: candX, z: candZ };
+    }
+
+    const fz = this.options.flippedV ? -1 : 1;
+    const { hx, hz } = this.getItemFootprintHalf(item);
+    const pad = 0.01;
+    let wx = candX;
+    let wz = candZ * fz;
+    const prevWx = item.x;
+    const prevWz = item.z * fz;
+
+    // 1) 고정 벽체 충돌 처리 (벽 앞에서 멈춤 / 반 이상 밀면 반대편 방으로 통과!)
+    for (let pass = 0; pass < 2; pass++) {
+      for (const wall of this.wallColliders) {
+        const overlapX = Math.min(wx + hx, wall.maxX) - Math.max(wx - hx, wall.minX);
+        const overlapZ = Math.min(wz + hz, wall.maxZ) - Math.max(wz - hz, wall.minZ);
+        if (overlapX > 0.004 && overlapZ > 0.004) {
+          // 얇은 축(벽 두께 방향) 기준으로 막히거나, 중심이 벽 반대편으로 반 이상 넘어가면 옆방으로 점프!
+          const wallW = wall.maxX - wall.minX;
+          const wallD = wall.maxZ - wall.minZ;
+          const pushAlongX = wallW <= wallD ? true : wallD < wallW ? false : overlapX < overlapZ;
+
+          if (pushAlongX) {
+            const wasLeft = prevWx <= wall.cx;
+            // 중심이 벽을 반 이상(약 55~60%) 넘어가면 반대편 방으로 통과!
+            const crossMargin = Math.min(hx * 0.25, 0.18);
+            const crossedRight = wasLeft && wx > wall.cx + crossMargin;
+            const crossedLeft = !wasLeft && wx < wall.cx - crossMargin;
+            if (crossedRight) wx = wall.maxX + hx + pad;
+            else if (crossedLeft) wx = wall.minX - hx - pad;
+            else if (wasLeft) wx = wall.minX - hx - pad;
+            else wx = wall.maxX + hx + pad;
+          } else {
+            const wasTop = prevWz <= wall.cz;
+            const crossMargin = Math.min(hz * 0.25, 0.18);
+            const crossedBottom = wasTop && wz > wall.cz + crossMargin;
+            const crossedTop = !wasTop && wz < wall.cz - crossMargin;
+            if (crossedBottom) wz = wall.maxZ + hz + pad;
+            else if (crossedTop) wz = wall.minZ - hz - pad;
+            else if (wasTop) wz = wall.minZ - hz - pad;
+            else wz = wall.maxZ + hz + pad;
+          }
+        }
+      }
+
+      // 2) 다른 가구·가벽 침범 방지 (높이 Y가 겹치는 경우에만!)
+      const myY1 = item.y || 0;
+      const myY2 = myY1 + (item.h || 0.8);
+      for (const other of this.items) {
+        if (other.id === item.id || other.hidden) continue;
+        if (other.kind === "door_sliding" || other.kind === "door_swing" || other.kind === "tv") continue;
+        const oY1 = other.y || 0;
+        const oY2 = oY1 + (other.h || 0.8);
+        if (myY2 <= oY1 + 0.05 || myY1 >= oY2 - 0.05) continue; // 상부장 vs 하부장처럼 높이가 다르면 통과!
+
+        const oh = this.getItemFootprintHalf(other);
+        const ox = other.x;
+        const oz = other.z * fz;
+        const oMinX = ox - oh.hx,
+          oMaxX = ox + oh.hx,
+          oMinZ = oz - oh.hz,
+          oMaxZ = oz + oh.hz;
+
+        const overlapX = Math.min(wx + hx, oMaxX) - Math.max(wx - hx, oMinX);
+        const overlapZ = Math.min(wz + hz, oMaxZ) - Math.max(wz - hz, oMinZ);
+        if (overlapX > 0.008 && overlapZ > 0.008) {
+          if (overlapX < overlapZ) {
+            wx = wx < ox ? oMinX - hx - pad : oMaxX + hx + pad;
+          } else {
+            wz = wz < oz ? oMinZ - hz - pad : oMaxZ + hz + pad;
+          }
+        }
+      }
+    }
+
+    return {
+      x: Number(wx.toFixed(2)),
+      z: Number((wz * fz).toFixed(2))
+    };
+  }
+
+  // ============================================================
+  // 2.6 문 개폐 제어 & 실시간 문 회전반경 간섭 · 생활 동선 체크
+  // ============================================================
+  toggleAllDoors(openState) {
+    const next = typeof openState === "boolean" ? openState : !this.options.doorsOpen;
+    this.options.doorsOpen = next;
+    this.doorControllers.forEach((d) => (d.isOpen = next));
+    this.rebuildEditableItems(); // 슬라이드 중문 위치 반영
+    return next;
+  }
+
+  toggleDoorById(doorId) {
+    const dc = this.doorControllers.find((d) => d.id === doorId);
+    if (!dc) return null;
+    dc.isOpen = !dc.isOpen;
+    if (this.callbacks.onDoorToggle) {
+      this.callbacks.onDoorToggle({ id: dc.id, name: dc.name, isOpen: dc.isOpen });
+    }
+    return dc;
+  }
+
+  rebuildFlowCheck() {
+    this.disposeGroup(this.flowGroup);
+    this.doorInterferences = [];
+    this.doorWarnEls.forEach((el) => (el.style.opacity = "0"));
+
+    const g = new THREE.Group();
+    this.flowGroup = g;
+    const fz = this.options.flippedV ? -1 : 1;
+
+    // 1) 모든 여닫이 문 90° 회전반경 간섭 자동 검사 (항상 계산, showFlowCheck ON일 때 바닥 표시!)
+    for (const dc of this.doorControllers) {
+      const blockedBy = [];
+      for (const it of this.items) {
+        if (it.hidden || (it.y || 0) >= 2.0) continue;
+        if (it.kind === "door_sliding" || it.kind === "door_swing" || it.kind === "door_room") continue;
+        const { hx, hz } = this.getItemFootprintHalf(it);
+        const ix1 = it.x - hx,
+          ix2 = it.x + hx;
+        const iz1 = it.z * fz - hz,
+          iz2 = it.z * fz + hz;
+
+        // 원(힌지 중심, 반지름 len-0.06)과 가구 사각형의 최단거리로 정확한 간섭 체크!
+        const nearestX = Math.max(ix1, Math.min(dc.hx, ix2));
+        const nearestZ = Math.max(iz1, Math.min(dc.hz, iz2));
+        const dist = Math.hypot(nearestX - dc.hx, nearestZ - dc.hz);
+        // 또한 문이 열리는 사분면(swingBox)과 겹치는지 확인
+        const inQuad =
+          ix2 > dc.swingBox.minX + 0.04 &&
+          ix1 < dc.swingBox.maxX - 0.04 &&
+          iz2 > dc.swingBox.minZ + 0.04 &&
+          iz1 < dc.swingBox.maxZ - 0.04;
+
+        if (inQuad && dist < dc.len - 0.05) {
+          blockedBy.push(it.label || "가구");
+        }
+      }
+
+      const isBlocked = blockedBy.length > 0;
+      if (isBlocked) {
+        this.doorInterferences.push({
+          doorName: dc.name,
+          blockedBy,
+          x: (dc.swingBox.minX + dc.swingBox.maxX) / 2,
+          z: (dc.swingBox.minZ + dc.swingBox.maxZ) / 2
+        });
+      }
+
+      if (this.options.showFlowCheck) {
+        const col = isBlocked ? 0xe11d48 : 0x16a34a;
+        const sector = new THREE.Mesh(
+          new THREE.CircleGeometry(dc.len, 24, dc.arcStart, Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isBlocked ? 0.38 : 0.22, side: THREE.DoubleSide })
+        );
+        sector.rotation.x = -Math.PI / 2;
+        sector.position.set(dc.hx, 0.032, dc.hz);
+        g.add(sector);
+
+        const rim = new THREE.Mesh(
+          new THREE.RingGeometry(dc.len - 0.04, dc.len, 24, 1, dc.arcStart, Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+        );
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.set(dc.hx, 0.035, dc.hz);
+        g.add(rim);
+      }
+    }
+
+    // 2) 주요 생활 동선 라인 (현관→복도→거실→주방→각 방 & 캣존)
+    if (this.options.showFlowCheck) {
+      const flowPaths = [
+        // 귀가 메인 동선 (현관 -> 전실 -> 중문 -> 복도 -> 거실 중앙)
+        [[575, 275], [560, 336], [468, 342], [402, 348], [315, 372]],
+        // 주방·다이닝 & 침실2 동선
+        [[402, 348], [435, 420], [505, 420], [470, 488]],
+        // 안방 & 북측방 & 공용욕실 동선
+        [[402, 348], [402, 285], [375, 275]],
+        [[402, 285], [435, 285]],
+        [[402, 348], [402, 470], [375, 470]],
+        // 거실 -> 캣도어 -> 발코니 동선
+        [[315, 372], [230, 420], [230, 465], [230, 535]]
+      ];
+
+      for (const pts of flowPaths) {
+        const vecs = pts.map(([px, py]) => new THREE.Vector3(this.wx(px), 0.04, this.wz(py)));
+        const curve = new THREE.CatmullRomCurve3(vecs);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.045, 6, false),
+          new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.55 })
+        );
+        g.add(tube);
+      }
+      this.scene.add(g);
+    }
+
+    if (this.callbacks.onFlowStatus) {
+      this.callbacks.onFlowStatus({
+        showFlowCheck: this.options.showFlowCheck,
+        interferences: this.doorInterferences.slice()
+      });
+    }
   }
 
   clearSelectionHelper() {
@@ -1502,6 +1823,29 @@ class Trivien3DApp {
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
 
+    // 1인칭 또는 조감도 모드에서 문 클릭 시 개별 문 열기/닫기!
+    if (!this.options.editMode && !this.options.measureMode && this.shellGroup) {
+      const ndc = this.getPointerNDC(ev);
+      this.pointer.set(ndc.x, ndc.y);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const doorHits = this.raycaster.intersectObjects(this.shellGroup.children, true);
+      if (doorHits.length > 0) {
+        let cur = doorHits[0].object;
+        let hitDoorId = null;
+        while (cur) {
+          if (cur.userData && cur.userData.doorId) {
+            hitDoorId = cur.userData.doorId;
+            break;
+          }
+          cur = cur.parent;
+        }
+        if (hitDoorId) {
+          this.toggleDoorById(hitDoorId);
+          return;
+        }
+      }
+    }
+
     // 1인칭 모드: 좌클릭/터치 드래그로 360° 고개 돌리기
     if (this.options.fpMode) {
       this.fpLooking = true;
@@ -1584,17 +1928,19 @@ class Trivien3DApp {
 
     const fz = this.options.flippedV ? -1 : 1;
     const step = this.options.snapStep;
-    const nextX = snapVal(Math.max(-6.4, Math.min(6.6, planeHit.x + this.dragOffset.x)), step);
-    const nextZ = snapVal(Math.max(-6.0, Math.min(6.0, (planeHit.z + this.dragOffset.z) * fz)), step);
+    const rawX = snapVal(Math.max(-6.4, Math.min(6.6, planeHit.x + this.dragOffset.x)), step);
+    const rawZ = snapVal(Math.max(-6.0, Math.min(6.0, (planeHit.z + this.dragOffset.z) * fz)), step);
+    const resolved = this.resolveItemCollision(item, rawX, rawZ);
 
-    if (nextX !== item.x || nextZ !== item.z) {
-      item.x = nextX;
-      item.z = nextZ;
-      grp.position.x = nextX;
-      grp.position.z = nextZ * fz;
+    if (resolved.x !== item.x || resolved.z !== item.z) {
+      item.x = resolved.x;
+      item.z = resolved.z;
+      grp.position.x = resolved.x;
+      grp.position.z = resolved.z * fz;
       this.didMoveDrag = true;
       if (this.selectionHelper) this.selectionHelper.update();
       this.updateClearanceLines();
+      if (this.options.showFlowCheck) this.rebuildFlowCheck();
     }
   }
 
@@ -1750,8 +2096,11 @@ class Trivien3DApp {
     const item = this.items.find((x) => x.id === this.selectedId);
     if (!item || item.locked || item.structural) return;
     const fz = this.options.flippedV ? -1 : 1;
-    item.x = Number((item.x + screenDx).toFixed(2));
-    item.z = Number((item.z + screenDz * fz).toFixed(2));
+    const candX = Number((item.x + screenDx).toFixed(2));
+    const candZ = Number((item.z + screenDz * fz).toFixed(2));
+    const resolved = this.resolveItemCollision(item, candX, candZ);
+    item.x = resolved.x;
+    item.z = resolved.z;
     this.rebuildEditableItems();
     this.emitChange(true);
   }
@@ -1886,6 +2235,16 @@ class Trivien3DApp {
       this.clearanceBadgeEls.push(cel);
     }
 
+    // Door swing interference warning badges
+    this.doorWarnEls = [];
+    for (let i = 0; i < 6; i++) {
+      const wel = document.createElement("div");
+      wel.className = "v3d-cad-badge measure";
+      wel.style.opacity = "0";
+      this.labelLayer.appendChild(wel);
+      this.doorWarnEls.push(wel);
+    }
+
     // 1st-person minimap radar HUD
     const radar = document.createElement("div");
     radar.className = "v3d-fp-radar";
@@ -2013,6 +2372,24 @@ class Trivien3DApp {
       }
     }
 
+    // Door swing interference warning badges
+    for (let i = 0; i < this.doorWarnEls.length; i++) {
+      const el = this.doorWarnEls[i];
+      const warn = this.doorInterferences[i];
+      if (!warn || !this.options.showFlowCheck) {
+        el.style.opacity = "0";
+        continue;
+      }
+      const pt = this.projectToScreen(warn.x, 0.9, warn.z, w, h);
+      if (!pt) {
+        el.style.opacity = "0";
+      } else {
+        el.textContent = `⚠️ ${warn.doorName} 간섭 (${warn.blockedBy[0]})`;
+        el.style.opacity = "1";
+        el.style.transform = `translate(-50%, -100%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+      }
+    }
+
     // 1st-person minimap radar dot & gaze cone
     if (this.fpRadarEl) {
       this.fpRadarEl.style.display = this.options.fpMode ? "block" : "none";
@@ -2069,9 +2446,14 @@ class Trivien3DApp {
     const prevFP = this.options.fpMode;
     const prevOrtho = this.options.ortho2D;
     const prevLight = this.options.lighting;
+    const prevFlow = this.options.showFlowCheck;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
+
+    if (prevFlow !== this.options.showFlowCheck) {
+      this.rebuildFlowCheck();
+    }
 
     // 2D CAD 직교 투영 모드 전환 (왜곡 없는 평면 설계 뷰)
     if (prevOrtho !== this.options.ortho2D) {
@@ -2230,6 +2612,15 @@ class Trivien3DApp {
         this.controls.update();
       }
 
+      // 부드러운 문 개폐 애니메이션 (0° ↔ 86°)
+      for (const dc of this.doorControllers) {
+        const targetRot = dc.isOpen ? dc.openRotY : 0;
+        if (Math.abs(dc.curRotY - targetRot) > 0.004) {
+          dc.curRotY += (targetRot - dc.curRotY) * Math.min(1, dt * 11);
+          dc.pivot.rotation.y = dc.curRotY;
+        }
+      }
+
       this.renderer.render(this.scene, this.camera);
       this.updateLabels();
     };
@@ -2259,6 +2650,7 @@ window.Trivien3DViewer = {
   clearMeasure: () => instance.clearMeasure(),
   snapSelectedToNearestWall: () => instance.snapSelectedToNearestWall(),
   captureSnapshotDataUrl: () => instance.captureSnapshotDataUrl(),
+  toggleAllDoors: (openState) => instance.toggleAllDoors(openState),
   teleportFP: (spotKey) => instance.teleportFP(spotKey),
   setFPMove: (dir, active) => instance.setFPMove(dir, active),
   setFPEyeHeight: (m) => instance.setFPEyeHeight(m),

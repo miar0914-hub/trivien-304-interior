@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
   <script type="importmap">
   {
     "imports": {
@@ -156,6 +156,9 @@
               <button class="v3d-seg-btn" data-light="night" type="button">🌙 저녁등</button>
             </div>
             <div class="v3d-mini-actions">
+              <button id="v3dCollisionBtn" class="layer-chip active" type="button" title="벽·가구 침범 방지 (반 이상 밀면 옆방 통과)">🛡️ 충돌방지</button>
+              <button id="v3dDoorsBtn" class="layer-chip active" type="button" title="전체 문 열기/닫기 (조감도·사람시점에서 문 직접 클릭 가능)">🚪 문 열림</button>
+              <button id="v3dFlowBtn" class="layer-chip" type="button" title="문 회전반경 간섭 및 생활 동선 체크">🧭 동선체크</button>
               <button id="v3dOrthoBtn" class="layer-chip" type="button" title="왜곡 없는 2D 직교 설계도 시점">📐 2D직교</button>
               <button id="v3dStructBtn" class="layer-chip active" type="button">🧱 내력·기둥표시</button>
               <button id="v3dBlueprintBtn" class="layer-chip" type="button">🗺️ 2D도면</button>
@@ -194,6 +197,9 @@
             <span id="v3dMeasureText">📏 바닥의 두 지점을 차례로 클릭하면 실제 거리(cm)를 측정합니다.</span>
             <button id="v3dClearMeasureBtn" class="btn btn-soft btn-sm" type="button">초기화</button>
           </div>
+
+          <!-- 문 회전반경 간섭 & 생활 동선 체크 바 -->
+          <div id="v3dFlowBar" class="v3d-flow-bar" style="display:none;"></div>
 
           <!-- 편집 모드 전용: 카테고리별 19종 요소 추가 팔레트 -->
           <div id="v3dEditPalette" class="v3d-edit-palette" style="display:none;">
@@ -250,6 +256,9 @@
               <button class="v3d-fs-pill" data-fs-mode="measure" type="button">📏 실측</button>
             </div>
             <div class="v3d-fs-group">
+              <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
+              <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
+              <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
               <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
               <button id="v3dFsNightBtn" class="v3d-fs-pill" type="button">🌙 저녁등</button>
               <button id="v3dFsListBtn" class="v3d-fs-pill" type="button">📋 목록</button>
@@ -631,9 +640,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=36"></script>
-  <script src="data-defaults.js?v=36"></script>
-  <script type="module" src="viewer3d.js?v=36"></script>
-  <script src="app.js?v=36"></script>
+  <script src="firebase-config.js?v=37"></script>
+  <script src="data-defaults.js?v=37"></script>
+  <script type="module" src="viewer3d.js?v=37"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>

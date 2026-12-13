@@ -1834,6 +1834,37 @@
       if (!v3dEditMode) render3DInspector(null);
     }
 
+    function render3DFlowBar(st) {
+      const bar = $("#v3dFlowBar");
+      if (!bar) return;
+      if (!st || !st.showFlowCheck) {
+        bar.style.display = "none";
+        return;
+      }
+      const hits = st.interferences || [];
+      bar.style.display = "flex";
+      if (hits.length === 0) {
+        bar.className = "v3d-flow-bar ok";
+        bar.innerHTML = `
+          <span>✅ 모든 문(7개소) 회전반경 간섭 없음! 문 열고 닫기·주요 동선 양호</span>
+          <span class="v3d-flow-legend">
+            <span><i class="v3d-flow-dot ok"></i>여유</span>
+            <span><i class="v3d-flow-dot warn"></i>간섭</span>
+            <span><i class="v3d-flow-dot path"></i>생활동선</span>
+          </span>
+        `;
+      } else {
+        const detail = hits.map((h) => `${esc(h.doorName)}(${esc(h.blockedBy.join(", "))})`).join(" · ");
+        bar.className = "v3d-flow-bar warn";
+        bar.innerHTML = `
+          <span>⚠️ 문 간섭 ${hits.length}건 감지: ${detail}</span>
+          <span class="v3d-flow-legend">
+            <span><i class="v3d-flow-dot warn"></i>빨간 부채꼴 위치 가구 이동 권장</span>
+          </span>
+        `;
+      }
+    }
+
     function ensure3DViewerMounted() {
       const host = $("#v3dCanvasHost");
       const labelLayer = $("#v3dLabelLayer");
@@ -1859,6 +1890,8 @@
               else if (res.state === "first") txt.textContent = "📏 시작점 지정됨! 두 번째 지점을 클릭하세요.";
               else txt.textContent = `📏 측정 거리: ${res.distCm} cm (${(res.distCm / 100).toFixed(2)}m) — 다시 클릭하면 새로 측정`;
             },
+            onFlowStatus: (st) => render3DFlowBar(st),
+            onDoorToggle: (d) => showToast(`🚪 ${d.name} ${d.isOpen ? "열림" : "닫힘"}`),
             onContextMenu: (ctx) => open3DContextMenu(ctx)
           });
           syncActiveDraftToViewer(false);
@@ -2082,6 +2115,9 @@
       const btn = e.target.closest("[data-fs-mode]");
       if (btn) set3DStudioMode(btn.dataset.fsMode);
     });
+    $("#v3dFsCollisionBtn")?.addEventListener("click", () => $("#v3dCollisionBtn")?.click());
+    $("#v3dFsDoorsBtn")?.addEventListener("click", () => $("#v3dDoorsBtn")?.click());
+    $("#v3dFsFlowBtn")?.addEventListener("click", () => $("#v3dFlowBtn")?.click());
     $("#v3dFsOrthoBtn")?.addEventListener("click", () => {
       $("#v3dOrthoBtn")?.click();
       $("#v3dFsOrthoBtn")?.classList.toggle("active", $("#v3dOrthoBtn")?.classList.contains("active"));
@@ -2129,6 +2165,53 @@
       if (!btn) return;
       $$("#v3dLightSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
       window.Trivien3DViewer?.setOptions({ lighting: btn.dataset.light });
+    });
+
+    // 🛡️ 스마트 벽·가구 충돌방지 토글 (벽 앞 멈춤 / 반 이상 밀면 옆방 이동)
+    $("#v3dCollisionBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dCollisionBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      $("#v3dFsCollisionBtn")?.classList.toggle("active", next);
+      window.Trivien3DViewer.setOptions({ collisionOn: next });
+      showToast(
+        next
+          ? "🛡️ 충돌방지 ON: 벽·가구 앞에서 딱 멈추고, 벽을 반 이상 밀면 옆방으로 넘어갑니다."
+          : "충돌방지 OFF: 자유롭게 벽·가구를 겹쳐 배치할 수 있습니다."
+      );
+    });
+
+    // 🚪 전체 문 열기/닫기 (개별 문은 조감도·사람시점에서 직접 클릭해도 여닫힘!)
+    $("#v3dDoorsBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const isOpen = window.Trivien3DViewer.toggleAllDoors();
+      const btn = $("#v3dDoorsBtn");
+      const fsBtn = $("#v3dFsDoorsBtn");
+      if (btn) {
+        btn.classList.toggle("active", isOpen);
+        btn.textContent = isOpen ? "🚪 문 열림" : "🚪 문 닫힘";
+      }
+      if (fsBtn) {
+        fsBtn.classList.toggle("active", isOpen);
+        fsBtn.textContent = isOpen ? "🚪 문열림" : "🚪 문닫힘";
+      }
+      showToast(isOpen ? "🚪 전체 방문·중문을 열었습니다. (개별 문 클릭으로도 여닫기 가능)" : "🚪 전체 방문·중문을 닫았습니다.");
+    });
+
+    // 🧭 문 회전반경 간섭 & 생활 동선 체크 토글
+    $("#v3dFlowBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dFlowBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      $("#v3dFsFlowBtn")?.classList.toggle("active", next);
+      window.Trivien3DViewer.setOptions({ showFlowCheck: next });
+      showToast(
+        next
+          ? "🧭 동선체크 ON: 초록/빨강 부채꼴로 문 간섭을, 파란선으로 주요 생활동선을 확인하세요!"
+          : "동선체크 오버레이를 껐습니다."
+      );
     });
 
     // 📐 2D CAD 직교 투영 모드 토글 (왜곡 없는 평면 설계 뷰)
