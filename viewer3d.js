@@ -4016,27 +4016,29 @@ class Trivien3DApp {
           this.addBox(grp, 0.008, lowH - 0.05, 0.008, -w / 2 - 0.003, (lowH - 0.025) / 2, dz, seamMat, false, false);
         }
 
-        // 2) 남측 외벽(+Z * fz) 상단 벽걸이 가스보일러 본체 (44×24×72cm, 높이 112~184cm) + 상부 연도 배관 + 하부 배관
-        const bZ = fz * (d / 2 - 0.24);
-        const bX = w / 2 - 0.13;
-        const bY = 1.48;
-        if (wallH >= 1.2) {
-          const bh = Math.min(0.72, Math.max(0.22, wallH - 1.06));
-          const bcy = 1.1 + bh / 2;
-          this.addBox(grp, 0.24, bh, 0.44, bX, bcy, bZ, boilerMat, true, true);
-          // 전면 상태 표시창
-          this.addBox(grp, 0.012, 0.06, 0.11, bX - 0.122, Math.min(bcy, wallH - 0.12), bZ, lcdMat, false, false);
-          // 하부 난방·온수 배관 4가닥 (하부장으로 연결)
-          for (let p = -1.5; p <= 1.5; p += 1) {
-            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), flueMat);
-            pipe.position.set(bX, 0.94, bZ + p * 0.075);
-            grp.add(pipe);
-          }
-          // 상부 스텐 연도 배관 (전체벽/1인칭 시점)
-          if (wallH >= 1.95) {
-            const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.38, 14), flueMat);
-            flue.position.set(bX, 1.98, bZ);
-            grp.add(flue);
+        // 2) 남측 경계벽(침실2 벽, z=+d/2*fz)에 등을 대고 북쪽(-fz, 냉장고 방향)을 바라보는 벽걸이 가스보일러 + 하부 배관커버함!
+        const bW = 0.42; // 동서 폭 42cm (동측 외벽 밀착)
+        const bD = 0.24; // 남측벽에서 북쪽으로 돌출 깊이 24cm
+        const bX = w / 2 - bW / 2 - 0.01;
+        const bZ = fz * (d / 2 - bD / 2 - 0.01);
+        const coverMat = new THREE.MeshStandardMaterial({ color: 0xc9cfd6, roughness: 0.38, metalness: 0.35 });
+        // 하부 실버 배관 커버함 (하부장 상판 78cm 위 ~ 보일러 하단 112cm)
+        this.addBox(grp, bW - 0.02, 0.34, bD - 0.02, bX, lowH + 0.17, bZ, coverMat, true, true);
+        if (wallH >= 1.18) {
+          const bh = Math.min(0.7, Math.max(0.2, wallH - 1.12));
+          const bcy = 1.12 + bh / 2;
+          this.addBox(grp, bW, bh, bD, bX, bcy, bZ, boilerMat, true, true);
+          // 전면(북측 -fz 방향) 디스플레이 & 컨트롤 패널
+          this.addBox(grp, 0.12, 0.06, 0.012, bX, Math.min(bcy, wallH - 0.12), bZ - fz * (bD / 2 + 0.004), lcdMat, false, false);
+          // 상부 스텐 주름 연도 배관 (보일러 상단 → 동측 외벽 방향, 전체벽/1인칭 시점)
+          if (wallH >= 1.92) {
+            const flueV = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 14), flueMat);
+            flueV.position.set(bX, 1.96, bZ);
+            grp.add(flueV);
+            const flueH = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.22, 12), flueMat);
+            flueH.rotation.z = Math.PI / 2;
+            flueH.position.set(bX + 0.1, 2.08, bZ);
+            grp.add(flueH);
           }
         }
         break;
