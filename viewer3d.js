@@ -2,10 +2,12 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 /**
- * 창원 트리비앙 221동 304호 — 실측 비례 인터랙티브 3D 배치도 & 직접 편집기
+ * 창원 트리비앙 221동 304호 — 설계도급 인터랙티브 3D CAD 스튜디오
  * 기준 좌표계: 원본 정밀 감사 도면 923×676px (1m = 40px, 약 13,380 × 10,140mm)
- * - 외벽·내력벽·방 바닥·실측 출입문(5개): 고정 건축 쉘
- * - 가구·수납장·가벽·중문: 클릭 선택, 드래그 이동(5cm 스냅), 10cm 미세이동, 회전, 치수(cm) 편집, 추가/삭제, 가안별 저장 지원
+ * 지원 기능:
+ * - 클릭 선택 · 바닥 드래그 이동(1cm/5cm/10cm/자유 스냅) · 정밀 좌표(X/Z/Y) · 치수(가로W/두께D/높이H cm) · 회전(0~359°)
+ * - 자유 색상(HEX 컬러피커 + 12종 인테리어 팔레트) · 재질 마감(무광/반광/유광/반투명 유리)
+ * - 2점 거리 실측 자(Measure Tool) · 2D 원본 도면 바닥 투영(Blueprint Underlay) · 잠금/숨김/복제/삭제
  */
 
 const SCALE = 40; // 40px = 1m
@@ -13,56 +15,37 @@ const ORIGIN_X = 405;
 const ORIGIN_Y = 385;
 const WALL_THICK = 0.12;
 
-const COLOR_PALETTE = {
-  ivory: 0xf4efe7,
-  oak: 0xc29b70,
-  darkoak: 0x7a593d,
-  stone: 0xe6dfd3,
-  gray: 0x8d8a84,
-  dark: 0x262523,
-  white: 0xffffff,
-  champagne: 0xb99d7a,
-  appliance: 0xe6e4e0
-};
+const COLOR_PRESETS = [
+  { key: "white", hex: "#FFFFFF", label: "화이트" },
+  { key: "ivory", hex: "#F4EFE7", label: "크림아이보리" },
+  { key: "stone", hex: "#E6DFD3", label: "웜스톤" },
+  { key: "beige", hex: "#D5C7B6", label: "웜베이지" },
+  { key: "oak", hex: "#C29B70", label: "내추럴오크" },
+  { key: "darkoak", hex: "#7A593D", label: "월넛우드" },
+  { key: "appliance", hex: "#E6E4E0", label: "가전아이보리" },
+  { key: "gray", hex: "#8D8A84", label: "웜그레이" },
+  { key: "charcoal", hex: "#55534E", label: "차콜" },
+  { key: "dark", hex: "#262523", label: "매트블랙" },
+  { key: "sage", hex: "#8FA395", label: "세이지그린" },
+  { key: "champagne", hex: "#C5A87E", label: "샴페인골드" }
+];
+
+const COLOR_MAP = Object.fromEntries(COLOR_PRESETS.map((c) => [c.key, c.hex]));
+
+function resolveColorHex(val) {
+  if (!val) return "#C29B70";
+  if (typeof val === "string" && val.startsWith("#")) return val;
+  return COLOR_MAP[val] || "#C29B70";
+}
 
 const CAMERA_PRESETS = {
-  overview: {
-    label: "전체 조감도",
-    pos: [0.4, 13.8, 11.8],
-    target: [0.1, 0.2, 0.35],
-    keepCameraSide: true
-  },
-  top: {
-    label: "탑뷰 (2D비교)",
-    pos: [0.1, 16.2, 0.4],
-    target: [0.1, 0.0, 0.1],
-    keepCameraSide: true
-  },
-  living: {
-    label: "거실 시점",
-    pos: [-4.6, 4.3, 4.4],
-    target: [-2.1, 0.65, -0.3]
-  },
-  kitchen: {
-    label: "주방·다이닝",
-    pos: [1.5, 4.8, 5.0],
-    target: [3.0, 0.55, 1.1]
-  },
-  entry: {
-    label: "전실·복도",
-    pos: [6.6, 5.4, -5.0],
-    target: [3.1, 0.5, -1.1]
-  },
-  bath: {
-    label: "공용욕실",
-    pos: [2.6, 4.2, -4.8],
-    target: [1.75, 0.5, -2.75]
-  },
-  balcony: {
-    label: "발코니 캣존",
-    pos: [-7.2, 4.2, 4.8],
-    target: [-4.3, 0.55, 3.2]
-  }
+  overview: { label: "전체 조감도", pos: [0.4, 13.8, 11.8], target: [0.1, 0.2, 0.35], keepCameraSide: true },
+  top: { label: "탑뷰 (2D설계)", pos: [0.1, 16.4, 0.25], target: [0.1, 0.0, 0.05], keepCameraSide: true },
+  living: { label: "거실", pos: [-4.6, 4.3, 4.4], target: [-2.1, 0.65, -0.3] },
+  kitchen: { label: "주방·다이닝", pos: [1.5, 4.8, 5.0], target: [3.0, 0.55, 1.1] },
+  entry: { label: "전실·복도", pos: [6.6, 5.4, -5.0], target: [3.1, 0.5, -1.1] },
+  bath: { label: "공용욕실", pos: [2.6, 4.2, -4.8], target: [1.75, 0.5, -2.75] },
+  balcony: { label: "발코니 캣존", pos: [-7.2, 4.2, 4.8], target: [-4.3, 0.55, 3.2] }
 };
 
 const ROOM_LABELS = [
@@ -80,18 +63,28 @@ const ROOM_LABELS = [
 ];
 
 const ITEM_TEMPLATES = {
-  wall: { label: "새 가벽", kind: "wall", w: 1.6, d: 0.14, h: 1.85, y: 0, rotY: 0, color: "stone" },
-  wall_cab: { label: "붙박이·수납장", kind: "box", w: 1.2, d: 0.55, h: 1.9, y: 0, rotY: 0, color: "ivory" },
-  door_sliding: { label: "슬라이드 중문", kind: "door_sliding", w: 0.08, d: 1.3, h: 2.02, y: 0, rotY: 0, color: "champagne" },
-  door_swing: { label: "양개형 중문", kind: "door_swing", w: 0.08, d: 1.3, h: 2.02, y: 0, rotY: 0, color: "champagne" },
-  sofa: { label: "소파", kind: "sofa", w: 2.4, d: 0.88, h: 0.84, y: 0, rotY: 0, color: "gray" },
-  tv: { label: "벽걸이 TV", kind: "tv", w: 1.5, d: 0.08, h: 0.85, y: 0.5, rotY: 0, color: "dark" },
-  dining_round: { label: "원형 식탁", kind: "dining_round", w: 1.1, d: 1.1, h: 0.75, y: 0, rotY: 0, color: "oak" },
-  island: { label: "아일랜드 식탁", kind: "island", w: 1.6, d: 0.75, h: 0.88, y: 0, rotY: 0, color: "oak" },
-  bed: { label: "침대", kind: "bed", w: 1.6, d: 2.0, h: 0.56, y: 0, rotY: 0, color: "oak" },
-  desk: { label: "책상", kind: "desk", w: 1.4, d: 0.7, h: 0.74, y: 0, rotY: 0, color: "oak" },
-  cat_tower: { label: "캣타워", kind: "cat_tower", w: 0.6, d: 0.6, h: 1.65, y: 0, rotY: 0, color: "oak" },
-  litter: { label: "자동 화장실", kind: "litter", w: 0.56, d: 0.68, h: 0.75, y: 0, rotY: 0, color: "white" }
+  // 건축 · 벽 · 문
+  wall: { label: "일반 가벽", cat: "arch", kind: "wall", w: 1.6, d: 0.12, h: 2.2, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
+  glass_wall: { label: "유리 파티션", cat: "arch", kind: "wall", w: 1.2, d: 0.06, h: 2.1, y: 0, rotY: 0, color: "#D9E8F2", finish: "glass" },
+  door_room: { label: "여닫이 방문", cat: "arch", kind: "door_room", w: 0.85, d: 0.08, h: 2.05, y: 0, rotY: 0, color: "#F4EFE7", finish: "satin" },
+  door_sliding: { label: "슬라이드 중문", cat: "arch", kind: "door_sliding", w: 0.08, d: 1.3, h: 2.05, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
+  door_swing: { label: "양개형 중문", cat: "arch", kind: "door_swing", w: 0.08, d: 1.3, h: 2.05, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
+  pillar: { label: "기둥", cat: "arch", kind: "wall", w: 0.4, d: 0.4, h: 2.3, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
+  // 수납 · 주방
+  wall_cab: { label: "붙박이·수납장", cat: "storage", kind: "box", w: 1.2, d: 0.55, h: 2.0, y: 0, rotY: 0, color: "#F4EFE7", finish: "matte" },
+  upper_cab: { label: "벽부착 상부장", cat: "storage", kind: "box", w: 1.4, d: 0.35, h: 0.7, y: 1.45, rotY: 0, color: "#FFFFFF", finish: "matte" },
+  kitchen: { label: "일자 싱크대", cat: "storage", kind: "kitchen", w: 2.4, d: 0.62, h: 0.88, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  island: { label: "아일랜드 식탁", cat: "storage", kind: "island", w: 1.6, d: 0.75, h: 0.88, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  appliance: { label: "냉장고·가전", cat: "storage", kind: "appliance", w: 0.92, d: 0.75, h: 1.9, y: 0, rotY: 0, color: "#E6E4E0", finish: "satin" },
+  // 가구 · 펫존
+  sofa: { label: "소파", cat: "furniture", kind: "sofa", w: 2.4, d: 0.88, h: 0.84, y: 0, rotY: 0, color: "#8D8A84", finish: "matte" },
+  tv: { label: "벽걸이 TV", cat: "furniture", kind: "tv", w: 1.5, d: 0.08, h: 0.85, y: 0.5, rotY: 0, color: "#262523", finish: "gloss" },
+  dining_round: { label: "원형 식탁", cat: "furniture", kind: "dining_round", w: 1.1, d: 1.1, h: 0.75, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  dining_rect: { label: "사각 식탁", cat: "furniture", kind: "dining_rect", w: 1.6, d: 0.85, h: 0.75, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  bed: { label: "침대", cat: "furniture", kind: "bed", w: 1.6, d: 2.0, h: 0.56, y: 0, rotY: 0, color: "#C29B70", finish: "matte" },
+  desk: { label: "책상", cat: "furniture", kind: "desk", w: 1.4, d: 0.7, h: 0.74, y: 0, rotY: 0, color: "#C29B70", finish: "satin" },
+  cat_tower: { label: "캣타워", cat: "furniture", kind: "cat_tower", w: 0.6, d: 0.6, h: 1.65, y: 0, rotY: 0, color: "#C29B70", finish: "matte" },
+  litter: { label: "자동 화장실", cat: "furniture", kind: "litter", w: 0.56, d: 0.68, h: 0.75, y: 0, rotY: 0, color: "#FFFFFF", finish: "gloss" }
 };
 
 function pxToX(px) {
@@ -100,7 +93,8 @@ function pxToX(px) {
 function pyToZ(py) {
   return Number(((py - ORIGIN_Y) / SCALE).toFixed(2));
 }
-function snap(v, step = 0.05) {
+function snapVal(v, step = 0.05) {
+  if (!step || step <= 0) return Number(v.toFixed(3));
   return Number((Math.round(v / step) * step).toFixed(2));
 }
 
@@ -118,7 +112,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.68,
       y: 0.22,
       rotY: 0,
-      color: "ivory"
+      color: "#F4EFE7",
+      finish: "matte"
     },
     {
       id: "it-bench",
@@ -131,7 +126,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.44,
       y: 0,
       rotY: 0,
-      color: "oak"
+      color: "#C29B70",
+      finish: "satin"
     },
     {
       id: "it-mid-door",
@@ -144,7 +140,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 2.02,
       y: 0,
       rotY: 0,
-      color: "champagne"
+      color: "#C5A87E",
+      finish: "satin"
     },
     {
       id: "it-hall-closet",
@@ -157,7 +154,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.9,
       y: 0,
       rotY: 0,
-      color: "ivory"
+      color: "#F4EFE7",
+      finish: "matte"
     },
     // 거실 공통
     {
@@ -171,7 +169,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.38,
       y: 0,
       rotY: 0,
-      color: "oak"
+      color: "#C29B70",
+      finish: "satin"
     },
     {
       id: "it-hidden1",
@@ -184,7 +183,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.9,
       y: 0,
       rotY: 0,
-      color: "stone"
+      color: "#E6DFD3",
+      finish: "matte"
     },
     {
       id: "it-hidden2",
@@ -197,7 +197,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.3,
       y: 0,
       rotY: 0,
-      color: "stone"
+      color: "#E6DFD3",
+      finish: "matte"
     },
     // 주방 & 침실2 수납 가벽
     {
@@ -211,7 +212,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.88,
       y: 0,
       rotY: 0,
-      color: "oak"
+      color: "#C29B70",
+      finish: "satin"
     },
     {
       id: "it-fridge",
@@ -224,7 +226,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.92,
       y: 0,
       rotY: 0,
-      color: "appliance"
+      color: "#E6E4E0",
+      finish: "satin"
     },
     {
       id: "it-dining",
@@ -237,7 +240,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.75,
       y: 0,
       rotY: 0,
-      color: "oak"
+      color: "#C29B70",
+      finish: "satin"
     },
     {
       id: "it-partition",
@@ -250,7 +254,37 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.95,
       y: 0,
       rotY: 0,
-      color: "ivory"
+      color: "#F4EFE7",
+      finish: "matte"
+    },
+    // 공용욕실 파티션 & 벤치 (유리 vs 조적 직접 비교 편집 가능!)
+    {
+      id: "it-bath-part",
+      label: "공용욕실 하프파티션",
+      kind: "wall",
+      x: pxToX(492),
+      z: pyToZ(263),
+      w: 0.1,
+      d: 1.15,
+      h: 1.15,
+      y: 0,
+      rotY: 0,
+      color: "#E6DFD3",
+      finish: "matte"
+    },
+    {
+      id: "it-bath-bench",
+      label: "공용욕실 샤워 벤치",
+      kind: "box",
+      x: pxToX(512.5),
+      z: pyToZ(264),
+      w: 0.52,
+      d: 1.1,
+      h: 0.43,
+      y: 0,
+      rotY: 0,
+      color: "#E6DFD3",
+      finish: "matte"
     },
     // 안방 & 발코니
     {
@@ -264,7 +298,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.56,
       y: 0,
       rotY: 0,
-      color: "oak"
+      color: "#C29B70",
+      finish: "matte"
     },
     {
       id: "it-master-ward",
@@ -277,7 +312,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.95,
       y: 0,
       rotY: 0,
-      color: "ivory"
+      color: "#F4EFE7",
+      finish: "matte"
     },
     {
       id: "it-washer",
@@ -290,7 +326,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 1.55,
       y: 0,
       rotY: 0,
-      color: "appliance"
+      color: "#E6E4E0",
+      finish: "satin"
     },
     {
       id: "it-litter",
@@ -303,7 +340,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       h: 0.75,
       y: 0,
       rotY: 0,
-      color: "white"
+      color: "#FFFFFF",
+      finish: "gloss"
     }
   ];
 
@@ -320,7 +358,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 0.85,
         y: 0.5,
         rotY: 0,
-        color: "dark"
+        color: "#262523",
+        finish: "gloss"
       },
       {
         id: "it-game-cab",
@@ -333,7 +372,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 1.6,
         y: 0,
         rotY: 0,
-        color: "ivory"
+        color: "#F4EFE7",
+        finish: "matte"
       },
       {
         id: "it-sofa",
@@ -346,7 +386,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 0.84,
         y: 0,
         rotY: 0,
-        color: "gray"
+        color: "#8D8A84",
+        finish: "matte"
       }
     );
   } else {
@@ -362,7 +403,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 0.85,
         y: 0.5,
         rotY: 180,
-        color: "dark"
+        color: "#262523",
+        finish: "gloss"
       },
       {
         id: "it-tv-recess",
@@ -375,7 +417,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 0.28,
         y: 0.14,
         rotY: 0,
-        color: "ivory"
+        color: "#F4EFE7",
+        finish: "matte"
       },
       {
         id: "it-sofa",
@@ -388,7 +431,8 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
         h: 0.84,
         y: 0,
         rotY: 180,
-        color: "gray"
+        color: "#8D8A84",
+        finish: "matte"
       }
     );
   }
@@ -406,7 +450,10 @@ class Trivien3DApp {
     this.controls = null;
     this.shellGroup = null;
     this.editableGroup = null;
+    this.blueprintMesh = null;
+    this.blueprintTex = null;
     this.selectionHelper = null;
+    this.measureGroup = null;
     this.rafId = null;
     this.mounted = false;
 
@@ -417,37 +464,41 @@ class Trivien3DApp {
     this.camFromTarget = new THREE.Vector3();
     this.camToTarget = new THREE.Vector3();
     this.camStartTime = 0;
-    this.camDuration = 540;
+    this.camDuration = 520;
 
-    // Editor state
+    // CAD Options
     this.options = {
       wallMode: "cutaway", // cutaway | full | low
       flippedV: true,
       showLabels: true,
       editMode: false,
+      measureMode: false,
+      snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
+      blueprintOpacity: 0, // 0 | 0.55 | 0.92
       activePreset: "overview"
     };
     this.items = createDefaultItems("A", "sliding");
     this.selectedId = null;
     this.itemMeshMap = new Map();
 
-    // Pointer drag state
+    // Drag & Measure state
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.draggingItemId = null;
     this.dragOffset = new THREE.Vector3();
-    this.dragStartPos = { x: 0, z: 0 };
     this.didMoveDrag = false;
     this.pointerDownClient = { x: 0, y: 0 };
 
-    // Callbacks registered by app.js
-    this.callbacks = {
-      onSelect: null,
-      onChange: null
-    };
+    // 2-Point Ruler State (in world XZ)
+    this.measurePtA = null;
+    this.measurePtB = null;
+    this.measureBadgeEl = null;
+    this.selBadgeEl = null;
 
+    this.callbacks = { onSelect: null, onChange: null, onMeasure: null };
     this.labelEls = [];
+
     this._onResize = this.resize.bind(this);
     this._onPointerDown = this.handlePointerDown.bind(this);
     this._onPointerMove = this.handlePointerMove.bind(this);
@@ -457,6 +508,7 @@ class Trivien3DApp {
   mount(containerEl, labelLayerEl, callbacks = {}) {
     if (callbacks.onSelect) this.callbacks.onSelect = callbacks.onSelect;
     if (callbacks.onChange) this.callbacks.onChange = callbacks.onChange;
+    if (callbacks.onMeasure) this.callbacks.onMeasure = callbacks.onMeasure;
     if (!containerEl) return;
 
     if (this.mounted && this.container === containerEl) {
@@ -490,9 +542,9 @@ class Trivien3DApp {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 2.2;
-    this.controls.maxDistance = 24;
-    this.controls.maxPolarAngle = Math.PI / 2.08;
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 26;
+    this.controls.maxPolarAngle = Math.PI / 2.05;
     const fz = this.options.flippedV ? -1 : 1;
     this.controls.target.set(CAMERA_PRESETS.overview.target[0], CAMERA_PRESETS.overview.target[1], CAMERA_PRESETS.overview.target[2] * fz);
     this.controls.update();
@@ -509,6 +561,7 @@ class Trivien3DApp {
 
     this.setupLights();
     this.setupGround();
+    this.setupBlueprintUnderlay();
     this.rebuildShell();
     this.rebuildEditableItems();
     this.buildLabels();
@@ -519,9 +572,7 @@ class Trivien3DApp {
   }
 
   setupLights() {
-    const hemi = new THREE.HemisphereLight(0xfffaf2, 0xd8cec2, 0.86);
-    this.scene.add(hemi);
-
+    this.scene.add(new THREE.HemisphereLight(0xfffaf2, 0xd8cec2, 0.88));
     const sun = new THREE.DirectionalLight(0xfff7ea, 1.15);
     sun.position.set(-7, 13, 8);
     sun.castShadow = true;
@@ -529,7 +580,7 @@ class Trivien3DApp {
     sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 36;
-    const d = 9.8;
+    const d = 10;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -543,17 +594,52 @@ class Trivien3DApp {
   }
 
   setupGround() {
-    const planeGeo = new THREE.PlaneGeometry(46, 46);
-    const planeMat = new THREE.MeshStandardMaterial({ color: 0xeee9e0, roughness: 0.96, metalness: 0.0 });
-    const ground = new THREE.Mesh(planeGeo, planeMat);
+    const planeMat = new THREE.MeshStandardMaterial({ color: 0xeee9e0, roughness: 0.96 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), planeMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.06;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    const grid = new THREE.GridHelper(28, 28, 0xd9d0c3, 0xe4ddd2);
-    grid.position.y = -0.055;
+    const grid = new THREE.GridHelper(28, 56, 0xd4cabd, 0xe5dfd5);
+    grid.position.y = -0.054;
     this.scene.add(grid);
+  }
+
+  // Exact 1:1 2D Blueprint Floor Underlay (clean-orig-304.png calibrated to 40px = 1m)
+  setupBlueprintUnderlay() {
+    const loader = new THREE.TextureLoader();
+    loader.load("assets/clean-orig-304.png?v=5", (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.blueprintTex = tex;
+      const w = 923 / SCALE; // 23.075m
+      const d = 676 / SCALE; // 16.9m
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: this.options.blueprintOpacity,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 0.022;
+      mesh.visible = this.options.blueprintOpacity > 0;
+      this.blueprintMesh = mesh;
+      this.syncBlueprintTransform();
+      this.scene.add(mesh);
+    });
+  }
+
+  syncBlueprintTransform() {
+    if (!this.blueprintMesh) return;
+    const fz = this.options.flippedV ? -1 : 1;
+    const cx = (923 / 2 - ORIGIN_X) / SCALE; // +1.4125m
+    const cz = ((676 / 2 - ORIGIN_Y) / SCALE) * fz; // -1.175m * fz
+    this.blueprintMesh.position.set(cx, 0.022, cz);
+    this.blueprintMesh.scale.set(1, fz, 1); // local Y maps to world -Z after -PI/2 X rotation
+    this.blueprintMesh.material.opacity = this.options.blueprintOpacity;
+    this.blueprintMesh.visible = this.options.blueprintOpacity > 0.01;
   }
 
   wx(px) {
@@ -648,8 +734,7 @@ class Trivien3DApp {
         color: 0xd8ebf5,
         transparent: true,
         opacity: 0.42,
-        roughness: 0.12,
-        metalness: 0.05
+        roughness: 0.12
       });
       const glass = new THREE.Mesh(new THREE.BoxGeometry(len - 0.08, glassH, 0.03), glassMat);
       glass.position.set((ax + bx) / 2, sillH + glassH / 2, (az + bz) / 2);
@@ -701,7 +786,7 @@ class Trivien3DApp {
   }
 
   // ============================================================
-  // 1. 고정 건축 쉘 (공용부 · 10개 방 바닥 · 외벽 · 내력벽 · 5개 실측 출입문 · 고정 욕실설비)
+  // 1. 고정 건축 쉘 (외벽 · 내력벽 · 5개 실측 출입문 · 고정 배관)
   // ============================================================
   rebuildShell() {
     this.disposeGroup(this.shellGroup);
@@ -751,10 +836,10 @@ class Trivien3DApp {
     this.addWindowWall(g, 207, 179, 378, 179, wallH);
     this.addWindowWall(g, 207, 179, 207, 295, wallH);
     this.addWallSegment(g, 378, 179, 378, 258, wallH);
-    this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor); // 북측방 문
+    this.addHingedDoor(g, 378, 290, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor);
     this.addWallSegment(g, 207, 295, 378, 295, wallH);
 
-    // 거실 좌측 확장창 + 북측벽 돌출 기둥 2개
+    // 거실 확장창 + 돌출 기둥 2개
     this.addWindowWall(g, 187, 295, 187, 448, wallH);
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
@@ -769,22 +854,22 @@ class Trivien3DApp {
     this.addWallSegment(g, 255, 448, 387, 448, wallH);
     this.addWindowWall(g, 255, 448, 255, 592, wallH);
     this.addWallSegment(g, 387, 448, 387, 456, wallH);
-    this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor); // 안방 문
+    this.addHingedDoor(g, 387, 488, 32, "v", { along: -1, intoX: -1 }, wallH, matRoomDoor);
     this.addWallSegment(g, 387, 489, 387, 508, wallH);
-    this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // 부부욕실 문
+    this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor);
     this.addWallSegment(g, 387, 538, 387, 592, wallH);
 
     this.addWallSegment(g, 387, 503, 450, 503, wallH);
     this.addWallSegment(g, 450, 486, 450, 592, wallH);
     this.addWallSegment(g, 450, 486, 454, 486, wallH);
-    this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor); // 침실2 문
+    this.addHingedDoor(g, 454, 486, 30, "h", { along: 1, intoY: 1 }, wallH, matRoomDoor);
 
-    // 우측 외벽 (전실 · 주방 확장창 · 침실2 확장창)
+    // 우측 외벽
     this.addWallSegment(g, 618, 272, 618, 372, wallH);
     this.addWindowWall(g, 618, 372, 618, 486, wallH);
     this.addWindowWall(g, 618, 486, 618, 592, wallH);
 
-    // 현관 방화문 & 공용욕실 벽체 (전실과 완벽 차단)
+    // 현관 방화문 & 공용욕실 외벽 (전실과 완벽 밀봉)
     this.addWallSegment(g, 526, 272, 554, 272, wallH);
     this.addWallSegment(g, 596, 272, 618, 272, wallH);
     const frontDoor = this.rectBounds(554, 270, 596, 275);
@@ -794,33 +879,28 @@ class Trivien3DApp {
     this.addWallSegment(g, 428, 237, 526, 237, wallH);
     this.addWallSegment(g, 526, 237, 526, 307, wallH);
     this.addWallSegment(g, 428, 237, 428, 272, wallH);
-    this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // 공용욕실 문
+    this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor);
     this.addWallSegment(g, 428, 302, 428, 307, wallH);
     this.addWallSegment(g, 428, 307, 526, 307, wallH);
 
-    // 복도↔주방 벽 + 벽면 거울
+    // 복도↔주방 경계벽 + 벽면 거울
     this.addWallSegment(g, 434, 370, 618, 370, wallH);
     const mirrorB = this.rectBounds(448, 364, 492, 367);
     const mirrorH = Math.min(1.25, wallH * 0.85);
     this.addBox(g, mirrorB.w, mirrorH, 0.03, mirrorB.cx, 0.35 + mirrorH / 2, mirrorB.cz, matMirror, false, false);
     this.addBox(g, mirrorB.w, 0.025, 0.04, mirrorB.cx, 0.35 + mirrorH + 0.03, mirrorB.cz, matGlow, false, false);
 
-    // 거실↔발코니 터닝도어 + 하단 캣도어
+    // 터닝도어 + 캣도어
     const turnDoor = this.rectBounds(212, 446, 250, 450);
     this.addBox(g, turnDoor.w, Math.min(2.0, wallH), 0.06, turnDoor.cx, Math.min(2.0, wallH) / 2, turnDoor.cz, matIvoryCab);
     const petDoor = this.rectBounds(226, 445, 236, 451);
-    const petMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
-    this.addBox(g, petDoor.w, 0.26, 0.08, petDoor.cx, 0.18, petDoor.cz, petMat);
+    this.addBox(g, petDoor.w, 0.26, 0.08, petDoor.cx, 0.18, petDoor.cz, new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 }));
 
-    // 고정 욕실 배관 설비 (공용욕실: 변기·세면대·하프파티션·샤워벤치 / 부부욕실: 미니세면대·변기·샤워존)
+    // 고정 배관 도기 (양변기·세면대)
     const mainToilet = this.rectBounds(436, 240, 454, 260);
     this.addBox(g, mainToilet.w, 0.42, mainToilet.d, mainToilet.cx, 0.21, mainToilet.cz, matCeramic);
     const mainSink = this.rectBounds(462, 240, 486, 258);
     this.addBox(g, mainSink.w, 0.78, mainSink.d, mainSink.cx, 0.39, mainSink.cz, matCeramic);
-    const halfPart = this.rectBounds(490, 240, 494, 286);
-    this.addBox(g, halfPart.w, Math.min(1.15, wallH), halfPart.d, halfPart.cx, Math.min(1.15, wallH) / 2, halfPart.cz, matStoneWall);
-    const showerBench = this.rectBounds(502, 242, 523, 286);
-    this.addBox(g, showerBench.w, 0.43, showerBench.d, showerBench.cx, 0.215, showerBench.cz, matStoneWall);
 
     const subSink = this.rectBounds(424, 508, 444, 524);
     this.addBox(g, subSink.w, 0.76, subSink.d, subSink.cx, 0.38, subSink.cz, matCeramic);
@@ -830,37 +910,58 @@ class Trivien3DApp {
     this.addBox(g, subShower.w, 0.02, subShower.d, subShower.cx, 0.005, subShower.cz, matMirror, false, true);
 
     this.scene.add(g);
+    this.syncBlueprintTransform();
   }
 
   // ============================================================
-  // 2. 직접 편집 가능한 가구 · 수납장 · 가벽 · 중문
+  // 2. 편집 가능한 요소 빌더 (색상 HEX + 마감 재질 + 19종 모델)
   // ============================================================
+  createMainMaterial(item) {
+    const hex = resolveColorHex(item.color);
+    const finish = item.finish || "matte";
+    if (finish === "glass") {
+      return new THREE.MeshPhysicalMaterial({
+        color: hex,
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.16,
+        metalness: 0.05
+      });
+    }
+    if (finish === "gloss") {
+      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.16, metalness: 0.24 });
+    }
+    if (finish === "satin") {
+      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.44, metalness: 0.1 });
+    }
+    return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.03 });
+  }
+
   buildItemMesh(item) {
     const fz = this.options.flippedV ? -1 : 1;
     const wallH = this.getWallHeight();
     const grp = new THREE.Group();
     grp.userData.itemId = item.id;
 
-    const baseColor = COLOR_PALETTE[item.color] ?? COLOR_PALETTE.oak;
-    const matMain = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.62 });
+    const matMain = this.createMainMaterial(item);
     const matDark = new THREE.MeshStandardMaterial({ color: 0x262523, roughness: 0.35, metalness: 0.4 });
     const matDarkOak = new THREE.MeshStandardMaterial({ color: 0x7a593d, roughness: 0.6 });
     const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
     const matIvory = new THREE.MeshStandardMaterial({ color: 0xf4efe7, roughness: 0.55 });
     const matGlow = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
-    const matGlass = new THREE.MeshPhysicalMaterial({ color: 0xf7f2ea, transparent: true, opacity: 0.58, roughness: 0.35 });
+    const matGlass = new THREE.MeshPhysicalMaterial({ color: 0xf7f2ea, transparent: true, opacity: 0.54, roughness: 0.28 });
 
-    const w = Math.max(0.06, item.w || 0.6);
-    const d = Math.max(0.06, item.d || 0.6);
-    // Clamp tall items cleanly when in low-wall mode, otherwise keep true height
-    const rawH = Math.max(0.1, item.h || 0.8);
-    const h = this.options.wallMode === "low" ? Math.min(rawH, 0.9) : Math.min(rawH, Math.max(wallH + 0.15, 1.4));
-    const yBase = item.y || 0;
+    const w = Math.max(0.02, item.w || 0.6);
+    const d = Math.max(0.02, item.d || 0.6);
+    const rawH = Math.max(0.05, item.h || 0.8);
+    const h = this.options.wallMode === "low" ? Math.min(rawH, 0.85) : Math.min(rawH, Math.max(wallH + 0.2, 2.4));
+    const yBase = Math.max(0, item.y || 0);
 
     switch (item.kind) {
       case "sofa": {
         this.addBox(grp, w, h * 0.48, d, 0, h * 0.24, 0, matMain);
-        this.addBox(grp, w, h * 0.52, Math.min(0.24, d * 0.28), 0, h * 0.72, -fz * (d / 2 - Math.min(0.12, d * 0.14)), matMain);
+        const bkD = Math.min(0.24, d * 0.28);
+        this.addBox(grp, w, h * 0.52, bkD, 0, h * 0.72, -fz * (d / 2 - bkD / 2), matMain);
         const armW = Math.min(0.18, w * 0.1);
         this.addBox(grp, armW, h * 0.32, d, -w / 2 + armW / 2, h * 0.6, 0, matMain);
         this.addBox(grp, armW, h * 0.32, d, w / 2 - armW / 2, h * 0.6, 0, matMain);
@@ -872,7 +973,7 @@ class Trivien3DApp {
         top.position.y = h - 0.02;
         top.castShadow = true;
         grp.add(top);
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.46, h - 0.04, 20), matDarkOak);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.46, Math.max(0.06, h - 0.04), 20), matDarkOak);
         leg.position.y = (h - 0.04) / 2;
         grp.add(leg);
         break;
@@ -883,7 +984,7 @@ class Trivien3DApp {
         top.position.y = h - 0.02;
         top.castShadow = true;
         grp.add(top);
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, h - 0.04, 20), matDarkOak);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, Math.max(0.06, h - 0.04), 20), matDarkOak);
         leg.position.y = (h - 0.04) / 2;
         grp.add(leg);
         const cr = r + 0.16;
@@ -892,22 +993,35 @@ class Trivien3DApp {
         }
         break;
       }
+      case "dining_rect": {
+        this.addBox(grp, w, 0.045, d, 0, h - 0.022, 0, matMain);
+        const lx = w / 2 - 0.08;
+        const lz = d / 2 - 0.08;
+        for (const [cx, cz] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
+          this.addBox(grp, 0.06, h - 0.045, 0.06, cx, (h - 0.045) / 2, cz, matDarkOak);
+        }
+        const chOff = d / 2 + 0.18;
+        for (const sx of [-w * 0.26, w * 0.26]) {
+          this.addBox(grp, 0.36, 0.44, 0.36, sx, 0.22, -chOff, matDarkOak);
+          this.addBox(grp, 0.36, 0.44, 0.36, sx, 0.22, chOff, matDarkOak);
+        }
+        break;
+      }
       case "kitchen": {
-        this.addBox(grp, w, h - 0.04, d, 0, (h - 0.04) / 2, 0, matMain);
+        this.addBox(grp, w, Math.max(0.1, h - 0.04), d, 0, (h - 0.04) / 2, 0, matMain);
         this.addBox(grp, w + 0.02, 0.04, d + 0.02, 0, h - 0.02, 0, matWhite);
-        // 인덕션(좌) & 언더싱크볼(우)
         this.addBox(grp, Math.min(0.7, w * 0.23), 0.02, d * 0.68, -w * 0.2, h + 0.005, 0, matDark);
         this.addBox(grp, Math.min(0.75, w * 0.24), 0.02, d * 0.68, w * 0.2, h + 0.005, 0, matDark);
         break;
       }
       case "island": {
-        this.addBox(grp, w, h - 0.05, d, 0, (h - 0.05) / 2, 0, matMain);
+        this.addBox(grp, w, Math.max(0.1, h - 0.05), d, 0, (h - 0.05) / 2, 0, matMain);
         this.addBox(grp, w + 0.04, 0.05, d + 0.04, 0, h - 0.025, 0, matWhite);
         break;
       }
       case "bed": {
         this.addBox(grp, w, h * 0.5, d, 0, h * 0.25, 0, matMain);
-        this.addBox(grp, w - 0.08, h * 0.44, d - 0.08, 0, h * 0.7, 0, matIvory);
+        this.addBox(grp, Math.max(0.1, w - 0.08), h * 0.44, Math.max(0.1, d - 0.08), 0, h * 0.7, 0, matIvory);
         const pz = -fz * (d / 2 - 0.26);
         this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, -w * 0.22, h + 0.02, pz, matWhite);
         this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, w * 0.22, h + 0.02, pz, matWhite);
@@ -915,12 +1029,12 @@ class Trivien3DApp {
       }
       case "desk": {
         this.addBox(grp, w, 0.04, d, 0, h - 0.02, 0, matMain);
-        this.addBox(grp, 0.05, h - 0.04, d - 0.06, -w / 2 + 0.06, (h - 0.04) / 2, 0, matDark);
-        this.addBox(grp, 0.05, h - 0.04, d - 0.06, w / 2 - 0.06, (h - 0.04) / 2, 0, matDark);
+        this.addBox(grp, 0.05, h - 0.04, Math.max(0.05, d - 0.06), -w / 2 + 0.06, (h - 0.04) / 2, 0, matDark);
+        this.addBox(grp, 0.05, h - 0.04, Math.max(0.05, d - 0.06), w / 2 - 0.06, (h - 0.04) / 2, 0, matDark);
         break;
       }
       case "tv": {
-        this.addBox(grp, w, h, Math.max(0.05, d), 0, h / 2, 0, matDark);
+        this.addBox(grp, w, h, Math.max(0.04, d), 0, h / 2, 0, matMain);
         break;
       }
       case "floating_cab": {
@@ -963,9 +1077,26 @@ class Trivien3DApp {
         this.addBox(grp, w * 0.75, 0.04, d * 0.75, 0, h * 0.92, 0, matMain);
         break;
       }
+      case "door_room": {
+        const openA = 0.6;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, Math.max(0.04, d)), matMain);
+        leaf.position.set(-w / 2 + (w / 2) * Math.cos(openA), h / 2, fz * (w / 2) * Math.sin(openA));
+        leaf.rotation.y = -fz * openA;
+        leaf.castShadow = true;
+        grp.add(leaf);
+        const arcStart = fz === 1 ? -Math.PI / 2 : 0;
+        const arc = new THREE.Mesh(
+          new THREE.RingGeometry(w - 0.05, w, 24, 1, arcStart, Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0xb67b52, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+        );
+        arc.rotation.x = -Math.PI / 2;
+        arc.position.set(-w / 2, 0.025, 0);
+        grp.add(arc);
+        break;
+      }
       case "door_sliding": {
-        this.addBox(grp, 0.05, h, d, 0, h / 2, 0, matGlass, false, false);
-        this.addBox(grp, 0.08, 0.06, d + 0.08, 0, h, 0, matMain);
+        this.addBox(grp, Math.max(0.04, w), h, d, 0, h / 2, 0, matGlass, false, false);
+        this.addBox(grp, Math.max(0.07, w + 0.02), 0.06, d + 0.08, 0, h, 0, matMain);
         break;
       }
       case "door_swing": {
@@ -978,24 +1109,26 @@ class Trivien3DApp {
         const smallLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, smallLen), matGlass);
         smallLeaf.position.set(0, h / 2, fz * (d / 2 - smallLen / 2));
         grp.add(smallLeaf);
-        // 스윙 반경 경고 아크
         const thetaStart = fz === 1 ? -Math.PI / 2 : 0;
-        const arcGeo = new THREE.RingGeometry(bigLen - 0.07, bigLen, 24, 1, thetaStart, Math.PI / 2);
-        const arcMat = new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
-        const arc = new THREE.Mesh(arcGeo, arcMat);
+        const arc = new THREE.Mesh(
+          new THREE.RingGeometry(bigLen - 0.07, bigLen, 24, 1, thetaStart, Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+        );
         arc.rotation.x = -Math.PI / 2;
         arc.position.set(0, 0.025, -fz * (d / 2));
         grp.add(arc);
         break;
       }
       case "wall": {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
-        const capMat = new THREE.MeshStandardMaterial({ color: 0xc9bfb1, roughness: 0.7 });
-        this.addBox(grp, w + 0.01, 0.02, d + 0.01, 0, h + 0.01, 0, capMat, false, false);
+        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
+        if (item.finish !== "glass") {
+          const capMat = new THREE.MeshStandardMaterial({ color: 0xc9bfb1, roughness: 0.7 });
+          this.addBox(grp, w + 0.008, 0.02, d + 0.008, 0, h + 0.01, 0, capMat, false, false);
+        }
         break;
       }
       default: {
-        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain);
+        this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
         break;
       }
     }
@@ -1014,6 +1147,7 @@ class Trivien3DApp {
     this.itemMeshMap.clear();
 
     for (const item of this.items) {
+      if (item.hidden) continue;
       const grp = this.buildItemMesh(item);
       g.add(grp);
       this.itemMeshMap.set(item.id, grp);
@@ -1037,13 +1171,52 @@ class Trivien3DApp {
     if (!this.options.editMode || !this.selectedId) return;
     const grp = this.itemMeshMap.get(this.selectedId);
     if (!grp) return;
-    const helper = new THREE.BoxHelper(grp, 0xd97706);
+    const item = this.items.find((x) => x.id === this.selectedId);
+    const col = item && item.locked ? 0x6b7280 : 0xd97706;
+    const helper = new THREE.BoxHelper(grp, col);
     this.selectionHelper = helper;
     this.scene.add(helper);
   }
 
   // ============================================================
-  // 3. Pointer Raycast Selection & Drag-to-Move (PC + Mobile)
+  // 3. 2-Point Distance Ruler (📏 실측 자)
+  // ============================================================
+  rebuildMeasureVisual() {
+    this.disposeGroup(this.measureGroup);
+    if (!this.measurePtA) return;
+    const g = new THREE.Group();
+    this.measureGroup = g;
+
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0xe11d48 });
+    const pinA = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), pinMat);
+    pinA.position.set(this.measurePtA.x, 0.08, this.measurePtA.z);
+    g.add(pinA);
+
+    if (this.measurePtB) {
+      const pinB = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), pinMat);
+      pinB.position.set(this.measurePtB.x, 0.08, this.measurePtB.z);
+      g.add(pinB);
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(this.measurePtA.x, 0.09, this.measurePtA.z),
+        new THREE.Vector3(this.measurePtB.x, 0.09, this.measurePtB.z)
+      ]);
+      const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xe11d48, linewidth: 2 }));
+      g.add(line);
+    }
+    this.scene.add(g);
+  }
+
+  clearMeasure() {
+    this.measurePtA = null;
+    this.measurePtB = null;
+    this.disposeGroup(this.measureGroup);
+    if (this.measureBadgeEl) this.measureBadgeEl.style.opacity = "0";
+    if (this.callbacks.onMeasure) this.callbacks.onMeasure(null);
+  }
+
+  // ============================================================
+  // 4. Pointer Raycast Selection, Floor Drag & Ruler Clicks
   // ============================================================
   getPointerNDC(ev) {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1063,10 +1236,35 @@ class Trivien3DApp {
   }
 
   handlePointerDown(ev) {
-    if (!this.options.editMode || !this.editableGroup) return;
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
-
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
+
+    // 2-point ruler mode
+    if (this.options.measureMode) {
+      const ndc = this.getPointerNDC(ev);
+      this.pointer.set(ndc.x, ndc.y);
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const hit = new THREE.Vector3();
+      if (this.raycaster.ray.intersectPlane(this.dragPlane, hit)) {
+        const step = this.options.snapStep || 0.01;
+        const pt = { x: snapVal(hit.x, step), z: snapVal(hit.z, step) };
+        if (!this.measurePtA || (this.measurePtA && this.measurePtB)) {
+          this.measurePtA = pt;
+          this.measurePtB = null;
+          this.rebuildMeasureVisual();
+          if (this.callbacks.onMeasure) this.callbacks.onMeasure({ state: "first", distCm: 0 });
+        } else {
+          this.measurePtB = pt;
+          this.rebuildMeasureVisual();
+          const distM = Math.hypot(this.measurePtB.x - this.measurePtA.x, this.measurePtB.z - this.measurePtA.z);
+          if (this.callbacks.onMeasure) this.callbacks.onMeasure({ state: "done", distCm: Math.round(distM * 100) });
+        }
+      }
+      return;
+    }
+
+    if (!this.options.editMode || !this.editableGroup) return;
+
     const ndc = this.getPointerNDC(ev);
     this.pointer.set(ndc.x, ndc.y);
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -1077,19 +1275,17 @@ class Trivien3DApp {
       if (hitId) {
         this.selectItem(hitId);
         const item = this.items.find((x) => x.id === hitId);
-        if (item) {
+        if (item && !item.locked) {
           const planeHit = new THREE.Vector3();
           if (this.raycaster.ray.intersectPlane(this.dragPlane, planeHit)) {
             const fz = this.options.flippedV ? -1 : 1;
             this.draggingItemId = hitId;
-            this.dragStartPos = { x: item.x, z: item.z };
             this.dragOffset.set(item.x - planeHit.x, 0, item.z * fz - planeHit.z);
             this.didMoveDrag = false;
             this.controls.enabled = false;
             this.renderer.domElement.style.cursor = "move";
           }
         }
-        return;
       }
     }
   }
@@ -1108,9 +1304,9 @@ class Trivien3DApp {
     if (!item || !grp) return;
 
     const fz = this.options.flippedV ? -1 : 1;
-    const nextX = snap(Math.max(-6.2, Math.min(6.4, planeHit.x + this.dragOffset.x)), 0.05);
-    const nextWorldZ = planeHit.z + this.dragOffset.z;
-    const nextZ = snap(Math.max(-5.8, Math.min(5.8, nextWorldZ * fz)), 0.05);
+    const step = this.options.snapStep;
+    const nextX = snapVal(Math.max(-6.4, Math.min(6.6, planeHit.x + this.dragOffset.x)), step);
+    const nextZ = snapVal(Math.max(-6.0, Math.min(6.0, (planeHit.z + this.dragOffset.z) * fz)), step);
 
     if (nextX !== item.x || nextZ !== item.z) {
       item.x = nextX;
@@ -1129,14 +1325,11 @@ class Trivien3DApp {
       this.didMoveDrag = false;
       this.controls.enabled = true;
       this.renderer.domElement.style.cursor = this.options.editMode ? "pointer" : "grab";
-      if (moved) {
-        this.emitChange(true);
-      }
+      if (moved) this.emitChange(true);
       return;
     }
 
-    // Short tap on empty floor in edit mode clears selection
-    if (this.options.editMode && ev.target === this.renderer.domElement) {
+    if (this.options.editMode && !this.options.measureMode && ev.target === this.renderer.domElement) {
       const dist = Math.hypot(ev.clientX - this.pointerDownClient.x, ev.clientY - this.pointerDownClient.y);
       if (dist < 6) {
         const ndc = this.getPointerNDC(ev);
@@ -1191,14 +1384,16 @@ class Trivien3DApp {
   addItem(templateKey) {
     const tpl = ITEM_TEMPLATES[templateKey] || ITEM_TEMPLATES.wall;
     const fz = this.options.flippedV ? -1 : 1;
-    // Spawn near current camera look target inside unit bounds
     const tx = this.controls ? this.controls.target.x : -0.5;
     const tz = this.controls ? this.controls.target.z * fz : 0;
+    const step = this.options.snapStep || 0.05;
     const item = {
       id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       ...tpl,
-      x: snap(Math.max(-4.5, Math.min(4.5, tx)), 0.05),
-      z: snap(Math.max(-4.0, Math.min(4.0, tz)), 0.05)
+      x: snapVal(Math.max(-4.5, Math.min(4.5, tx)), step),
+      z: snapVal(Math.max(-4.0, Math.min(4.0, tz)), step),
+      locked: false,
+      hidden: false
     };
     this.items.push(item);
     this.selectedId = item.id;
@@ -1207,22 +1402,26 @@ class Trivien3DApp {
     return item;
   }
 
-  updateSelected(patch, pushUndo = true) {
-    if (!this.selectedId) return;
-    const item = this.items.find((x) => x.id === this.selectedId);
+  updateItemById(id, patch, pushUndo = true) {
+    const item = this.items.find((x) => x.id === id);
     if (!item) return;
     Object.assign(item, patch);
     this.rebuildEditableItems();
     this.emitChange(pushUndo);
   }
 
+  updateSelected(patch, pushUndo = true) {
+    if (!this.selectedId) return;
+    this.updateItemById(this.selectedId, patch, pushUndo);
+  }
+
   nudgeSelected(screenDx, screenDz) {
     if (!this.selectedId) return;
     const item = this.items.find((x) => x.id === this.selectedId);
-    if (!item) return;
+    if (!item || item.locked) return;
     const fz = this.options.flippedV ? -1 : 1;
-    item.x = snap(item.x + screenDx, 0.05);
-    item.z = snap(item.z + screenDz * fz, 0.05);
+    item.x = Number((item.x + screenDx).toFixed(2));
+    item.z = Number((item.z + screenDz * fz).toFixed(2));
     this.rebuildEditableItems();
     this.emitChange(true);
   }
@@ -1230,8 +1429,8 @@ class Trivien3DApp {
   rotateSelected(deltaDeg) {
     if (!this.selectedId) return;
     const item = this.items.find((x) => x.id === this.selectedId);
-    if (!item) return;
-    item.rotY = ((item.rotY || 0) + deltaDeg + 360) % 360;
+    if (!item || item.locked) return;
+    item.rotY = ((Math.round(item.rotY || 0) + deltaDeg) % 360 + 360) % 360;
     this.rebuildEditableItems();
     this.emitChange(true);
   }
@@ -1244,8 +1443,10 @@ class Trivien3DApp {
       ...JSON.parse(JSON.stringify(item)),
       id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       label: `${item.label} (복사)`,
-      x: snap(item.x + 0.35, 0.05),
-      z: snap(item.z + 0.35, 0.05)
+      x: Number((item.x + 0.35).toFixed(2)),
+      z: Number((item.z + 0.35).toFixed(2)),
+      locked: false,
+      hidden: false
     };
     this.items.push(copy);
     this.selectedId = copy.id;
@@ -1253,15 +1454,23 @@ class Trivien3DApp {
     this.emitChange(true);
   }
 
-  deleteSelected() {
-    if (!this.selectedId) return;
-    this.items = this.items.filter((x) => x.id !== this.selectedId);
-    this.selectedId = null;
+  deleteItemById(id) {
+    const item = this.items.find((x) => x.id === id);
+    if (!item) return;
+    this.items = this.items.filter((x) => x.id !== id);
+    if (this.selectedId === id) this.selectedId = null;
     this.rebuildEditableItems();
     this.emitChange(true);
   }
 
-  // Labels & Camera
+  deleteSelected() {
+    if (!this.selectedId) return;
+    const item = this.items.find((x) => x.id === this.selectedId);
+    if (!item || item.locked) return;
+    this.deleteItemById(this.selectedId);
+  }
+
+  // Labels & Floating CAD Badges
   buildLabels() {
     if (!this.labelLayer) return;
     this.labelLayer.innerHTML = "";
@@ -1272,29 +1481,85 @@ class Trivien3DApp {
       this.labelLayer.appendChild(el);
       return { item, el };
     });
+
+    // Measure floating distance badge
+    this.measureBadgeEl = document.createElement("div");
+    this.measureBadgeEl.className = "v3d-cad-badge measure";
+    this.measureBadgeEl.style.opacity = "0";
+    this.labelLayer.appendChild(this.measureBadgeEl);
+
+    // Selected object floating CAD dimension badge
+    this.selBadgeEl = document.createElement("div");
+    this.selBadgeEl.className = "v3d-cad-badge sel";
+    this.selBadgeEl.style.opacity = "0";
+    this.labelLayer.appendChild(this.selBadgeEl);
+  }
+
+  projectToScreen(vx, vy, vz, w, h) {
+    const v = new THREE.Vector3(vx, vy, vz);
+    v.project(this.camera);
+    if (v.z > 1) return null;
+    return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h };
   }
 
   updateLabels() {
     if (!this.labelLayer || !this.camera || !this.renderer) return;
-    const show = this.options.showLabels;
-    this.labelLayer.style.display = show ? "block" : "none";
-    if (!show) return;
-
     const w = this.renderer.domElement.clientWidth;
     const h = this.renderer.domElement.clientHeight;
-    const v = new THREE.Vector3();
 
+    // Room labels
     for (const { item, el } of this.labelEls) {
-      v.set(this.wx(item.px), item.y, this.wz(item.py));
-      v.project(this.camera);
-      if (v.z > 1) {
+      if (!this.options.showLabels) {
         el.style.opacity = "0";
         continue;
       }
-      const sx = (v.x * 0.5 + 0.5) * w;
-      const sy = (-v.y * 0.5 + 0.5) * h;
-      el.style.opacity = "1";
-      el.style.transform = `translate(-50%, -50%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      const pt = this.projectToScreen(this.wx(item.px), item.y, this.wz(item.py), w, h);
+      if (!pt) {
+        el.style.opacity = "0";
+      } else {
+        el.style.opacity = "1";
+        el.style.transform = `translate(-50%, -50%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+      }
+    }
+
+    // Measure distance badge
+    if (this.measureBadgeEl) {
+      if (this.measurePtA && this.measurePtB) {
+        const mx = (this.measurePtA.x + this.measurePtB.x) / 2;
+        const mz = (this.measurePtA.z + this.measurePtB.z) / 2;
+        const distCm = Math.round(Math.hypot(this.measurePtB.x - this.measurePtA.x, this.measurePtB.z - this.measurePtA.z) * 100);
+        const pt = this.projectToScreen(mx, 0.35, mz, w, h);
+        if (pt) {
+          this.measureBadgeEl.textContent = `📏 ${distCm} cm (${(distCm / 100).toFixed(2)}m)`;
+          this.measureBadgeEl.style.opacity = "1";
+          this.measureBadgeEl.style.transform = `translate(-50%, -100%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+        } else {
+          this.measureBadgeEl.style.opacity = "0";
+        }
+      } else {
+        this.measureBadgeEl.style.opacity = "0";
+      }
+    }
+
+    // Selected item CAD dimension HUD badge
+    if (this.selBadgeEl) {
+      const selItem = this.options.editMode && this.selectedId ? this.items.find((x) => x.id === this.selectedId && !x.hidden) : null;
+      if (selItem) {
+        const fz = this.options.flippedV ? -1 : 1;
+        const pt = this.projectToScreen(selItem.x, (selItem.y || 0) + Math.min(selItem.h || 0.8, 2.2) + 0.25, selItem.z * fz, w, h);
+        if (pt) {
+          const wCm = Math.round((selItem.w || 0.6) * 100);
+          const dCm = Math.round((selItem.d || 0.6) * 100);
+          const hCm = Math.round((selItem.h || 0.8) * 100);
+          this.selBadgeEl.textContent = `${selItem.locked ? "🔒 " : ""}${selItem.label} · ${wCm}×${dCm}×${hCm}cm`;
+          this.selBadgeEl.style.opacity = "1";
+          this.selBadgeEl.style.transform = `translate(-50%, -100%) translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+        } else {
+          this.selBadgeEl.style.opacity = "0";
+        }
+      } else {
+        this.selBadgeEl.style.opacity = "0";
+      }
     }
   }
 
@@ -1321,6 +1586,8 @@ class Trivien3DApp {
     const prevFlip = this.options.flippedV;
     const prevWall = this.options.wallMode;
     const prevEdit = this.options.editMode;
+    const prevBp = this.options.blueprintOpacity;
+    const prevMeas = this.options.measureMode;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
@@ -1328,27 +1595,22 @@ class Trivien3DApp {
       this.rebuildShell();
       this.rebuildEditableItems();
     }
+    if (prevBp !== this.options.blueprintOpacity || prevFlip !== this.options.flippedV) {
+      this.syncBlueprintTransform();
+    }
     if (prevFlip !== this.options.flippedV) {
+      this.clearMeasure();
       this.setPreset(this.options.activePreset || "overview");
+    }
+    if (prevMeas !== this.options.measureMode) {
+      if (!this.options.measureMode) this.clearMeasure();
+      this.renderer.domElement.style.cursor = this.options.measureMode ? "crosshair" : this.options.editMode ? "pointer" : "grab";
     }
     if (prevEdit !== this.options.editMode) {
       if (!this.options.editMode) this.selectItem(null);
       else this.updateSelectionHelper();
-      this.renderer.domElement.style.cursor = this.options.editMode ? "pointer" : "grab";
+      this.renderer.domElement.style.cursor = this.options.measureMode ? "crosshair" : this.options.editMode ? "pointer" : "grab";
     }
-  }
-
-  setCameraRaw(pos, target, fov = 42) {
-    this.animatingCamera = false;
-    if (this.camera.fov !== fov) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
-    this.camera.position.set(pos[0], pos[1], pos[2]);
-    this.controls.target.set(target[0], target[1], target[2]);
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL("image/png");
   }
 
   resize() {
@@ -1391,11 +1653,15 @@ window.Trivien3DViewer = {
   selectItem: (id) => instance.selectItem(id),
   addItem: (tpl) => instance.addItem(tpl),
   updateSelected: (patch, pushUndo) => instance.updateSelected(patch, pushUndo),
+  updateItemById: (id, patch, pushUndo) => instance.updateItemById(id, patch, pushUndo),
   nudgeSelected: (dx, dz) => instance.nudgeSelected(dx, dz),
   rotateSelected: (deg) => instance.rotateSelected(deg),
   duplicateSelected: () => instance.duplicateSelected(),
   deleteSelected: () => instance.deleteSelected(),
-  setCameraRaw: (pos, target, fov) => instance.setCameraRaw(pos, target, fov),
+  deleteItemById: (id) => instance.deleteItemById(id),
+  clearMeasure: () => instance.clearMeasure(),
   createDefaultItems,
-  ITEM_TEMPLATES
+  ITEM_TEMPLATES,
+  COLOR_PRESETS,
+  resolveColorHex
 };

@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=27" />
   <script type="importmap">
   {
     "imports": {
@@ -98,14 +98,18 @@
       </div>
     </section>
 
-    <!-- TAB 1.5: 3D 배치도 & 직접 편집기 -->
+    <!-- TAB 1.5: 3D 설계 스튜디오 -->
     <section id="tab-3d" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">🧊 304호 인터랙티브 3D 배치도</h2>
-          <div class="v3d-mode-seg" id="v3dModeSeg">
-            <button class="v3d-mode-btn active" data-mode="view" type="button">👀 보기</button>
-            <button class="v3d-mode-btn" data-mode="edit" type="button">✏️ 편집</button>
+      <div class="card v3d-studio-card" id="v3dStudioCard">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <h2 class="card-title">🧊 304호 3D 설계 스튜디오</h2>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div class="v3d-mode-seg" id="v3dModeSeg">
+              <button class="v3d-mode-btn active" data-mode="view" type="button">👀 보기</button>
+              <button class="v3d-mode-btn" data-mode="edit" type="button">✏️ 편집</button>
+              <button class="v3d-mode-btn" data-mode="measure" type="button">📏 실측자</button>
+            </div>
+            <button id="v3dFullscreenBtn" class="btn btn-soft btn-sm" type="button" title="전체화면 작업">⛶ 크게</button>
           </div>
         </div>
 
@@ -124,39 +128,70 @@
             <button id="v3dResetDraftBtn" class="btn btn-soft btn-sm" type="button">🔄 기본값</button>
             <button id="v3dDelDraftBtn" class="btn btn-danger btn-sm" type="button">🗑️ 삭제</button>
           </div>
-          <div id="v3dDraftMeta" class="v3d-draft-meta">자동 저장 중 · 편집 모드에서 가구·가벽을 터치해 이동·회전·치수 조절 가능</div>
+          <div id="v3dDraftMeta" class="v3d-draft-meta">자동 저장 중 · 편집 모드에서 가구·가벽을 터치해 이동·회전·치수·색상 조절 가능</div>
         </div>
 
-        <!-- 뷰 컨트롤 (벽 높이 · 상하반전 · 공간명) -->
+        <!-- CAD 뷰 컨트롤 (벽 높이 · 스냅 단위 · 2D 도면 투영 · 상하반전 · 요소목록) -->
         <div class="v3d-toolbar">
           <div class="v3d-ctrl-row">
             <div class="v3d-seg" id="v3dWallSeg">
-              <button class="v3d-seg-btn active" data-wall="cutaway" type="button">컷어웨이 벽</button>
-              <button class="v3d-seg-btn" data-wall="full" type="button">전체 벽</button>
-              <button class="v3d-seg-btn" data-wall="low" type="button">낮은 벽</button>
+              <button class="v3d-seg-btn active" data-wall="cutaway" type="button">컷어웨이</button>
+              <button class="v3d-seg-btn" data-wall="full" type="button">전체벽</button>
+              <button class="v3d-seg-btn" data-wall="low" type="button">낮은벽</button>
+            </div>
+            <div class="v3d-seg" id="v3dSnapSeg" title="이동 스냅 단위">
+              <button class="v3d-seg-btn" data-snap="0.01" type="button">1cm</button>
+              <button class="v3d-seg-btn active" data-snap="0.05" type="button">5cm</button>
+              <button class="v3d-seg-btn" data-snap="0.1" type="button">10cm</button>
+              <button class="v3d-seg-btn" data-snap="0" type="button">자유</button>
             </div>
             <div class="v3d-mini-actions">
+              <button id="v3dBlueprintBtn" class="layer-chip" type="button">🗺️ 2D도면</button>
               <button id="v3dFlipVBtn" class="layer-chip active" type="button">↕️ 상하반전</button>
               <button id="v3dLabelBtn" class="layer-chip active" type="button">🏷️ 공간명</button>
+              <button id="v3dListToggleBtn" class="layer-chip" type="button">📋 목록</button>
             </div>
           </div>
 
-          <!-- 편집 모드 전용: + 가벽/가구 추가 팔레트 & 빠른 A/B 전환 -->
+          <!-- 실측 자 안내 바 -->
+          <div id="v3dMeasureBar" class="v3d-measure-bar" style="display:none;">
+            <span id="v3dMeasureText">📏 바닥의 두 지점을 차례로 클릭하면 실제 거리(cm)를 측정합니다.</span>
+            <button id="v3dClearMeasureBtn" class="btn btn-soft btn-sm" type="button">초기화</button>
+          </div>
+
+          <!-- 편집 모드 전용: 카테고리별 19종 요소 추가 팔레트 -->
           <div id="v3dEditPalette" class="v3d-edit-palette" style="display:none;">
-            <div class="v3d-palette-title">➕ 가벽·가구 추가 (터치하면 화면 중앙에 배치됩니다)</div>
+            <div class="v3d-palette-head">
+              <span class="v3d-palette-title">➕ 건축·가구 요소 추가</span>
+              <div class="v3d-seg" id="v3dPalCatSeg">
+                <button class="v3d-seg-btn active" data-cat="arch" type="button">🧱 벽·문</button>
+                <button class="v3d-seg-btn" data-cat="storage" type="button">🚪 수납·주방</button>
+                <button class="v3d-seg-btn" data-cat="furniture" type="button">🛋️ 가구·펫존</button>
+              </div>
+            </div>
             <div class="v3d-palette-grid" id="v3dAddPaletteBtns">
-              <button class="v3d-add-btn" data-add-item="wall" type="button">🧱 가벽</button>
-              <button class="v3d-add-btn" data-add-item="wall_cab" type="button">🚪 수납장</button>
-              <button class="v3d-add-btn" data-add-item="door_sliding" type="button">🪟 슬라이드 중문</button>
-              <button class="v3d-add-btn" data-add-item="door_swing" type="button">🚪 양개형 중문</button>
-              <button class="v3d-add-btn" data-add-item="sofa" type="button">🛋️ 소파</button>
-              <button class="v3d-add-btn" data-add-item="tv" type="button">📺 TV</button>
-              <button class="v3d-add-btn" data-add-item="dining_round" type="button">🍽️ 원형 식탁</button>
-              <button class="v3d-add-btn" data-add-item="island" type="button">🏝️ 아일랜드</button>
-              <button class="v3d-add-btn" data-add-item="bed" type="button">🛏️ 침대</button>
-              <button class="v3d-add-btn" data-add-item="desk" type="button">🖥️ 책상</button>
-              <button class="v3d-add-btn" data-add-item="cat_tower" type="button">🐱 캣타워</button>
-              <button class="v3d-add-btn" data-add-item="litter" type="button">🤖 자동 화장실</button>
+              <!-- 벽·문 -->
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="wall" type="button">🧱 일반 가벽</button>
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="glass_wall" type="button">🪟 유리 파티션</button>
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="door_room" type="button">🚪 여닫이 방문</button>
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="door_sliding" type="button">🪟 슬라이드 중문</button>
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="door_swing" type="button">🚪 양개형 중문</button>
+              <button class="v3d-add-btn" data-cat="arch" data-add-item="pillar" type="button">🏛️ 기둥</button>
+              <!-- 수납·주방 -->
+              <button class="v3d-add-btn" data-cat="storage" data-add-item="wall_cab" style="display:none;" type="button">🚪 붙박이·수납장</button>
+              <button class="v3d-add-btn" data-cat="storage" data-add-item="upper_cab" style="display:none;" type="button">🗄️ 벽부착 상부장</button>
+              <button class="v3d-add-btn" data-cat="storage" data-add-item="kitchen" style="display:none;" type="button">🍳 일자 싱크대</button>
+              <button class="v3d-add-btn" data-cat="storage" data-add-item="island" style="display:none;" type="button">🏝️ 아일랜드</button>
+              <button class="v3d-add-btn" data-cat="storage" data-add-item="appliance" style="display:none;" type="button">🧊 냉장고·가전</button>
+              <!-- 가구·펫존 -->
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="sofa" style="display:none;" type="button">🛋️ 소파</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="tv" style="display:none;" type="button">📺 벽걸이 TV</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="dining_round" style="display:none;" type="button">🍽️ 원형 식탁</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="dining_rect" style="display:none;" type="button">🍽️ 사각 식탁</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="bed" style="display:none;" type="button">🛏️ 침대</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="desk" style="display:none;" type="button">🖥️ 책상</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="cat_tower" style="display:none;" type="button">🐱 캣타워</button>
+              <button class="v3d-add-btn" data-cat="furniture" data-add-item="litter" style="display:none;" type="button">🤖 자동 화장실</button>
             </div>
           </div>
         </div>
@@ -167,22 +202,25 @@
             <div class="v3d-loading">3D 모델 불러오는 중...</div>
           </div>
           <div id="v3dLabelLayer" class="v3d-label-layer"></div>
-          <div id="v3dEditHintPill" class="v3d-edit-hint" style="display:none;">✏️ 가구·가벽을 터치해 드래그 이동 (빈 공간 드래그 = 화면 회전)</div>
+          <div id="v3dEditHintPill" class="v3d-edit-hint" style="display:none;">✏️ 요소 터치 → 드래그 이동 · 단축키: 방향키 / R(회전) / Del(삭제) / Ctrl+Z</div>
         </div>
-
-        <!-- 선택 요소 정밀 편집 인스펙터 -->
-        <div id="v3dInspector" class="v3d-inspector" style="display:none;"></div>
 
         <!-- 카메라 시점 프리셋 -->
         <div class="chip-row v3d-presets" id="v3dPresetBar">
           <button class="chip active" data-preset="overview" type="button">🏠 전체 조감도</button>
-          <button class="chip" data-preset="top" type="button">🗺️ 탑뷰</button>
-          <button class="chip" data-preset="living" type="button">🛋️ 거실 시점</button>
+          <button class="chip" data-preset="top" type="button">🗺️ 탑뷰(설계)</button>
+          <button class="chip" data-preset="living" type="button">🛋️ 거실</button>
           <button class="chip" data-preset="kitchen" type="button">🍳 주방·다이닝</button>
           <button class="chip" data-preset="entry" type="button">🚪 전실·복도</button>
           <button class="chip" data-preset="bath" type="button">🛁 공용욕실</button>
-          <button class="chip" data-preset="balcony" type="button">🐱 발코니 캣존</button>
+          <button class="chip" data-preset="balcony" type="button">🐱 발코니</button>
         </div>
+
+        <!-- 선택 요소 CAD 정밀 속성 인스펙터 -->
+        <div id="v3dInspector" class="v3d-inspector" style="display:none;"></div>
+
+        <!-- 배치 요소 레이어 목록 (클릭 선택 · 숨김 · 잠금 · 삭제) -->
+        <div id="v3dObjectListPanel" class="v3d-objlist-panel" style="display:none;"></div>
       </div>
 
       <!-- 304호 3D 실사 투시도 (3D 모델 시점 고정 렌더링) -->
@@ -514,9 +552,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=25"></script>
-  <script src="data-defaults.js?v=25"></script>
-  <script type="module" src="viewer3d.js?v=25"></script>
-  <script src="app.js?v=25"></script>
+  <script src="firebase-config.js?v=27"></script>
+  <script src="data-defaults.js?v=27"></script>
+  <script type="module" src="viewer3d.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

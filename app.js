@@ -1532,10 +1532,55 @@
     if (window.Trivien3DViewer && active && isApplyingRemote) {
       window.Trivien3DViewer.setItems(active.items, true);
     }
+    render3DObjectList();
+  }
+
+  let v3dShowObjList = false;
+  function render3DObjectList() {
+    const panel = $("#v3dObjectListPanel");
+    if (!panel) return;
+    if (!v3dShowObjList) {
+      panel.style.display = "none";
+      return;
+    }
+    const draft = getActive3DDraft();
+    if (!draft) return;
+    const resolveHex = window.Trivien3DViewer ? window.Trivien3DViewer.resolveColorHex : () => "#C29B70";
+    panel.style.display = "block";
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <strong style="font-size:13px;">📋 배치 요소 목록 (${draft.items.length}개) — 클릭해서 선택/수정</strong>
+        <button id="v3dCloseObjListBtn" class="btn btn-soft btn-sm" type="button">닫기</button>
+      </div>
+      <div style="max-height:240px;overflow-y:auto;">
+        ${draft.items
+          .map((it) => {
+            const wCm = Math.round((it.w || 0.6) * 100);
+            const dCm = Math.round((it.d || 0.6) * 100);
+            const hCm = Math.round((it.h || 0.8) * 100);
+            const hex = resolveHex(it.color);
+            const isSel = v3dSelectedItem && v3dSelectedItem.id === it.id;
+            return `
+            <div class="v3d-obj-row ${isSel ? "selected" : ""} ${it.hidden ? "hidden-item" : ""}" data-obj-row="${esc(it.id)}">
+              <span class="v3d-obj-dot" style="background:${esc(hex)};"></span>
+              <div class="v3d-obj-main" data-obj-select="${esc(it.id)}">
+                <div class="v3d-obj-title">${it.locked ? "🔒 " : ""}${esc(it.label || "요소")}</div>
+                <div class="v3d-obj-dim">${wCm}×${dCm}×${hCm}cm · 회전 ${Math.round(it.rotY || 0)}°</div>
+              </div>
+              <button class="btn btn-soft btn-sm" data-obj-hide="${esc(it.id)}" title="숨기기/보이기" type="button">${it.hidden ? "🙈" : "👁️"}</button>
+              <button class="btn btn-soft btn-sm" data-obj-lock="${esc(it.id)}" title="잠금/해제" type="button">${it.locked ? "🔒" : "🔓"}</button>
+              <button class="btn btn-danger btn-sm" data-obj-del="${esc(it.id)}" title="삭제" type="button">🗑️</button>
+            </div>`;
+          })
+          .join("")}
+      </div>
+    `;
   }
 
   function render3DInspector(item) {
+    const prevId = v3dSelectedItem ? v3dSelectedItem.id : null;
     v3dSelectedItem = item;
+    render3DObjectList();
     const box = $("#v3dInspector");
     if (!box) return;
     if (!v3dEditMode || !item) {
@@ -1544,63 +1589,142 @@
       return;
     }
 
-    const swatches = [
-      { key: "oak", hex: "#C29B70", label: "오크" },
-      { key: "ivory", hex: "#F4EFE7", label: "화이트" },
-      { key: "stone", hex: "#E6DFD3", label: "스톤" },
-      { key: "gray", hex: "#8D8A84", label: "그레이" },
-      { key: "dark", hex: "#262523", label: "다크" },
-      { key: "appliance", hex: "#E6E4E0", label: "가전" }
-    ];
-
+    const hexColor = window.Trivien3DViewer ? window.Trivien3DViewer.resolveColorHex(item.color) : "#C29B70";
     const wCm = Math.round((item.w || 0.6) * 100);
     const dCm = Math.round((item.d || 0.6) * 100);
     const hCm = Math.round((item.h || 0.8) * 100);
+    const xCm = Math.round((item.x || 0) * 100);
+    const zCm = Math.round((item.z || 0) * 100);
+    const yCm = Math.round((item.y || 0) * 100);
     const rot = Math.round(item.rotY || 0);
+
+    // Keep active slider/color-picker/input smooth without rebuilding DOM mid-drag
+    if (prevId === item.id && box.contains(document.activeElement) && ["INPUT"].includes(document.activeElement.tagName)) {
+      const sync = (sel, val) => {
+        const el = box.querySelector(sel);
+        if (el && el !== document.activeElement) el.value = val;
+      };
+      sync("#v3dRangeW", Math.min(500, wCm));
+      sync("#v3dDimW", wCm);
+      sync("#v3dRangeD", Math.min(350, dCm));
+      sync("#v3dDimD", dCm);
+      sync("#v3dRangeH", Math.min(250, hCm));
+      sync("#v3dDimH", hCm);
+      sync("#v3dRotSlider", rot);
+      sync("#v3dRotInput", rot);
+      sync("#v3dPosX", xCm);
+      sync("#v3dPosZ", zCm);
+      sync("#v3dPosY", yCm);
+      sync("#v3dColorPicker", hexColor);
+      const hexLbl = box.querySelector("#v3dHexLabel");
+      if (hexLbl) hexLbl.textContent = hexColor.toUpperCase();
+      return;
+    }
+
+    const swatches = window.Trivien3DViewer
+      ? window.Trivien3DViewer.COLOR_PRESETS
+      : [
+          { key: "white", hex: "#FFFFFF", label: "화이트" },
+          { key: "ivory", hex: "#F4EFE7", label: "아이보리" },
+          { key: "oak", hex: "#C29B70", label: "오크" },
+          { key: "gray", hex: "#8D8A84", label: "그레이" }
+        ];
+    const finish = item.finish || "matte";
+    const finishes = [
+      { key: "matte", label: "무광" },
+      { key: "satin", label: "반광" },
+      { key: "gloss", label: "유광" },
+      { key: "glass", label: "반투명 유리" }
+    ];
+    const curSnap = window.Trivien3DViewer ? window.Trivien3DViewer.getOptions().snapStep : 0.05;
+    const stepCm = curSnap > 0 ? Math.round(curSnap * 100) : 5;
 
     box.style.display = "block";
     box.innerHTML = `
-      <div class="v3d-insp-head">
+      <div class="v3d-insp-head" style="flex-wrap:wrap;">
         <input id="v3dInspName" class="input v3d-insp-name" value="${esc(item.label || "")}" placeholder="요소 이름" />
+        <button id="v3dInspLock" class="btn btn-soft btn-sm" type="button" title="위치 잠금">${item.locked ? "🔒 잠김" : "🔓 잠금"}</button>
+        <button id="v3dInspHide" class="btn btn-soft btn-sm" type="button" title="숨기기">${item.hidden ? "👁️ 보이기" : "🙈 숨김"}</button>
         <button id="v3dInspDup" class="btn btn-soft btn-sm" type="button">📋 복제</button>
-        <button id="v3dInspDel" class="btn btn-danger btn-sm" type="button">🗑️ 삭제</button>
+        <button id="v3dInspDel" class="btn btn-danger btn-sm" type="button" ${item.locked ? "disabled" : ""}>🗑️ 삭제</button>
         <button id="v3dInspClose" class="btn btn-soft btn-sm" type="button">✕</button>
       </div>
       <div class="v3d-insp-grid">
         <div class="v3d-insp-section">
-          <div class="v3d-insp-label">📍 위치 이동 (10cm) & 회전 (${rot}°)</div>
+          <div class="v3d-insp-label">📍 정밀 위치 (${stepCm}cm 이동) & 회전 (${rot}°)</div>
           <div class="v3d-nudge-pad">
             <div></div>
-            <button class="v3d-nudge-btn" data-nudge="0,-0.1" type="button" title="위로 10cm">↑</button>
+            <button class="v3d-nudge-btn" data-nudge="0,-1" type="button" title="위로 ${stepCm}cm">↑</button>
             <div></div>
-            <button class="v3d-nudge-btn" data-nudge="-0.1,0" type="button" title="왼쪽 10cm">←</button>
-            <button class="v3d-nudge-btn" data-nudge="0,0.1" type="button" title="아래로 10cm">↓</button>
-            <button class="v3d-nudge-btn" data-nudge="0.1,0" type="button" title="오른쪽 10cm">→</button>
+            <button class="v3d-nudge-btn" data-nudge="-1,0" type="button" title="왼쪽 ${stepCm}cm">←</button>
+            <button class="v3d-nudge-btn" data-nudge="0,1" type="button" title="아래로 ${stepCm}cm">↓</button>
+            <button class="v3d-nudge-btn" data-nudge="1,0" type="button" title="오른쪽 ${stepCm}cm">→</button>
           </div>
-          <div class="v3d-rot-row">
-            <button class="btn btn-soft btn-sm" data-rot="-15" type="button">↺ -15°</button>
-            <button class="btn btn-soft btn-sm" data-rot="15" type="button">↻ +15°</button>
-            <button class="btn btn-primary btn-sm" data-rot="90" type="button">↻ 90°</button>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+            <span style="font-size:11.5px;font-weight:700;white-space:nowrap;">각도</span>
+            <input id="v3dRotSlider" type="range" min="0" max="359" step="1" value="${rot}" style="flex:1;accent-color:var(--accent);" />
+            <input id="v3dRotInput" class="input" type="number" min="0" max="359" value="${rot}" style="width:54px;padding:3px 4px;text-align:center;font-size:12px;font-weight:700;" />
+          </div>
+          <div class="v3d-rot-row" style="flex-wrap:wrap;">
+            <button class="btn btn-soft btn-sm" data-rot="-90" type="button">-90°</button>
+            <button class="btn btn-soft btn-sm" data-rot="-15" type="button">-15°</button>
+            <button class="btn btn-soft btn-sm" data-rot="-5" type="button">-5°</button>
+            <button class="btn btn-soft btn-sm" data-rot="5" type="button">+5°</button>
+            <button class="btn btn-soft btn-sm" data-rot="15" type="button">+15°</button>
+            <button class="btn btn-primary btn-sm" data-rot="90" type="button">+90°</button>
+          </div>
+          <div class="v3d-coord-row">
+            <label class="v3d-dim-field">X 좌표(cm)
+              <input id="v3dPosX" class="input" type="number" step="5" value="${xCm}" />
+            </label>
+            <label class="v3d-dim-field">Z 좌표(cm)
+              <input id="v3dPosZ" class="input" type="number" step="5" value="${zCm}" />
+            </label>
+            <label class="v3d-dim-field">바닥높이 Y(cm)
+              <input id="v3dPosY" class="input" type="number" min="0" max="220" step="5" value="${yCm}" />
+            </label>
           </div>
         </div>
+
         <div class="v3d-insp-section">
-          <div class="v3d-insp-label">📐 크기 조절 (cm) & 재질 색상</div>
-          <div class="v3d-dim-row">
-            <label class="v3d-dim-field">가로 W(cm)
-              <input id="v3dDimW" class="input" type="number" min="6" max="600" step="5" value="${wCm}" />
-            </label>
-            <label class="v3d-dim-field">깊이 D(cm)
-              <input id="v3dDimD" class="input" type="number" min="6" max="600" step="5" value="${dCm}" />
-            </label>
-            <label class="v3d-dim-field">높이 H(cm)
-              <input id="v3dDimH" class="input" type="number" min="10" max="240" step="5" value="${hCm}" />
-            </label>
+          <div class="v3d-insp-label">📐 길이 · 두께 · 높이 정밀 지정 (cm)</div>
+          <div class="v3d-dim-slider-row">
+            <span>가로·길이 W</span>
+            <input id="v3dRangeW" type="range" min="4" max="500" step="1" value="${Math.min(500, wCm)}" />
+            <button class="v3d-step-btn" data-dim-step="w,-5" type="button">－</button>
+            <input id="v3dDimW" class="input" type="number" min="2" max="800" step="1" value="${wCm}" />
+            <button class="v3d-step-btn" data-dim-step="w,5" type="button">＋</button>
+          </div>
+          <div class="v3d-dim-slider-row">
+            <span>두께·깊이 D</span>
+            <input id="v3dRangeD" type="range" min="2" max="350" step="1" value="${Math.min(350, dCm)}" />
+            <button class="v3d-step-btn" data-dim-step="d,-5" type="button">－</button>
+            <input id="v3dDimD" class="input" type="number" min="2" max="600" step="1" value="${dCm}" />
+            <button class="v3d-step-btn" data-dim-step="d,5" type="button">＋</button>
+          </div>
+          <div class="v3d-dim-slider-row">
+            <span>높이 H</span>
+            <input id="v3dRangeH" type="range" min="5" max="250" step="1" value="${Math.min(250, hCm)}" />
+            <button class="v3d-step-btn" data-dim-step="h,-5" type="button">－</button>
+            <input id="v3dDimH" class="input" type="number" min="5" max="260" step="1" value="${hCm}" />
+            <button class="v3d-step-btn" data-dim-step="h,5" type="button">＋</button>
+          </div>
+
+          <div class="v3d-insp-label" style="margin-top:8px;">🎨 자유 색상 & 표면 재질</div>
+          <div class="v3d-color-picker-wrap">
+            <input id="v3dColorPicker" class="v3d-color-input" type="color" value="${esc(hexColor)}" title="자유 색상 선택" />
+            <code id="v3dHexLabel" style="font-size:11.5px;color:var(--text-muted);">${esc(hexColor.toUpperCase())}</code>
+            <div class="v3d-seg" style="margin-left:auto;">
+              ${finishes
+                .map((f) => `<button class="v3d-seg-btn ${finish === f.key ? "active" : ""}" data-finish="${f.key}" type="button">${f.label}</button>`)
+                .join("")}
+            </div>
           </div>
           <div class="v3d-color-row">
             ${swatches
               .map(
                 (s) =>
-                  `<button class="v3d-swatch ${item.color === s.key ? "active" : ""}" data-swatch="${s.key}" title="${s.label}" style="background:${s.hex};" type="button"></button>`
+                  `<button class="v3d-swatch ${hexColor.toUpperCase() === s.hex.toUpperCase() ? "active" : ""}" data-swatch="${s.hex}" title="${s.label}" style="background:${s.hex};" type="button"></button>`
               )
               .join("")}
           </div>
@@ -1635,15 +1759,18 @@
       render3DDraftsUI();
     }
 
-    function set3DEditMode(on) {
-      v3dEditMode = !!on;
-      $$("#v3dModeSeg .v3d-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === (v3dEditMode ? "edit" : "view")));
+    function set3DStudioMode(mode) {
+      v3dEditMode = mode === "edit";
+      const isMeasure = mode === "measure";
+      $$("#v3dModeSeg .v3d-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       const pal = $("#v3dEditPalette");
       const hint = $("#v3dEditHintPill");
+      const mbar = $("#v3dMeasureBar");
       if (pal) pal.style.display = v3dEditMode ? "block" : "none";
       if (hint) hint.style.display = v3dEditMode ? "block" : "none";
+      if (mbar) mbar.style.display = isMeasure ? "flex" : "none";
       if (window.Trivien3DViewer) {
-        window.Trivien3DViewer.setOptions({ editMode: v3dEditMode });
+        window.Trivien3DViewer.setOptions({ editMode: v3dEditMode, measureMode: isMeasure });
       }
       if (!v3dEditMode) render3DInspector(null);
     }
@@ -1665,6 +1792,13 @@
               draft.updatedAt = new Date().toISOString();
               render3DDraftsUI();
               saveState(false);
+            },
+            onMeasure: (res) => {
+              const txt = $("#v3dMeasureText");
+              if (!txt) return;
+              if (!res) txt.textContent = "📏 바닥의 두 지점을 차례로 클릭하면 실제 거리(cm)를 측정합니다.";
+              else if (res.state === "first") txt.textContent = "📏 시작점 지정됨! 두 번째 지점을 클릭하세요.";
+              else txt.textContent = `📏 측정 거리: ${res.distCm} cm (${(res.distCm / 100).toFixed(2)}m) — 다시 클릭하면 새로 측정`;
             }
           });
           syncActiveDraftToViewer(false);
@@ -1678,12 +1812,104 @@
       requestAnimationFrame(() => tryMount(0));
     }
 
-    // Mode switch (👀 보기 / ✏️ 편집)
+    // Mode switch (👀 보기 / ✏️ 편집 / 📏 실측자)
     $("#v3dModeSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-mode]");
       if (!btn) return;
-      set3DEditMode(btn.dataset.mode === "edit");
-      showToast(v3dEditMode ? "✏️ 편집 모드: 3D 안의 가구·가벽을 터치해 이동/수정하세요!" : "👀 보기 모드로 전환했습니다.");
+      set3DStudioMode(btn.dataset.mode);
+      const msgs = {
+        view: "👀 보기 모드: 자유롭게 회전·확대할 수 있습니다.",
+        edit: "✏️ 편집 모드: 3D 요소나 📋 목록을 눌러 이동·회전·치수·색상을 수정하세요!",
+        measure: "📏 실측 자 모드: 바닥의 두 지점을 클릭하면 실제 거리(cm)가 표시됩니다."
+      };
+      showToast(msgs[btn.dataset.mode] || "");
+    });
+
+    // Fullscreen CAD studio toggle
+    $("#v3dFullscreenBtn")?.addEventListener("click", () => {
+      const card = $("#v3dStudioCard");
+      const btn = $("#v3dFullscreenBtn");
+      if (!card) return;
+      const isFs = card.classList.toggle("fullscreen");
+      if (btn) btn.textContent = isFs ? "✕ 축소" : "⛶ 크게";
+      setTimeout(() => window.Trivien3DViewer?.resize(), 60);
+    });
+
+    $("#v3dClearMeasureBtn")?.addEventListener("click", () => {
+      window.Trivien3DViewer?.clearMeasure();
+    });
+
+    // Snap grid selector (1cm / 5cm / 10cm / 자유)
+    $("#v3dSnapSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-snap]");
+      if (!btn) return;
+      $$("#v3dSnapSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      const snapStep = Number(btn.dataset.snap);
+      window.Trivien3DViewer?.setOptions({ snapStep });
+      if (v3dSelectedItem) render3DInspector(v3dSelectedItem);
+    });
+
+    // 2D Blueprint floor underlay cycle (0 -> 55% -> 92% -> 0)
+    $("#v3dBlueprintBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dBlueprintBtn");
+      const cur = window.Trivien3DViewer.getOptions().blueprintOpacity || 0;
+      const next = cur < 0.1 ? 0.55 : cur < 0.8 ? 0.92 : 0;
+      window.Trivien3DViewer.setOptions({ blueprintOpacity: next });
+      btn.classList.toggle("active", next > 0);
+      btn.textContent = next === 0 ? "🗺️ 2D도면" : `🗺️ 도면 ${Math.round(next * 100)}%`;
+    });
+
+    // Object Layer List toggle & interactions
+    $("#v3dListToggleBtn")?.addEventListener("click", () => {
+      v3dShowObjList = !v3dShowObjList;
+      $("#v3dListToggleBtn").classList.toggle("active", v3dShowObjList);
+      render3DObjectList();
+    });
+
+    $("#v3dObjectListPanel")?.addEventListener("click", (e) => {
+      if (e.target.closest("#v3dCloseObjListBtn")) {
+        v3dShowObjList = false;
+        $("#v3dListToggleBtn")?.classList.remove("active");
+        render3DObjectList();
+        return;
+      }
+      const selEl = e.target.closest("[data-obj-select]");
+      if (selEl && window.Trivien3DViewer) {
+        if (!v3dEditMode) set3DStudioMode("edit");
+        window.Trivien3DViewer.selectItem(selEl.dataset.objSelect);
+        return;
+      }
+      const hideBtn = e.target.closest("[data-obj-hide]");
+      if (hideBtn && window.Trivien3DViewer) {
+        const draft = getActive3DDraft();
+        const it = draft?.items.find((x) => x.id === hideBtn.dataset.objHide);
+        if (it) window.Trivien3DViewer.updateItemById(it.id, { hidden: !it.hidden }, true);
+        return;
+      }
+      const lockBtn = e.target.closest("[data-obj-lock]");
+      if (lockBtn && window.Trivien3DViewer) {
+        const draft = getActive3DDraft();
+        const it = draft?.items.find((x) => x.id === lockBtn.dataset.objLock);
+        if (it) window.Trivien3DViewer.updateItemById(it.id, { locked: !it.locked }, true);
+        return;
+      }
+      const delBtn = e.target.closest("[data-obj-del]");
+      if (delBtn && window.Trivien3DViewer) {
+        window.Trivien3DViewer.deleteItemById(delBtn.dataset.objDel);
+        showToast("🗑️ 요소를 삭제했습니다.");
+      }
+    });
+
+    // Palette category tabs (🧱 벽·문 / 🚪 수납·주방 / 🛋️ 가구·펫존)
+    $("#v3dPalCatSeg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      const cat = btn.dataset.cat;
+      $$("#v3dPalCatSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $$("#v3dAddPaletteBtns .v3d-add-btn").forEach((b) => {
+        b.style.display = b.dataset.cat === cat ? "" : "none";
+      });
     });
 
     // Draft switching
@@ -1891,16 +2117,24 @@
     $("#v3dAddPaletteBtns")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-add-item]");
       if (!btn || !window.Trivien3DViewer) return;
-      if (!v3dEditMode) set3DEditMode(true);
+      if (!v3dEditMode) set3DStudioMode("edit");
       const added = window.Trivien3DViewer.addItem(btn.dataset.addItem);
-      if (added) showToast(`➕ '${added.label}' 추가됨! 드래그하거나 아래 화살표로 이동하세요.`);
+      if (added) showToast(`➕ '${added.label}' 추가됨! 드래그하거나 아래 인스펙터에서 크기·색상을 조절하세요.`);
     });
 
-    // Inspector live events (name, nudge, rotate, cm dims, swatch, dup, del)
+    // CAD Inspector live events (lock, hide, dup, del, nudge, rotate, dim steppers, finish, color swatch)
     $("#v3dInspector")?.addEventListener("click", (e) => {
       if (!window.Trivien3DViewer) return;
       if (e.target.closest("#v3dInspClose")) {
         window.Trivien3DViewer.selectItem(null);
+        return;
+      }
+      if (e.target.closest("#v3dInspLock") && v3dSelectedItem) {
+        window.Trivien3DViewer.updateSelected({ locked: !v3dSelectedItem.locked }, true);
+        return;
+      }
+      if (e.target.closest("#v3dInspHide") && v3dSelectedItem) {
+        window.Trivien3DViewer.updateSelected({ hidden: !v3dSelectedItem.hidden }, true);
         return;
       }
       if (e.target.closest("#v3dInspDup")) {
@@ -1915,13 +2149,27 @@
       }
       const nudgeBtn = e.target.closest("[data-nudge]");
       if (nudgeBtn) {
-        const [dx, dz] = nudgeBtn.dataset.nudge.split(",").map(Number);
-        window.Trivien3DViewer.nudgeSelected(dx, dz);
+        const [ux, uz] = nudgeBtn.dataset.nudge.split(",").map(Number);
+        const curSnap = window.Trivien3DViewer.getOptions().snapStep;
+        const step = curSnap > 0 ? curSnap : 0.05;
+        window.Trivien3DViewer.nudgeSelected(ux * step, uz * step);
         return;
       }
       const rotBtn = e.target.closest("[data-rot]");
       if (rotBtn) {
         window.Trivien3DViewer.rotateSelected(Number(rotBtn.dataset.rot));
+        return;
+      }
+      const dimStepBtn = e.target.closest("[data-dim-step]");
+      if (dimStepBtn && v3dSelectedItem) {
+        const [axis, deltaCm] = dimStepBtn.dataset.dimStep.split(",");
+        const nextCm = Math.max(2, Math.min(800, Math.round((v3dSelectedItem[axis] || 0.6) * 100) + Number(deltaCm)));
+        window.Trivien3DViewer.updateSelected({ [axis]: nextCm / 100 }, true);
+        return;
+      }
+      const finBtn = e.target.closest("[data-finish]");
+      if (finBtn) {
+        window.Trivien3DViewer.updateSelected({ finish: finBtn.dataset.finish }, true);
         return;
       }
       const swBtn = e.target.closest("[data-swatch]");
@@ -1930,16 +2178,99 @@
       }
     });
 
+    $("#v3dInspector")?.addEventListener("input", (e) => {
+      if (!window.Trivien3DViewer || !v3dSelectedItem) return;
+      const t = e.target;
+      if (t.id === "v3dRangeW") {
+        window.Trivien3DViewer.updateSelected({ w: Number(t.value) / 100 }, false);
+      } else if (t.id === "v3dRangeD") {
+        window.Trivien3DViewer.updateSelected({ d: Number(t.value) / 100 }, false);
+      } else if (t.id === "v3dRangeH") {
+        window.Trivien3DViewer.updateSelected({ h: Number(t.value) / 100 }, false);
+      } else if (t.id === "v3dRotSlider") {
+        window.Trivien3DViewer.updateSelected({ rotY: Number(t.value) }, false);
+      } else if (t.id === "v3dColorPicker") {
+        window.Trivien3DViewer.updateSelected({ color: t.value }, false);
+      }
+    });
+
     $("#v3dInspector")?.addEventListener("change", (e) => {
       if (!window.Trivien3DViewer) return;
       const t = e.target;
       if (t.id === "v3dInspName") {
-        window.Trivien3DViewer.updateSelected({ label: t.value.trim() || "가구" }, false);
+        window.Trivien3DViewer.updateSelected({ label: t.value.trim() || "요소" }, false);
       } else if (t.id === "v3dDimW" || t.id === "v3dDimD" || t.id === "v3dDimH") {
-        const w = Math.max(6, Math.min(600, Number($("#v3dDimW").value) || 60)) / 100;
-        const d = Math.max(6, Math.min(600, Number($("#v3dDimD").value) || 60)) / 100;
-        const h = Math.max(10, Math.min(240, Number($("#v3dDimH").value) || 80)) / 100;
+        const w = Math.max(2, Math.min(800, Number($("#v3dDimW").value) || 60)) / 100;
+        const d = Math.max(2, Math.min(600, Number($("#v3dDimD").value) || 60)) / 100;
+        const h = Math.max(5, Math.min(260, Number($("#v3dDimH").value) || 80)) / 100;
         window.Trivien3DViewer.updateSelected({ w, d, h }, true);
+      } else if (t.id === "v3dPosX" || t.id === "v3dPosZ" || t.id === "v3dPosY") {
+        const x = Math.max(-640, Math.min(660, Number($("#v3dPosX").value) || 0)) / 100;
+        const z = Math.max(-600, Math.min(600, Number($("#v3dPosZ").value) || 0)) / 100;
+        const y = Math.max(0, Math.min(220, Number($("#v3dPosY").value) || 0)) / 100;
+        window.Trivien3DViewer.updateSelected({ x, z, y }, true);
+      } else if (t.id === "v3dRotInput") {
+        const rotY = ((Number(t.value) || 0) % 360 + 360) % 360;
+        window.Trivien3DViewer.updateSelected({ rotY }, true);
+      } else if (t.id === "v3dColorPicker") {
+        window.Trivien3DViewer.updateSelected({ color: t.value }, true);
+      }
+    });
+
+    // PC Keyboard shortcuts inside 3D CAD Studio
+    document.addEventListener("keydown", (e) => {
+      const tab3d = $("#tab-3d");
+      if (!tab3d || !tab3d.classList.contains("active")) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+      if (e.key === "Escape") {
+        const card = $("#v3dStudioCard");
+        if (card?.classList.contains("fullscreen")) {
+          card.classList.remove("fullscreen");
+          if ($("#v3dFullscreenBtn")) $("#v3dFullscreenBtn").textContent = "⛶ 크게";
+          setTimeout(() => window.Trivien3DViewer?.resize(), 60);
+        } else {
+          window.Trivien3DViewer?.selectItem(null);
+        }
+        return;
+      }
+
+      if (!v3dEditMode || !window.Trivien3DViewer) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        $("#v3dUndoBtn")?.click();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && v3dSelectedItem) {
+        e.preventDefault();
+        window.Trivien3DViewer.duplicateSelected();
+        showToast("📋 요소를 복제했습니다.");
+        return;
+      }
+      if (!v3dSelectedItem) return;
+
+      const curSnap = window.Trivien3DViewer.getOptions().snapStep;
+      const step = curSnap > 0 ? curSnap : 0.05;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        window.Trivien3DViewer.nudgeSelected(-step, 0);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        window.Trivien3DViewer.nudgeSelected(step, 0);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        window.Trivien3DViewer.nudgeSelected(0, -step);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        window.Trivien3DViewer.nudgeSelected(0, step);
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        window.Trivien3DViewer.rotateSelected(e.shiftKey ? 15 : 90);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        window.Trivien3DViewer.deleteSelected();
+        showToast("🗑️ 요소를 삭제했습니다.");
       }
     });
 
