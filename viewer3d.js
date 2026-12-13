@@ -93,8 +93,8 @@ const ITEM_TEMPLATES = {
   wall: { label: "일반 가벽", cat: "arch", kind: "wall", w: 1.6, d: 0.12, h: 2.2, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
   glass_wall: { label: "유리 파티션", cat: "arch", kind: "wall", w: 1.2, d: 0.06, h: 2.1, y: 0, rotY: 0, color: "#D9E8F2", finish: "glass" },
   door_room: { label: "여닫이 방문", cat: "arch", kind: "door_room", w: 0.85, d: 0.08, h: 2.05, y: 0, rotY: 0, color: "#F4EFE7", finish: "satin" },
-  door_sliding: { label: "슬라이드 중문", cat: "arch", kind: "door_sliding", w: 0.08, d: 1.3, h: 2.05, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
-  door_swing: { label: "양개형 중문", cat: "arch", kind: "door_swing", w: 0.08, d: 1.3, h: 2.05, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
+  door_sliding: { label: "슬라이드 중문", cat: "arch", kind: "door_sliding", w: 0.1, d: 1.46, h: 2.08, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
+  door_swing: { label: "양개형 중문", cat: "arch", kind: "door_swing", w: 0.1, d: 1.46, h: 2.08, y: 0, rotY: 0, color: "#C5A87E", finish: "satin" },
   pillar: { label: "기둥", cat: "arch", kind: "wall", w: 0.4, d: 0.4, h: 2.3, y: 0, rotY: 0, color: "#E6DFD3", finish: "matte" },
   // 수납 · 주방
   wall_cab: { label: "붙박이·수납장", cat: "storage", kind: "box", w: 1.2, d: 0.55, h: 2.0, y: 0, rotY: 0, color: "#F4EFE7", finish: "matte" },
@@ -160,10 +160,10 @@ function createDefaultItems(livingLayout = "A", middleDoor = "sliding") {
       label: middleDoor === "swing" ? "비대칭 양개형 중문" : "패브릭 슬라이드 중문",
       kind: middleDoor === "swing" ? "door_swing" : "door_sliding",
       x: pxToX(502),
-      z: pyToZ(340),
-      w: 0.08,
-      d: 1.3,
-      h: 2.02,
+      z: pyToZ(338.5),
+      w: 0.1,
+      d: 1.46,
+      h: 2.08,
       y: 0,
       rotY: 0,
       color: "#C5A87E",
@@ -486,7 +486,8 @@ class Trivien3DApp {
     this.flowGroup = null;
     this.moodLightsGroup = null;
     this.wallColliders = []; // 고정 건축 벽체 AABB 충돌 박스 목록
-    this.doorControllers = []; // 개폐 애니메이션 + 문 간섭 체크용 문 목록
+    this.doorControllers = []; // 개폐 애니메이션 + 문 간섭 체크용 여닫이 문 목록
+    this.slidingDoorControllers = []; // 3연동 슬라이드 중문 부드러운 개폐 애니메이션 목록
     this.doorInterferences = []; // 실시간 문 간섭 감지 결과
     this.doorWarnEls = [];
     this.hemiLight = null;
@@ -1398,31 +1399,96 @@ class Trivien3DApp {
         break;
       }
       case "door_sliding": {
-        // 문 열림/닫힘 상태에 따라 슬라이드 도어 이동!
-        const slideOff = this.options.doorsOpen ? -fz * (d * 0.65) : 0;
-        const leaf = this.addBox(grp, Math.max(0.04, w), h, d, 0, h / 2, slideOff, matGlass, false, false);
-        leaf.userData.isSlideLeaf = true;
-        this.addBox(grp, Math.max(0.07, w + 0.02), 0.06, d + 0.08, 0, h, 0, matMain);
+        // 실제 한국 아파트 3연동 패브릭 슬라이드 중문 (벽 뚫림 ZERO · 컷어웨이 높이 자동 맞춤 · 3단 레일 수납)
+        const doorH = Math.min(h, Math.max(1.05, this.getWallHeight()));
+        const frameT = Math.max(0.09, w);
+        const jambW = 0.036;
+        const innerSpan = Math.max(0.45, d - jambW * 2);
+        const panelLen = innerSpan / 3 + 0.022;
+        const stile = 0.03;
+        const paneH = Math.max(0.2, doorH - 0.12);
+
+        // 외곽 문틀 (상부 레일 + 양쪽 세로 문선 + 얇은 하부 가이드)
+        this.addBox(grp, frameT + 0.015, 0.055, d, 0, doorH - 0.025, 0, matMain);
+        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, -d / 2 + jambW / 2, matMain);
+        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, d / 2 - jambW / 2, matMain);
+        this.addBox(grp, frameT * 0.75, 0.012, d, 0, 0.006, 0, matMain, false, true);
+
+        // 3연동 패널: 북측(복도 붙박이장 쪽 = -fz 방향)으로 3장이 깔끔하게 겹쳐 열리고, 닫히면 전체 폭을 빈틈없이 밀폐!
+        const parkZ = -fz * (innerSpan / 2 - panelLen / 2);
+        const closedZs = [parkZ, 0, fz * (innerSpan / 2 - panelLen / 2)];
+        const trackXs = [-0.026, 0, 0.026];
+        const isOpen = this.options.doorsOpen;
+        const initProg = isOpen ? 1 : 0;
+        const animPanels = [];
+
+        const matFabricGlass = new THREE.MeshPhysicalMaterial({
+          color: 0xf6f2ea,
+          roughness: 0.42,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.62
+        });
+
+        for (let i = 0; i < 3; i++) {
+          const pGrp = new THREE.Group();
+          const cz = closedZs[i];
+          const oz = parkZ;
+          pGrp.position.set(trackXs[i], 0, cz + (oz - cz) * initProg);
+          pGrp.userData.slidingDoorId = item.id;
+
+          // 슬림 프레임 4면 + 반투명 패브릭 유리
+          this.addBox(pGrp, 0.024, 0.04, panelLen, 0, doorH - 0.065, 0, matMain);
+          this.addBox(pGrp, 0.024, 0.045, panelLen, 0, 0.032, 0, matMain);
+          this.addBox(pGrp, 0.024, paneH, stile, 0, 0.055 + paneH / 2, -panelLen / 2 + stile / 2, matMain);
+          this.addBox(pGrp, 0.024, paneH, stile, 0, 0.055 + paneH / 2, panelLen / 2 - stile / 2, matMain);
+          this.addBox(pGrp, 0.012, paneH, Math.max(0.05, panelLen - stile * 2), 0, 0.055 + paneH / 2, 0, matFabricGlass, false, false);
+
+          // 선두 문짝(3번 패널)에 세로 손잡이 디테일 추가
+          if (i === 2) {
+            const handleZ = fz * (panelLen / 2 - 0.065);
+            this.addBox(pGrp, 0.042, Math.min(0.42, doorH * 0.34), 0.018, 0, Math.min(0.95, doorH * 0.56), handleZ, matDark, false, false);
+          }
+
+          grp.add(pGrp);
+          animPanels.push({ group: pGrp, closedZ: cz, openZ: oz });
+        }
+
+        grp.userData.slidingDoorId = item.id;
+        this.slidingDoorControllers.push({
+          id: item.id,
+          name: item.label || "슬라이드 중문",
+          panels: animPanels,
+          isOpen,
+          progress: initProg
+        });
         break;
       }
       case "door_swing": {
-        const bigLen = d * 0.64;
-        const smallLen = d * 0.36;
-        const bigLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, bigLen), matGlass);
-        bigLeaf.position.set(0.22, h / 2, -fz * (d / 2 - bigLen * 0.44));
-        bigLeaf.rotation.y = fz * 0.6;
-        grp.add(bigLeaf);
-        const smallLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, smallLen), matGlass);
-        smallLeaf.position.set(0, h / 2, fz * (d / 2 - smallLen / 2));
-        grp.add(smallLeaf);
-        const thetaStart = fz === 1 ? -Math.PI / 2 : 0;
-        const arc = new THREE.Mesh(
-          new THREE.RingGeometry(bigLen - 0.07, bigLen, 24, 1, thetaStart, Math.PI / 2),
-          new THREE.MeshBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+        const doorH = Math.min(h, Math.max(1.05, this.getWallHeight()));
+        const frameT = Math.max(0.09, w);
+        const jambW = 0.036;
+        const innerSpan = Math.max(0.45, d - jambW * 2);
+        this.addBox(grp, frameT, 0.05, d, 0, doorH - 0.025, 0, matMain);
+        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, -d / 2 + jambW / 2, matMain);
+        this.addBox(grp, frameT, doorH, jambW, 0, doorH / 2, d / 2 - jambW / 2, matMain);
+
+        const bigLen = innerSpan * 0.64;
+        const smallLen = innerSpan * 0.36;
+        const isOpen = this.options.doorsOpen;
+        const bigLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.035, doorH - 0.05, bigLen), matGlass);
+        const openAngle = isOpen ? fz * 1.15 : 0;
+        const hingeZ = fz * (innerSpan / 2);
+        bigLeaf.position.set(
+          isOpen ? Math.sin(Math.abs(openAngle)) * (bigLen / 2) : 0,
+          (doorH - 0.05) / 2,
+          hingeZ - fz * Math.cos(openAngle) * (bigLen / 2)
         );
-        arc.rotation.x = -Math.PI / 2;
-        arc.position.set(0, 0.025, -fz * (d / 2));
-        grp.add(arc);
+        bigLeaf.rotation.y = openAngle;
+        grp.add(bigLeaf);
+        const smallLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.035, doorH - 0.05, smallLen), matGlass);
+        smallLeaf.position.set(0, (doorH - 0.05) / 2, -fz * (innerSpan / 2 - smallLen / 2));
+        grp.add(smallLeaf);
         break;
       }
       case "wall": {
@@ -1460,6 +1526,7 @@ class Trivien3DApp {
     const g = new THREE.Group();
     this.editableGroup = g;
     this.itemMeshMap.clear();
+    this.slidingDoorControllers = [];
 
     for (const item of this.items) {
       if (item.hidden) continue;
@@ -1656,8 +1723,22 @@ class Trivien3DApp {
     const next = typeof openState === "boolean" ? openState : !this.options.doorsOpen;
     this.options.doorsOpen = next;
     this.doorControllers.forEach((d) => (d.isOpen = next));
-    this.rebuildEditableItems(); // 슬라이드 중문 위치 반영
+    this.slidingDoorControllers.forEach((s) => (s.isOpen = next));
+    // 양개형 중문이 배치된 경우만 리빌드
+    if (this.items.some((x) => !x.hidden && x.kind === "door_swing")) {
+      this.rebuildEditableItems();
+    }
     return next;
+  }
+
+  toggleSlidingDoorById(slideId) {
+    const sc = this.slidingDoorControllers.find((s) => s.id === slideId);
+    if (!sc) return null;
+    sc.isOpen = !sc.isOpen;
+    if (this.callbacks.onDoorToggle) {
+      this.callbacks.onDoorToggle({ id: sc.id, name: sc.name, isOpen: sc.isOpen });
+    }
+    return sc;
   }
 
   toggleDoorById(doorId) {
@@ -1916,25 +1997,48 @@ class Trivien3DApp {
     if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
     this.pointerDownClient = { x: ev.clientX, y: ev.clientY };
 
-    // 1인칭 또는 조감도 모드에서 문 클릭 시 개별 문 열기/닫기!
-    if (!this.options.editMode && !this.options.measureMode && this.shellGroup) {
+    // 1인칭 또는 조감도 모드에서 문(여닫이문 + 슬라이드 중문) 클릭 시 개별 문 열기/닫기!
+    if (!this.options.editMode && !this.options.measureMode) {
       const ndc = this.getPointerNDC(ev);
       this.pointer.set(ndc.x, ndc.y);
       this.raycaster.setFromCamera(this.pointer, this.camera);
-      const doorHits = this.raycaster.intersectObjects(this.shellGroup.children, true);
-      if (doorHits.length > 0) {
-        let cur = doorHits[0].object;
-        let hitDoorId = null;
-        while (cur) {
-          if (cur.userData && cur.userData.doorId) {
-            hitDoorId = cur.userData.doorId;
-            break;
+
+      // 슬라이드 중문 클릭 체크
+      if (this.editableGroup) {
+        const slideHits = this.raycaster.intersectObjects(this.editableGroup.children, true);
+        if (slideHits.length > 0) {
+          let cur = slideHits[0].object;
+          let hitSlideId = null;
+          while (cur) {
+            if (cur.userData && cur.userData.slidingDoorId) {
+              hitSlideId = cur.userData.slidingDoorId;
+              break;
+            }
+            cur = cur.parent;
           }
-          cur = cur.parent;
+          if (hitSlideId) {
+            this.toggleSlidingDoorById(hitSlideId);
+            return;
+          }
         }
-        if (hitDoorId) {
-          this.toggleDoorById(hitDoorId);
-          return;
+      }
+
+      if (this.shellGroup) {
+        const doorHits = this.raycaster.intersectObjects(this.shellGroup.children, true);
+        if (doorHits.length > 0) {
+          let cur = doorHits[0].object;
+          let hitDoorId = null;
+          while (cur) {
+            if (cur.userData && cur.userData.doorId) {
+              hitDoorId = cur.userData.doorId;
+              break;
+            }
+            cur = cur.parent;
+          }
+          if (hitDoorId) {
+            this.toggleDoorById(hitDoorId);
+            return;
+          }
         }
       }
     }
@@ -2730,12 +2834,22 @@ class Trivien3DApp {
         this.controls.update();
       }
 
-      // 부드러운 문 개폐 애니메이션 (0° ↔ 86°)
+      // 부드러운 문 개폐 애니메이션 (여닫이 0° ↔ 86° + 3연동 슬라이드 중문 0 ↔ 1)
       for (const dc of this.doorControllers) {
         const targetRot = dc.isOpen ? dc.openRotY : 0;
         if (Math.abs(dc.curRotY - targetRot) > 0.004) {
           dc.curRotY += (targetRot - dc.curRotY) * Math.min(1, dt * 11);
           dc.pivot.rotation.y = dc.curRotY;
+        }
+      }
+      for (const sc of this.slidingDoorControllers) {
+        const targetP = sc.isOpen ? 1 : 0;
+        if (Math.abs(sc.progress - targetP) > 0.003) {
+          sc.progress += (targetP - sc.progress) * Math.min(1, dt * 10);
+          if (Math.abs(sc.progress - targetP) <= 0.003) sc.progress = targetP;
+          for (const p of sc.panels) {
+            p.group.position.z = p.closedZ + (p.openZ - p.closedZ) * sc.progress;
+          }
         }
       }
 

@@ -1441,21 +1441,26 @@
       if (!state.layout3d.drafts.find((d) => d.id === state.layout3d.activeDraftId)) {
         state.layout3d.activeDraftId = state.layout3d.drafts[0].id;
       }
-      // 중문 기본값을 슬라이드 중문으로 통일 (기존 draft-2의 기본 door_swing 자동 전환)
+      // 중문 기본값을 3연동 슬라이드 중문 & 전실↔복도 정확한 실측 개구부(폭 146cm, 경계선 x=2.43, 중심 z=-1.16)에 딱 맞게 보정
+      const normalizeMidDoor = (it) => {
+        if (!it || it.id !== "it-mid-door") return;
+        if (it.kind === "door_swing") {
+          it.kind = "door_sliding";
+          it.label = "패브릭 슬라이드 중문";
+        }
+        // 기존 구버전 기본값(폭 130cm / 어긋난 위치)을 전실-복도 경계벽(y=307..370) 폭 146cm에 빈틈없이 맞춤
+        if (it.kind === "door_sliding" && Math.abs((it.d || 1.3) - 1.3) < 0.02) {
+          it.x = 2.43;
+          it.z = -1.16;
+          it.w = 0.1;
+          it.d = 1.46;
+          it.h = 2.08;
+        }
+      };
       state.layout3d.drafts.forEach((d) => {
         if (d.baseDoor === "swing") d.baseDoor = "sliding";
-        (d.items || []).forEach((it) => {
-          if (it.id === "it-mid-door" && it.kind === "door_swing") {
-            it.kind = "door_sliding";
-            it.label = "패브릭 슬라이드 중문";
-          }
-        });
-        (d.savedSnapshot || []).forEach((it) => {
-          if (it.id === "it-mid-door" && it.kind === "door_swing") {
-            it.kind = "door_sliding";
-            it.label = "패브릭 슬라이드 중문";
-          }
-        });
+        (d.items || []).forEach(normalizeMidDoor);
+        (d.savedSnapshot || []).forEach(normalizeMidDoor);
       });
       return state.layout3d;
     }
