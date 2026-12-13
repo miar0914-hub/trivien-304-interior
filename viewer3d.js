@@ -442,9 +442,9 @@ class Trivien3DApp {
     this.addHingedDoor(g, 387, 508, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // ⑨ 부부욕실 입구 문
     this.addWallSegment(g, 387, 538, 387, 592, wallH);
 
-    // 부부욕실 벽체
+    // 부부욕실 & 침실2 좌측 경계벽 (y=486~592 빈틈 없이 마감)
     this.addWallSegment(g, 387, 503, 450, 503, wallH);
-    this.addWallSegment(g, 450, 503, 450, 592, wallH);
+    this.addWallSegment(g, 450, 486, 450, 592, wallH);
 
     // 우측 외벽 (전실·주방 확장창·침실2 확장창)
     this.addWallSegment(g, 618, 272, 618, 372, wallH);
@@ -458,13 +458,14 @@ class Trivien3DApp {
     const frontDoor = this.rectBounds(554, 270, 596, 275);
     this.addBox(g, frontDoor.w, Math.min(2.1, wallH), frontDoor.d, frontDoor.cx, Math.min(2.1, wallH) / 2, frontDoor.cz, matDarkMetal);
 
-    // 공용욕실 벽체 + 출입구 (x=428, y=272..302)
+    // 엘리베이터 뒤 히든장① 후면벽 + 공용욕실 벽체 + 출입구 (x=428, y=272..302)
+    this.addWallSegment(g, 378, 237, 428, 237, wallH); // 히든장① 뒷벽(E/V 샤프트 차단)
     this.addWallSegment(g, 428, 237, 526, 237, wallH);
     this.addWallSegment(g, 526, 237, 526, 307, wallH);
     this.addWallSegment(g, 428, 237, 428, 272, wallH); // 공용욕실 문 상단
     this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor); // ⑧ 공용욕실 입구 문
     this.addWallSegment(g, 428, 302, 428, 307, wallH);
-    this.addWallSegment(g, 428, 307, 502, 307, wallH); // 복도 상단벽
+    this.addWallSegment(g, 428, 307, 526, 307, wallH); // 공용욕실 하단벽 (복도·전실과 완전히 차단!)
 
     // 복도↔주방 경계벽 (거울 벽면!)
     this.addWallSegment(g, 434, 370, 520, 370, wallH);
