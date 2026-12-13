@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=44" />
   <script type="importmap">
   {
     "imports": {
@@ -157,6 +157,8 @@
             </div>
             <div class="v3d-mini-actions">
               <button id="v3dSunPanelBtn" class="layer-chip active" type="button" title="221동 304호 시간대·계절별 태양 채광 및 바깥 전망">☀️ 221동 채광·전망</button>
+              <button id="v3dAcBtn" class="layer-chip active" type="button" title="시스템에어컨 3대(거실·안방·침실2) + 단내림(212cm) 표시">❄️ 시에컨 3대</button>
+              <button id="v3dFanBtn" class="layer-chip active" type="button" title="거실 우물천장 48인치 실링팬 ON/OFF 비교">🌀 실링팬</button>
               <button id="v3dCollisionBtn" class="layer-chip active" type="button" title="벽·가구 침범 방지 (반 이상 밀면 옆방 통과)">🛡️ 충돌방지</button>
               <button id="v3dDoorsBtn" class="layer-chip active" type="button" title="전체 문 열기/닫기 (조감도·사람시점에서 문 직접 클릭 가능)">🚪 문 열림</button>
               <button id="v3dFlowBtn" class="layer-chip" type="button" title="문 회전반경 간섭 및 생활 동선 체크">🧭 동선체크</button>
@@ -209,7 +211,8 @@
                 <input id="v3dMyHeightInput" class="input" type="number" min="140" max="198" value="173" style="width:58px;padding:3px 6px;font-size:12px;text-align:center;" />
                 <span>cm</span>
               </label>
-              <button id="v3dDropCeilBtn" class="layer-chip" type="button" title="시스템에어컨 단내림 시공 시(228→212cm) 천장 압박감 비교">❄️ 단내림(212cm)</button>
+              <button id="v3dDropCeilBtn" class="layer-chip active" type="button" title="시스템에어컨 3대(거실·안방·침실2) + 단내림 212cm 비교">❄️ 시에컨 3대(단내림)</button>
+              <button id="v3dWalkFanBtn" class="layer-chip active" type="button" title="거실 우물천장 48인치 회전 실링팬 비교">🌀 실링팬</button>
             </div>
             <div class="v3d-walk-row">
               <span class="v3d-walk-lbl">📍 바로 서기</span>
@@ -305,7 +308,8 @@
               <button class="v3d-fs-pill" data-fs-eye="1.49" type="button" title="키 160cm (눈 149cm)">👩160</button>
               <button class="v3d-fs-pill" data-fs-eye="1.10" type="button">앉음</button>
               <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35</button>
-              <button id="v3dFsDropCeilBtn" class="v3d-fs-pill" type="button" title="시스템에어컨 단내림 212cm 체험">❄️단내림</button>
+              <button id="v3dFsDropCeilBtn" class="v3d-fs-pill active" type="button" title="시스템에어컨 3대 + 단내림 212cm 체험">❄️시에컨3</button>
+              <button id="v3dFsFanBtn" class="v3d-fs-pill active" type="button" title="거실 실링팬 ON/OFF">🌀실링팬</button>
               <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
               <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
               <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
@@ -676,9 +680,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=43"></script>
-  <script src="data-defaults.js?v=43"></script>
-  <script type="module" src="viewer3d.js?v=43"></script>
-  <script src="app.js?v=43"></script>
+  <script src="firebase-config.js?v=44"></script>
+  <script src="data-defaults.js?v=44"></script>
+  <script type="module" src="viewer3d.js?v=44"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>

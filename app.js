@@ -2111,21 +2111,37 @@
       showToast(`👁️ 키 ${stature}cm → 실제 눈높이 ${eyeCm}cm로 시선을 맞췄습니다 (천장고 228cm 기준)`);
     });
 
-    // ❄️ 시스템에어컨 단내림(228cm → 212cm) 천장 압박감 실시간 비교 토글
-    $("#v3dDropCeilBtn")?.addEventListener("click", () => {
+    // ❄️ 시스템에어컨 3대(거실·안방·침실2) + 단내림(228cm → 212cm) 실시간 비교 토글
+    function toggleSystemAC() {
       if (!window.Trivien3DViewer) return;
-      const btn = $("#v3dDropCeilBtn");
-      const next = !btn.classList.contains("active");
-      btn.classList.toggle("active", next);
-      $("#v3dFsDropCeilBtn")?.classList.toggle("active", next);
+      const next = !window.Trivien3DViewer.getOptions().dropCeilingOn;
+      ["#v3dAcBtn", "#v3dDropCeilBtn", "#v3dFsDropCeilBtn"].forEach((sel) => $(sel)?.classList.toggle("active", next));
       window.Trivien3DViewer.setOptions({ dropCeilingOn: next });
       showToast(
         next
-          ? "❄️ 시스템에어컨 단내림 ON: 창가 천장이 228cm→212cm로 내려왔을 때 시선 압박감을 비교해 보세요!"
-          : "기본 천장고(228cm · 2006년 트리비앙 표준)로 복귀했습니다."
+          ? "❄️ 시스템에어컨 3대 ON (거실·안방·침실2 창가 단내림 212cm 적용)"
+          : "시스템에어컨 3대 OFF (기본 천장고 228cm)"
       );
-    });
-    $("#v3dFsDropCeilBtn")?.addEventListener("click", () => $("#v3dDropCeilBtn")?.click());
+    }
+    $("#v3dAcBtn")?.addEventListener("click", toggleSystemAC);
+    $("#v3dDropCeilBtn")?.addEventListener("click", toggleSystemAC);
+    $("#v3dFsDropCeilBtn")?.addEventListener("click", toggleSystemAC);
+
+    // 🌀 거실 우물천장 48인치 슬림 실링팬 실시간 비교 토글
+    function toggleCeilingFan() {
+      if (!window.Trivien3DViewer) return;
+      const next = !window.Trivien3DViewer.getOptions().showCeilingFan;
+      ["#v3dFanBtn", "#v3dWalkFanBtn", "#v3dFsFanBtn"].forEach((sel) => $(sel)?.classList.toggle("active", next));
+      window.Trivien3DViewer.setOptions({ showCeilingFan: next });
+      showToast(
+        next
+          ? "🌀 거실 실링팬 ON (48인치 화이트 3엽 · 천장 228cm 기준 날개 끝 약 204cm)"
+          : "거실 실링팬 OFF (우물천장·간접조명만 표시)"
+      );
+    }
+    $("#v3dFanBtn")?.addEventListener("click", toggleCeilingFan);
+    $("#v3dWalkFanBtn")?.addEventListener("click", toggleCeilingFan);
+    $("#v3dFsFanBtn")?.addEventListener("click", toggleCeilingFan);
 
     // 1인칭 공간별 바로 서기
     $("#v3dWalkSpots")?.addEventListener("click", (e) => {

@@ -548,7 +548,8 @@ class Trivien3DApp {
       measureMode: false,
       fpMode: false, // 1인칭 사람 눈높이 워크스루 모드
       fpEyeHeight: 1.61, // 사이즈코리아 평균 남성(키 173cm → 눈높이 161cm) 기본값
-      dropCeilingOn: false, // 시스템에어컨 단내림(212cm) 체감 시뮬레이션
+      dropCeilingOn: true, // 시스템에어컨 3대 + 단내림(212cm) 기본 ON (거실·안방·침실2)
+      showCeilingFan: true, // 거실 우물천장 48인치 슬림 실링팬 ON/OFF 비교!
       ortho2D: false, // 진짜 CAD 2D 직교 평면 투영
       lighting: "day", // day | morning | sunset | night
       sunHour: 14.5, // 창원 221동 실시간 태양 시각 (KST 6.0 ~ 21.0)
@@ -566,6 +567,8 @@ class Trivien3DApp {
     this.prevOrbitPos = new THREE.Vector3();
     this.prevOrbitTarget = new THREE.Vector3();
     this.ceilingGroup = null;
+    this.ceilingFanRotor = null;
+    this.acOverviewGroup = null;
 
     // 1st-person walkthrough state
     this.fpPos = new THREE.Vector3(0.3, 1.65, 0.2);
@@ -1489,18 +1492,116 @@ class Trivien3DApp {
     this.applySolarState();
   }
 
-  // 1인칭 사람 눈높이 모드 전용 실내 천장 (2006년 트리비앙 표준 천장고 228cm · 우물천장 236cm · 시스템에어컨 단내림 212cm 비교!)
+  // 천장 설비 (1인칭: 228cm 천장 + 우물천장 + 시스템에어컨 3대 단내림 212cm + 48인치 회전 실링팬 / 조감도: 3대 위치·실링팬 미리보기)
   rebuildCeiling() {
     this.disposeGroup(this.ceilingGroup);
-    if (!this.options.fpMode) return;
+    this.disposeGroup(this.acOverviewGroup);
+    this.ceilingFanRotor = null;
+
+    const ceilH = 2.28; // 창원 트리비앙 구축 표준 유효 천장고 228cm
+    const acVentMat = new THREE.MeshStandardMaterial({ color: 0xfafaf8, roughness: 0.32 });
+    const acSlotMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.5 });
+    const acLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const fanWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.35, metalness: 0.08 });
+    const fanAccentMat = new THREE.MeshStandardMaterial({ color: 0xd5c7b6, roughness: 0.4, metalness: 0.2 });
+
+    // 1-Way 매립형 시스템에어컨 헬퍼 (화이트 본체 + 다크 송풍 루버 + 은은한 LED)
+    const addACUnit = (parent, cx, cz, len, isNorthSouth, yPos, blowDirX = 1) => {
+      const ac = new THREE.Group();
+      ac.position.set(cx, yPos, cz);
+      const wX = isNorthSouth ? 0.36 : len;
+      const dZ = isNorthSouth ? len : 0.36;
+      this.addBox(ac, wX, 0.028, dZ, 0, 0, 0, acVentMat, false, false);
+      if (isNorthSouth) {
+        this.addBox(ac, 0.075, 0.032, len * 0.82, blowDirX * 0.08, -0.004, 0, acSlotMat, false, false);
+        this.addBox(ac, 0.025, 0.032, 0.06, -blowDirX * 0.1, -0.004, len * 0.34, acLedMat, false, false);
+      } else {
+        this.addBox(ac, len * 0.82, 0.032, 0.075, 0, -0.004, blowDirX * 0.08, acSlotMat, false, false);
+      }
+      parent.add(ac);
+    };
+
+    // 루씨에어/에어라트론 스타일 48인치(지름 122cm) 슬림 3엽 실링팬 빌더
+    const addCeilingFan = (parent, cx, cz, mountY) => {
+      const fanGrp = new THREE.Group();
+      fanGrp.position.set(cx, mountY, cz);
+      // 천장 캐노피 + 슬림 다운로드(14cm) → 날개 높이 약 204cm (천장 228cm 기준)
+      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.04, 18), fanWhiteMat);
+      canopy.position.y = -0.02;
+      fanGrp.add(canopy);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 12), fanAccentMat);
+      rod.position.y = -0.11;
+      fanGrp.add(rod);
+
+      const rotor = new THREE.Group();
+      rotor.position.y = -0.21;
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.065, 22), fanWhiteMat);
+      rotor.add(hub);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.02, 18), fanAccentMat);
+      cap.position.y = -0.038;
+      rotor.add(cap);
+
+      // 3개 유선형 날개 (반지름 61cm → 총 지름 122cm)
+      for (let i = 0; i < 3; i++) {
+        const arm = new THREE.Group();
+        arm.rotation.y = (i * Math.PI * 2) / 3;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.014, 0.13), fanWhiteMat);
+        blade.position.set(0.34, 0, 0);
+        blade.rotation.x = 0.11; // 실제 실링팬 날개 받음각!
+        arm.add(blade);
+        rotor.add(arm);
+      }
+      fanGrp.add(rotor);
+      parent.add(fanGrp);
+      this.ceilingFanRotor = rotor;
+    };
+
+    // 3대 설치 기준 실측 좌표: ① 거실 창가, ② 안방 창가, ③ 침실2(확장방) 창가
+    const ac1 = this.rectBounds(187, 295, 224, 448); // 거실 1대
+    const ac2 = this.rectBounds(255, 448, 292, 592); // 안방 1대
+    const ac3 = this.rectBounds(582, 486, 618, 592); // 침실2 1대
+    const fanCx = this.wx(312);
+    const fanCz = this.wz(372);
+
+    // A) 조감도 모드: 3대 에어컨 위치 + 회전 실링팬을 반투명 가이드로 깔끔하게 표시 (2D직교 제외)
+    if (!this.options.fpMode) {
+      if ((this.options.dropCeilingOn || this.options.showCeilingFan) && !this.options.ortho2D) {
+        const ov = new THREE.Group();
+        this.acOverviewGroup = ov;
+        const ovY = this.getWallHeight() + 0.04;
+
+        if (this.options.dropCeilingOn) {
+          addACUnit(ov, ac1.cx, ac1.cz, 1.18, true, ovY, 1);
+          addACUnit(ov, ac2.cx, ac2.cz, 0.98, true, ovY, 1);
+          addACUnit(ov, ac3.cx, ac3.cz, 0.94, true, ovY, -1);
+
+          // 은은한 냉방 송풍 방향 화살표/영역 표시
+          const airMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide });
+          const addAir = (x, z, w, d) => {
+            const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), airMat);
+            p.rotation.x = -Math.PI / 2;
+            p.position.set(x, ovY - 0.02, z);
+            ov.add(p);
+          };
+          addAir(ac1.cx + 0.65, ac1.cz, 0.9, 1.25);
+          addAir(ac2.cx + 0.55, ac2.cz, 0.75, 1.05);
+          addAir(ac3.cx - 0.55, ac3.cz, 0.75, 1.0);
+        }
+
+        if (this.options.showCeilingFan) {
+          addCeilingFan(ov, fanCx, fanCz, ovY + 0.22);
+        }
+        this.scene.add(ov);
+      }
+      return;
+    }
+
+    // B) 1인칭 사람시점 모드: 실제 228cm 천장 + 우물천장 + 단내림(212cm) + 3대 매립형 에어컨 + 48인치 실링팬!
     const g = new THREE.Group();
     this.ceilingGroup = g;
 
-    const ceilH = 2.28; // 창원 트리비앙 구축 표준 유효 천장고 228cm
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.9, side: THREE.DoubleSide });
     const dropMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.88 });
-    const acVentMat = new THREE.MeshStandardMaterial({ color: 0xd9d5ce, roughness: 0.4 });
-    const acSlotMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.5 });
 
     const unitRect = this.rectBounds(185, 177, 620, 594);
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(unitRect.w, unitRect.d), ceilMat);
@@ -1508,7 +1609,7 @@ class Trivien3DApp {
     slab.position.set(unitRect.cx, ceilH, unitRect.cz);
     g.add(slab);
 
-    // 거실 우물천장 간접등 프레임 & 마그네틱 레일 라인 (실링팬 X)
+    // 거실 우물천장 간접등 프레임 & 마그네틱 레일 라인
     const cove = this.rectBounds(228, 316, 400, 428);
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe8c2, side: THREE.DoubleSide });
     this.addBox(g, cove.w, 0.02, 0.04, cove.cx, ceilH - 0.025, cove.cz - cove.d / 2, glowMat, false, false);
@@ -1520,24 +1621,28 @@ class Trivien3DApp {
     const trackMat = new THREE.MeshBasicMaterial({ color: 0x22201e });
     this.addBox(g, cove.w * 0.78, 0.015, 0.04, cove.cx, ceilH - 0.015, cove.cz - cove.d * 0.25, trackMat, false, false);
 
-    // ❄️ 시스템에어컨 단내림(212cm) 목공 박스 + 1-Way 실내기 시뮬레이션 (구축 배관 확보용 16cm 단내림)
+    // ❄️ 시스템에어컨 3대(거실·안방·침실2) + 단내림(212cm) 목공 박스
     if (this.options.dropCeilingOn) {
       const dropH = 0.16; // 228cm -> 212cm
       const dropY = ceilH - dropH / 2;
-      // 1) 거실 창가 측 단내림 + 거실 시스템에어컨
-      const livDrop = this.rectBounds(187, 295, 224, 448);
-      this.addBox(g, livDrop.w, dropH, livDrop.d, livDrop.cx, dropY, livDrop.cz, dropMat, false, false);
-      this.addBox(g, 0.36, 0.02, 1.15, livDrop.cx, ceilH - dropH - 0.01, livDrop.cz, acVentMat, false, false);
-      this.addBox(g, 0.07, 0.022, 0.95, livDrop.cx + 0.08, ceilH - dropH - 0.012, livDrop.cz, acSlotMat, false, false);
+      const acY = ceilH - dropH - 0.012;
 
-      // 2) 안방 창가 측 단내림 + 안방 시스템에어컨
-      const mstDrop = this.rectBounds(255, 448, 292, 592);
-      this.addBox(g, mstDrop.w, dropH, mstDrop.d, mstDrop.cx, dropY, mstDrop.cz, dropMat, false, false);
-      this.addBox(g, 0.34, 0.02, 0.98, mstDrop.cx, ceilH - dropH - 0.01, mstDrop.cz, acVentMat, false, false);
+      // 1호기: 거실 확장창 단내림 + 대형 1-Way 시스템에어컨
+      this.addBox(g, ac1.w, dropH, ac1.d, ac1.cx, dropY, ac1.cz, dropMat, false, false);
+      addACUnit(g, ac1.cx, ac1.cz, 1.18, true, acY, 1);
 
-      // 3) 주방·침실2 창가 측 단내림
-      const kitDrop = this.rectBounds(582, 370, 618, 592);
-      this.addBox(g, kitDrop.w, dropH, kitDrop.d, kitDrop.cx, dropY, kitDrop.cz, dropMat, false, false);
+      // 2호기: 안방 창가 단내림 + 중형 1-Way 시스템에어컨
+      this.addBox(g, ac2.w, dropH, ac2.d, ac2.cx, dropY, ac2.cz, dropMat, false, false);
+      addACUnit(g, ac2.cx, ac2.cz, 0.98, true, acY, 1);
+
+      // 3호기: 침실2(확장방) 창가 단내림 + 소형 1-Way 시스템에어컨
+      this.addBox(g, ac3.w, dropH, ac3.d, ac3.cx, dropY, ac3.cz, dropMat, false, false);
+      addACUnit(g, ac3.cx, ac3.cz, 0.94, true, acY, -1);
+    }
+
+    // 🌀 거실 우물천장 정중앙 48인치 슬림 실링팬 (날개 끝 바닥높이 약 204cm)
+    if (this.options.showCeilingFan) {
+      addCeilingFan(g, fanCx, fanCz, ceilH);
     }
 
     // 실내 천장 보조 조명 (거실·주방·전실 밝고 자연스럽게)
@@ -3127,6 +3232,7 @@ class Trivien3DApp {
     const prevLight = this.options.lighting;
     const prevFlow = this.options.showFlowCheck;
     const prevDrop = this.options.dropCeilingOn;
+    const prevFan = this.options.showCeilingFan;
     const prevHour = this.options.sunHour;
     const prevSeason = this.options.sunSeason;
     const prevBearing = this.options.livingBearing;
@@ -3135,7 +3241,7 @@ class Trivien3DApp {
 
     if (!this.mounted) return;
 
-    if (prevDrop !== this.options.dropCeilingOn && this.options.fpMode) {
+    if (prevDrop !== this.options.dropCeilingOn || prevFan !== this.options.showCeilingFan || prevOrtho !== this.options.ortho2D) {
       this.rebuildCeiling();
     }
     if (prevExt !== this.options.showExterior || prevOrtho !== this.options.ortho2D) {
@@ -3346,6 +3452,11 @@ class Trivien3DApp {
             p.group.position.z = p.closedZ + (p.openZ - p.closedZ) * sc.progress;
           }
         }
+      }
+
+      // 거실 실링팬 부드러운 저속 회전 애니메이션!
+      if (this.ceilingFanRotor) {
+        this.ceilingFanRotor.rotation.y += dt * 1.15;
       }
 
       this.renderer.render(this.scene, this.camera);
