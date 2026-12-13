@@ -2049,6 +2049,15 @@ class Trivien3DApp {
     cap.rotation.y = mesh.rotation.y;
     parent.add(cap);
 
+    // 6cm 슬림 걸레받이 (욕실 타일벽 제외, 일반 실내벽 하단에 리얼한 건축 마감선!)
+    if (yBase === 0 && wallH >= 1.2 && texKey !== "bathTile") {
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.52 });
+      const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, thickness + 0.014), baseMat);
+      baseTrim.position.set((ax + bx) / 2, 0.03, (az + bz) / 2);
+      baseTrim.rotation.y = mesh.rotation.y;
+      parent.add(baseTrim);
+    }
+
     // 충돌 감지용 고정 벽체 AABB 등록 (축정렬 벽 + 외벽 여부 자동 판별)
     if (yBase === 0 && wallH >= 0.4) {
       const halfT = thickness / 2;
@@ -2240,10 +2249,17 @@ class Trivien3DApp {
       leaf.position.set(0, doorH / 2, (alongZ * len) / 2);
       leaf.userData.doorId = id;
       pivot.add(leaf);
-      // 손잡이 디테일
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3b3733, metalness: 0.6 }));
-      knob.position.set(intoX * 0.035, 0.92, alongZ * (len - 0.1));
-      pivot.add(knob);
+      // 브러시드 니켈 방문 레버 손잡이 (양면 로제트 + 슬림 레버바)
+      const leverMat = new THREE.MeshStandardMaterial({ color: 0x62666b, roughness: 0.28, metalness: 0.78 });
+      const rose = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.048, 0.048), leverMat);
+      rose.position.set(0, 0.94, alongZ * (len - 0.085));
+      pivot.add(rose);
+      const lever1 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.02, 0.11), leverMat);
+      lever1.position.set(0.052, 0.94, alongZ * (len - 0.13));
+      pivot.add(lever1);
+      const lever2 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.02, 0.11), leverMat);
+      lever2.position.set(-0.052, 0.94, alongZ * (len - 0.13));
+      pivot.add(lever2);
 
       openRotY = alongZ * intoX * (Math.PI * 0.48); // ~86도 열림
       swingMinX = Math.min(hx, hx + intoX * len);
@@ -2263,9 +2279,16 @@ class Trivien3DApp {
       hLeaf.position.set((alongX * len) / 2, doorH / 2, 0);
       hLeaf.userData.doorId = id;
       pivot.add(hLeaf);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3b3733, metalness: 0.6 }));
-      knob.position.set(alongX * (len - 0.1), 0.92, intoZ * 0.035);
-      pivot.add(knob);
+      const leverMatH = new THREE.MeshStandardMaterial({ color: 0x62666b, roughness: 0.28, metalness: 0.78 });
+      const roseH = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.085), leverMatH);
+      roseH.position.set(alongX * (len - 0.085), 0.94, 0);
+      pivot.add(roseH);
+      const leverH1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.018), leverMatH);
+      leverH1.position.set(alongX * (len - 0.13), 0.94, 0.052);
+      pivot.add(leverH1);
+      const leverH2 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.018), leverMatH);
+      leverH2.position.set(alongX * (len - 0.13), 0.94, -0.052);
+      pivot.add(leverH2);
 
       openRotY = -alongX * intoZ * (Math.PI * 0.48);
       swingMinX = Math.min(hx, hx + alongX * len);
@@ -2433,26 +2456,124 @@ class Trivien3DApp {
     this.addWallSegment(g, 428, 302, 428, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addWallSegment(g, 428, 307, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
 
-    // 복도↔주방 경계벽 + 벽면 거울
+    // 복도↔주방 경계벽 + 레퍼런스(ref-hallway-overall.jpg) 대형 프레임리스 타원 거울 & 간접 백라이트!
     this.addWallSegment(g, 434, 370, 618, 370, wallH);
-    const mirrorB = this.rectBounds(448, 364, 492, 367);
-    const mirrorH = Math.min(1.25, wallH * 0.85);
-    this.addBox(g, mirrorB.w, mirrorH, 0.03, mirrorB.cx, 0.35 + mirrorH / 2, mirrorB.cz, matMirror, false, false);
-    this.addBox(g, mirrorB.w, 0.025, 0.04, mirrorB.cx, 0.35 + mirrorH + 0.03, mirrorB.cz, matGlow, false, false);
+    const mirrorB = this.rectBounds(450, 364, 490, 367);
+    const mirrorH = Math.min(1.58, wallH * 0.82);
+    const mirrorW = Math.min(0.68, mirrorB.w * 0.74);
+    const mirrorY = Math.min(0.28 + mirrorH / 2, wallH - mirrorH / 2 - 0.06);
+    const mirrorRimMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.35, metalness: 0.6 });
+    const ovalRim = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2 + 0.016, mirrorW / 2 + 0.016, 0.024, 32), mirrorRimMat);
+    ovalRim.rotation.x = Math.PI / 2;
+    ovalRim.scale.set(1, 1, mirrorH / mirrorW);
+    ovalRim.position.set(mirrorB.cx, mirrorY, mirrorB.cz);
+    g.add(ovalRim);
+    const ovalGlass = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2, mirrorW / 2, 0.028, 32), matMirror);
+    ovalGlass.rotation.x = Math.PI / 2;
+    ovalGlass.scale.set(1, 1, mirrorH / mirrorW);
+    ovalGlass.position.set(mirrorB.cx, mirrorY, mirrorB.cz);
+    g.add(ovalGlass);
+    const ovalGlow = new THREE.Mesh(new THREE.CylinderGeometry(mirrorW / 2 + 0.04, mirrorW / 2 + 0.04, 0.01, 28), matGlow);
+    ovalGlow.rotation.x = Math.PI / 2;
+    ovalGlow.scale.set(1, 1, mirrorH / mirrorW);
+    ovalGlow.position.set(mirrorB.cx, mirrorY, mirrorB.cz + (this.options.flippedV ? -0.015 : 0.015));
+    g.add(ovalGlow);
+
+    // 거실 코지 부클레 러그 (거실 소파·테이블 존을 따뜻하게 잡아주는 패브릭 러그!)
+    const rugTex = this.getScaledTex("fabricWeave", 5, 4);
+    const rugMat = new THREE.MeshStandardMaterial({
+      color: 0xe6ded2,
+      map: rugTex || null,
+      bumpMap: rugTex || null,
+      bumpScale: rugTex ? 0.012 : 0,
+      roughness: 0.92
+    });
+    const rugB = this.rectBounds(252, 336, 358, 412);
+    this.addBox(g, rugB.w, 0.012, rugB.d, rugB.cx, 0.016, rugB.cz, rugMat, false, true);
 
     // 거실↔발코니 터닝도어 (일반 단열형, 펫도어 미시공!)
     this.addHingedDoor(g, 212, 448, 38, "h", { along: 1, intoY: 1 }, wallH, matIvoryCab, "발코니 터닝도어", "door-balcony");
 
-    // 고정 배관 도기 (양변기·세면대)
-    const mainToilet = this.rectBounds(436, 240, 454, 260);
-    this.addBox(g, mainToilet.w, 0.42, mainToilet.d, mainToilet.cx, 0.21, mainToilet.cz, matCeramic);
-    const mainSink = this.rectBounds(462, 240, 486, 258);
-    this.addBox(g, mainSink.w, 0.78, mainSink.d, mainSink.cx, 0.39, mainSink.cz, matCeramic);
+    // 고정 배관 도기 (투피스 양변기 · 사각 도기 세면대 · 거위목 수전 · 우드 슬라이드 거울장 · 원형 샤워거울 & 레인샤워기!)
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xbec5cc, roughness: 0.2, metalness: 0.85 });
+    const bathWoodTex = this.getScaledTex("woodGrain", 1.2, 1.5);
+    const bathWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x9c6e44,
+      map: bathWoodTex || null,
+      bumpMap: bathWoodTex || null,
+      bumpScale: bathWoodTex ? 0.01 : 0,
+      roughness: 0.58
+    });
+    const fzShell = this.options.flippedV ? -1 : 1;
+
+    const addRealToilet = (cx, cz, faceZ) => {
+      // 물탱크 + 둥근 도기 바디 + 시트 뚜껑
+      this.addBox(g, 0.36, 0.74, 0.17, cx, 0.37, cz - faceZ * 0.17, matCeramic);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.36, 20), matCeramic);
+      base.position.set(cx, 0.18, cz + faceZ * 0.04);
+      g.add(base);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.08, 22), matCeramic);
+      bowl.scale.set(0.95, 1, 1.22);
+      bowl.position.set(cx, 0.39, cz + faceZ * 0.06);
+      g.add(bowl);
+    };
+    const addRealBasin = (cx, cz, faceZ) => {
+      // 모던 사각 하프 세면대 + 브러시드 수전 + 하부 트랩
+      this.addBox(g, 0.5, 0.16, 0.42, cx, 0.78, cz, matCeramic);
+      this.addBox(g, 0.4, 0.03, 0.3, cx, 0.85, cz + faceZ * 0.02, new THREE.MeshStandardMaterial({ color: 0xe5e9ee, roughness: 0.25 }), false, false);
+      const trap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 12), chromeMat);
+      trap.position.set(cx, 0.58, cz - faceZ * 0.06);
+      g.add(trap);
+      const fBody = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.14, 12), chromeMat);
+      fBody.position.set(cx, 0.92, cz - faceZ * 0.15);
+      g.add(fBody);
+      const fSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.11, 10), chromeMat);
+      fSpout.rotation.x = Math.PI / 2;
+      fSpout.position.set(cx, 0.96, cz - faceZ * 0.1);
+      g.add(fSpout);
+    };
+
+    const mainToilet = this.rectBounds(436, 242, 454, 262);
+    addRealToilet(mainToilet.cx, mainToilet.cz, fzShell);
+    const mainSink = this.rectBounds(462, 242, 486, 260);
+    addRealBasin(mainSink.cx, mainSink.cz, fzShell);
+
+    // 공용욕실 우드+거울 슬라이드 상부장 + 젠다이 모자이크 선반 + 샤워존 원형 거울 & 샤워바 (ref-bath-sit-shower.jpg!)
+    if (wallH >= 1.2) {
+      const zendai = this.rectBounds(431, 240, 490, 246);
+      this.addBox(g, zendai.w, 0.08, zendai.d, zendai.cx, 1.04, zendai.cz, matCeramic, false, true);
+      if (this.options.texturesOn && this.texLib?.bathMosaic) {
+        const zMos = this.getScaledTex("bathMosaic", 3, 0.4);
+        this.addBox(g, zendai.w, 0.02, zendai.d + 0.01, zendai.cx, 1.09, zendai.cz, new THREE.MeshStandardMaterial({ map: zMos, roughness: 0.4 }), false, false);
+      }
+      if (wallH >= 1.85) {
+        const cabB = this.rectBounds(434, 241, 488, 247);
+        this.addBox(g, cabB.w * 0.34, 0.68, 0.16, cabB.cx - cabB.w * 0.33, 1.56, cabB.cz, bathWoodMat);
+        this.addBox(g, cabB.w * 0.64, 0.68, 0.16, cabB.cx + cabB.w * 0.18, 1.56, cabB.cz, matMirror);
+        this.addBox(g, cabB.w * 0.9, 0.02, 0.02, cabB.cx, 1.2, cabB.cz, matGlow, false, false);
+      }
+      // 샤워존 브러시드 스테인리스 샤워바 & 원형 거울
+      const shX = this.wx(518);
+      const shZ = this.wz(254);
+      const shBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.min(1.1, wallH - 0.85), 10), chromeMat);
+      shBar.position.set(shX, Math.min(1.45, wallH - 0.45), shZ);
+      g.add(shBar);
+      if (wallH >= 1.75) {
+        const shHead = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.018, 20), chromeMat);
+        shHead.position.set(shX - 0.14, 1.96, shZ);
+        g.add(shHead);
+        // 원형 샤워 거울을 북측 타일벽(y=237)에 깔끔하게 밀착 부착 (공중 부양 방지!)
+        const rndMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 28), matMirror);
+        rndMirror.rotation.x = Math.PI / 2;
+        rndMirror.position.set(this.wx(508), 1.48, this.wz(241));
+        g.add(rndMirror);
+      }
+    }
 
     const subSink = this.rectBounds(424, 508, 444, 524);
-    this.addBox(g, subSink.w, 0.76, subSink.d, subSink.cx, 0.38, subSink.cz, matCeramic);
+    addRealBasin(subSink.cx, subSink.cz, -fzShell);
     const subToilet = this.rectBounds(422, 540, 444, 558);
-    this.addBox(g, subToilet.w, 0.42, subToilet.d, subToilet.cx, 0.21, subToilet.cz, matCeramic);
+    addRealToilet(subToilet.cx, subToilet.cz, -fzShell);
     const subShower = this.rectBounds(395, 562, 444, 588);
     this.addBox(g, subShower.w, 0.02, subShower.d, subShower.cx, 0.005, subShower.cz, matMirror, false, true);
 
@@ -2588,9 +2709,47 @@ class Trivien3DApp {
     this.addBox(g, 0.04, 0.02, cove.d, cove.cx - cove.w / 2, ceilH - 0.025, cove.cz, glowMat, false, false);
     this.addBox(g, 0.04, 0.02, cove.d, cove.cx + cove.w / 2, ceilH - 0.025, cove.cz, glowMat, false, false);
 
-    // 매립 블랙 마그네틱 레일 라인
+    // 매립 블랙 마그네틱 레일 라인 + 스포트 헤드 2개 + 천장 매입 다운라이트 8구 + 식탁 펜던트등!
     const trackMat = new THREE.MeshBasicMaterial({ color: 0x22201e });
     this.addBox(g, cove.w * 0.78, 0.015, 0.04, cove.cx, ceilH - 0.015, cove.cz - cove.d * 0.25, trackMat, false, false);
+    [-cove.w * 0.22, cove.w * 0.22].forEach((sx) => {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.09, 12), trackMat);
+      sp.position.set(cove.cx + sx, ceilH - 0.055, cove.cz - cove.d * 0.25);
+      g.add(sp);
+    });
+    // 매입 원형 LED 다운라이트 (3500K 웜화이트)
+    const dlRimMat = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.4 });
+    const dlBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff2d6 });
+    const dlSpots = [
+      [256, 336], [356, 336], [256, 408], [356, 408], // 거실 코너 4구
+      [468, 340], [564, 326], // 복도 · 전실
+      [480, 410], [545, 410] // 주방 조리라인
+    ];
+    dlSpots.forEach(([px, py]) => {
+      const dx = this.wx(px), dz = this.wz(py);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.01, 16), dlRimMat);
+      rim.position.set(dx, ceilH - 0.006, dz);
+      g.add(rim);
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 16), dlBulbMat);
+      bulb.position.set(dx, ceilH - 0.008, dz);
+      g.add(bulb);
+    });
+    // 다이닝 식탁 위 모던 돔 펜던트 조명 (식탁 위치 자동 추적!)
+    const diningItem = this.items.find((x) => !x.hidden && (x.kind === "dining_round" || x.kind === "dining_rect"));
+    if (diningItem) {
+      const fzC = this.options.flippedV ? -1 : 1;
+      const dnx = diningItem.x;
+      const dnz = diningItem.z * fzC;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.56, 8), trackMat);
+      cord.position.set(dnx, ceilH - 0.28, dnz);
+      g.add(cord);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.22, 0.14, 24), new THREE.MeshStandardMaterial({ color: 0xf4efe7, roughness: 0.42 }));
+      shade.position.set(dnx, ceilH - 0.58, dnz);
+      g.add(shade);
+      const pGlow = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), dlBulbMat);
+      pGlow.position.set(dnx, ceilH - 0.64, dnz);
+      g.add(pGlow);
+    }
 
     // ❄️ 시스템에어컨 3대(거실·안방·침실2) + 단내림(212cm) 목공 박스
     if (this.options.dropCeilingOn) {
@@ -2626,6 +2785,9 @@ class Trivien3DApp {
     const entryLight = new THREE.PointLight(0xfff4e2, 0.55, 8);
     entryLight.position.set(this.wx(540), ceilH - 0.14, this.wz(335));
     g.add(entryLight);
+    const bathLight = new THREE.PointLight(0xfff8ee, 0.72, 6.5);
+    bathLight.position.set(this.wx(476), ceilH - 0.12, this.wz(272));
+    g.add(bathLight);
 
     this.scene.add(g);
     g.updateMatrixWorld(true);
@@ -2858,59 +3020,203 @@ class Trivien3DApp {
 
     switch (item.kind) {
       case "sofa": {
-        this.addBox(grp, w, h * 0.48, d, 0, h * 0.24, 0, matMain);
-        const bkD = Math.min(0.24, d * 0.28);
-        this.addBox(grp, w, h * 0.52, bkD, 0, h * 0.72, -fz * (d / 2 - bkD / 2), matMain);
-        const armW = Math.min(0.18, w * 0.1);
-        this.addBox(grp, armW, h * 0.32, d, -w / 2 + armW / 2, h * 0.6, 0, matMain);
-        this.addBox(grp, armW, h * 0.32, d, w / 2 - armW / 2, h * 0.6, 0, matMain);
+        // 모던 부클레/패브릭 디자이너 소파 (로봇청소기 하부 다리 + 3분할 좌방석 + 등받이 쿠션 + 포인트 쿠션 2개!)
+        const legH = 0.08;
+        const baseH = h * 0.24;
+        const seatH = h * 0.2;
+        const bkD = Math.min(0.22, d * 0.26);
+        const armW = Math.min(0.16, w * 0.09);
+        // 하부 슬림 다리 4개
+        const legOffX = w / 2 - 0.12;
+        const legOffZ = d / 2 - 0.12;
+        for (const [lx, lz] of [[-legOffX, -legOffZ], [legOffX, -legOffZ], [-legOffX, legOffZ], [legOffX, legOffZ]]) {
+          const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, legH, 10), matDark);
+          lg.position.set(lx, legH / 2, lz);
+          grp.add(lg);
+        }
+        // 하부 프레임 + 3분할 볼륨 좌방석 쿠션
+        this.addBox(grp, w, baseH, d, 0, legH + baseH / 2, 0, matMain);
+        const innerW = Math.max(0.4, w - armW * 2 - 0.02);
+        const segs = w >= 2.1 ? 3 : 2;
+        const segW = innerW / segs;
+        for (let i = 0; i < segs; i++) {
+          const sx = -innerW / 2 + segW * (i + 0.5);
+          this.addBox(grp, segW - 0.016, seatH, d - bkD * 0.6, sx, legH + baseH + seatH / 2, fz * (bkD * 0.26), matMain);
+          // 분할 등받이 쿠션
+          const backH = h - (legH + baseH + seatH * 0.4);
+          this.addBox(grp, segW - 0.018, backH, bkD * 0.85, sx, legH + baseH + seatH * 0.4 + backH / 2, -fz * (d / 2 - bkD * 0.9), matMain);
+        }
+        // 뒤판 + 슬림 팔걸이
+        this.addBox(grp, w, h - legH, bkD * 0.45, 0, legH + (h - legH) / 2, -fz * (d / 2 - bkD * 0.22), matMain);
+        this.addBox(grp, armW, h * 0.48, d, -w / 2 + armW / 2, legH + baseH + h * 0.14, 0, matMain);
+        this.addBox(grp, armW, h * 0.48, d, w / 2 - armW / 2, legH + baseH + h * 0.14, 0, matMain);
+        // 코지 포인트 쿠션 2개 (크림 아이보리 + 웜 베이지)
+        const pil1Mat = new THREE.MeshStandardMaterial({ color: 0xf4eee4, map: fabricBedTex || null, roughness: 0.78 });
+        const pil2Mat = new THREE.MeshStandardMaterial({ color: 0xcabaa5, map: fabricBedTex || null, roughness: 0.78 });
+        const pilY = legH + baseH + seatH + 0.14;
+        const p1 = this.addBox(grp, 0.34, 0.32, 0.12, -innerW / 2 + 0.22, pilY, -fz * (d / 2 - bkD - 0.14), pil1Mat);
+        p1.rotation.z = 0.12;
+        p1.rotation.y = fz * 0.28;
+        const p2 = this.addBox(grp, 0.34, 0.32, 0.12, innerW / 2 - 0.22, pilY, -fz * (d / 2 - bkD - 0.14), pil2Mat);
+        p2.rotation.z = -0.1;
+        p2.rotation.y = -fz * 0.24;
         break;
       }
       case "table_round": {
         const r = Math.min(w, d) / 2;
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 28), matMain);
-        top.position.y = h - 0.02;
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.98, 0.036, 32), matMain);
+        top.position.y = h - 0.018;
         top.castShadow = true;
+        top.receiveShadow = true;
         grp.add(top);
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.46, Math.max(0.06, h - 0.04), 20), matDarkOak);
-        leg.position.y = (h - 0.04) / 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.26, r * 0.42, Math.max(0.06, h - 0.036), 24), matDarkOak);
+        leg.position.y = (h - 0.036) / 2;
         grp.add(leg);
+        // 오브제 트레이 + 도자기 화병 포인트
+        const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.016, 20), matIvory);
+        tray.position.set(r * 0.18, h + 0.008, -r * 0.12);
+        grp.add(tray);
+        const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.052, 0.13, 16), new THREE.MeshStandardMaterial({ color: 0xe8dfd3, roughness: 0.45 }));
+        vase.position.set(r * 0.18, h + 0.08, -r * 0.12);
+        grp.add(vase);
         break;
       }
       case "dining_round": {
         const r = Math.min(w, d) / 2;
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 32), matMain);
-        top.position.y = h - 0.02;
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.98, 0.038, 36), matMain);
+        top.position.y = h - 0.019;
         top.castShadow = true;
+        top.receiveShadow = true;
         grp.add(top);
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, Math.max(0.06, h - 0.04), 20), matDarkOak);
-        leg.position.y = (h - 0.04) / 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.22, Math.max(0.06, h - 0.038), 24), matDarkOak);
+        leg.position.y = (h - 0.038) / 2;
         grp.add(leg);
-        const cr = r + 0.16;
-        for (const [cx, cz] of [[0, -cr], [0, cr], [-cr, 0], [cr, 0]]) {
-          this.addBox(grp, 0.34, 0.44, 0.34, cx, 0.22, cz, matDarkOak);
-        }
+        // 테이블 중앙 도자기 볼 오브제
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.065, 20), matIvory);
+        bowl.position.set(0, h + 0.032, 0);
+        grp.add(bowl);
+        // 슬림 우드+패브릭 디자이너 식탁 의자 4개 (4개 다리 + 패브릭 방석 + 등받이!)
+        const addDiningChair = (cx, cz, faceAngle) => {
+          const ch = new THREE.Group();
+          ch.position.set(cx, 0, cz);
+          ch.rotation.y = faceAngle;
+          const sw = 0.4, sd = 0.38, sh = 0.44;
+          for (const [lx, lz] of [[-0.16, -0.15], [0.16, -0.15], [-0.16, 0.15], [0.16, 0.15]]) {
+            const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, sh, 8), matDarkOak);
+            cLeg.position.set(lx, sh / 2, lz);
+            ch.add(cLeg);
+          }
+          this.addBox(ch, sw, 0.045, sd, 0, sh + 0.01, 0, matIvory);
+          // 등받이 기둥 + 곡선 느낌 가로 등판
+          this.addBox(ch, 0.026, 0.36, 0.026, -0.16, sh + 0.18, -0.16, matDarkOak);
+          this.addBox(ch, 0.026, 0.36, 0.026, 0.16, sh + 0.18, -0.16, matDarkOak);
+          this.addBox(ch, sw, 0.15, 0.032, 0, sh + 0.3, -0.16, matDarkOak);
+          grp.add(ch);
+        };
+        const cr = r + 0.2;
+        addDiningChair(0, -cr, 0);
+        addDiningChair(0, cr, Math.PI);
+        addDiningChair(-cr, 0, Math.PI / 2);
+        addDiningChair(cr, 0, -Math.PI / 2);
         break;
       }
       case "dining_rect": {
-        this.addBox(grp, w, 0.045, d, 0, h - 0.022, 0, matMain);
-        const lx = w / 2 - 0.08;
-        const lz = d / 2 - 0.08;
+        this.addBox(grp, w, 0.042, d, 0, h - 0.021, 0, matMain);
+        const lx = w / 2 - 0.09;
+        const lz = d / 2 - 0.09;
         for (const [cx, cz] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
-          this.addBox(grp, 0.06, h - 0.045, 0.06, cx, (h - 0.045) / 2, cz, matDarkOak);
+          const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, h - 0.042, 12), matDarkOak);
+          tLeg.position.set(cx, (h - 0.042) / 2, cz);
+          grp.add(tLeg);
         }
-        const chOff = d / 2 + 0.18;
+        const addRectChair = (cx, cz, faceAngle) => {
+          const ch = new THREE.Group();
+          ch.position.set(cx, 0, cz);
+          ch.rotation.y = faceAngle;
+          for (const [px, pz] of [[-0.16, -0.15], [0.16, -0.15], [-0.16, 0.15], [0.16, 0.15]]) {
+            const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.44, 8), matDarkOak);
+            cLeg.position.set(px, 0.22, pz);
+            ch.add(cLeg);
+          }
+          this.addBox(ch, 0.4, 0.045, 0.38, 0, 0.45, 0, matIvory);
+          this.addBox(ch, 0.026, 0.36, 0.026, -0.16, 0.62, -0.16, matDarkOak);
+          this.addBox(ch, 0.026, 0.36, 0.026, 0.16, 0.62, -0.16, matDarkOak);
+          this.addBox(ch, 0.4, 0.15, 0.032, 0, 0.74, -0.16, matDarkOak);
+          grp.add(ch);
+        };
+        const chOff = d / 2 + 0.2;
         for (const sx of [-w * 0.26, w * 0.26]) {
-          this.addBox(grp, 0.36, 0.44, 0.36, sx, 0.22, -chOff, matDarkOak);
-          this.addBox(grp, 0.36, 0.44, 0.36, sx, 0.22, chOff, matDarkOak);
+          addRectChair(sx, -chOff, 0);
+          addRectChair(sx, chOff, Math.PI);
         }
         break;
       }
       case "kitchen": {
-        this.addBox(grp, w, Math.max(0.1, h - 0.04), d, 0, (h - 0.04) / 2, 0, matMain);
-        this.addBox(grp, w + 0.02, 0.04, d + 0.02, 0, h - 0.02, 0, matWhite);
-        this.addBox(grp, Math.min(0.7, w * 0.23), 0.02, d * 0.68, -w * 0.2, h + 0.005, 0, matDark);
-        this.addBox(grp, Math.min(0.75, w * 0.24), 0.02, d * 0.68, w * 0.2, h + 0.005, 0, matDark);
+        // ref-kitchen-1.jpg 스타일 디자이너 주방: 하부 오크장(걸레받이 리세스 + 도어 라인) + 12T 화이트 세라믹 상판 + 언더싱크볼·거위목 수전 + 3구 인덕션 + 상부장 & 4000K 하부 간접등!
+        const kickH = 0.09;
+        const cabH = Math.max(0.15, h - 0.04 - kickH);
+        const steelMat = new THREE.MeshStandardMaterial({ color: 0xb8bec5, roughness: 0.22, metalness: 0.78 });
+        const sinkInnerMat = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.28, metalness: 0.72 });
+        const seamMat = new THREE.MeshStandardMaterial({ color: 0x6f553b, roughness: 0.7 });
+        const upperMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.52 });
+
+        // 하부 걸레받이(안쪽 리세스) + 오크 하부장 본체 + 도어 분할 라인
+        this.addBox(grp, w - 0.04, kickH, d - 0.08, 0, kickH / 2, -fz * 0.03, matDark, false, true);
+        this.addBox(grp, w, cabH, d, 0, kickH + cabH / 2, 0, matMain);
+        const doors = Math.max(3, Math.round(w / 0.55));
+        for (let i = 1; i < doors; i++) {
+          const dx = -w / 2 + (w * i) / doors;
+          this.addBox(grp, 0.008, cabH - 0.02, 0.008, dx, kickH + cabH / 2, fz * (d / 2 + 0.003), seamMat, false, false);
+        }
+
+        // 12T 화이트 세라믹 상판 + 백스플래시
+        this.addBox(grp, w + 0.02, 0.036, d + 0.03, 0, h - 0.018, fz * 0.01, matWhite);
+
+        // 좌측(-w*0.24): 쇼트 글라스 3구 인덕션 (화구 링 디테일)
+        const indX = -w * 0.24;
+        this.addBox(grp, 0.62, 0.012, d * 0.72, indX, h + 0.006, 0, matDark, false, false);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+        [[-0.14, -0.06, 0.09], [-0.14, 0.1, 0.065], [0.14, 0.02, 0.11]].forEach(([ox, oz, rad]) => {
+          const rg = new THREE.Mesh(new THREE.RingGeometry(rad - 0.008, rad, 24), ringMat);
+          rg.rotation.x = -Math.PI / 2;
+          rg.position.set(indX + ox, h + 0.014, oz);
+          grp.add(rg);
+        });
+
+        // 우측(+w*0.22): 브러시드 스테인리스 언더싱크볼 + 거위목(ㄱ자) 주방 수전!
+        const sinkX = w * 0.22;
+        this.addBox(grp, 0.74, 0.014, d * 0.7, sinkX, h + 0.004, 0, steelMat, false, false);
+        this.addBox(grp, 0.66, 0.016, d * 0.58, sinkX, h + 0.006, 0, sinkInnerMat, false, false);
+        // ㄱ자 거위목 수전 (뒤쪽에서 올라와 싱크볼 중앙으로 꺾임)
+        const fauZ = -fz * (d * 0.36);
+        const fStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.3, 12), steelMat);
+        fStem.position.set(sinkX, h + 0.15, fauZ);
+        grp.add(fStem);
+        const fNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 12), steelMat);
+        fNeck.rotation.x = Math.PI / 2;
+        fNeck.position.set(sinkX, h + 0.295, fauZ + fz * 0.095);
+        grp.add(fNeck);
+        const fTip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.06, 10), steelMat);
+        fTip.position.set(sinkX, h + 0.268, fauZ + fz * 0.185);
+        grp.add(fTip);
+
+        // 화이트 무광 상부장 + 4000K 상부장 하부 LED 간접등 + 빌트인 후드 (전체벽/1인칭 시점 표시!)
+        if (wallH >= 1.9) {
+          const upY0 = 1.5;
+          const upH = Math.min(0.76, wallH - upY0);
+          const upD = Math.min(0.35, d * 0.58);
+          const upZ = -fz * (d / 2 - upD / 2);
+          this.addBox(grp, w, upH, upD, 0, upY0 + upH / 2, upZ, upperMat, false, true);
+          // 상부장 도어 라인
+          for (let i = 1; i < doors; i++) {
+            const dx = -w / 2 + (w * i) / doors;
+            this.addBox(grp, 0.006, upH - 0.02, 0.006, dx, upY0 + upH / 2, upZ + fz * (upD / 2 + 0.002), new THREE.MeshStandardMaterial({ color: 0xd6d0c6 }), false, false);
+          }
+          // 상부장 하부 4000K LED 간접등 라인
+          this.addBox(grp, w - 0.08, 0.016, 0.025, 0, upY0 - 0.008, upZ - fz * (upD * 0.25), matGlow, false, false);
+          // 인덕션 위 빌트인 매립 후드 흡입구
+          this.addBox(grp, 0.64, 0.024, upD * 0.85, indX, upY0 - 0.012, upZ, steelMat, false, false);
+        }
         break;
       }
       case "island": {
@@ -2919,17 +3225,42 @@ class Trivien3DApp {
         break;
       }
       case "bed": {
-        // 프레임 + 매트리스 + 헤드보드 + 사이즈별 베개 (싱글/슈퍼싱글 1개, 더블 이상 2개)
-        this.addBox(grp, w, h * 0.48, d, 0, h * 0.24, 0, matMain);
-        this.addBox(grp, Math.max(0.1, w - 0.08), h * 0.44, Math.max(0.1, d - 0.08), 0, h * 0.68, 0, matIvory);
-        const headZ = -fz * (d / 2 - 0.04);
-        this.addBox(grp, w, h + 0.44, 0.08, 0, (h + 0.44) / 2, headZ, matMain);
-        const pz = -fz * (d / 2 - 0.28);
+        // 호텔식 쿠션 헤드보드 + 우드 프레임 + 매트리스 + 접힌 이불 덮개(듀벳) + 볼륨 베개!
+        const legH = 0.07;
+        const frameH = h * 0.42;
+        const matH = h * 0.46;
+        // 하부 다리 + 우드 베이스 프레임
+        for (const [lx, lz] of [[-w / 2 + 0.1, -d / 2 + 0.1], [w / 2 - 0.1, -d / 2 + 0.1], [-w / 2 + 0.1, d / 2 - 0.1], [w / 2 - 0.1, d / 2 - 0.1]]) {
+          const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, legH, 10), matDarkOak);
+          bLeg.position.set(lx, legH / 2, lz);
+          grp.add(bLeg);
+        }
+        this.addBox(grp, w, frameH, d, 0, legH + frameH / 2, 0, matMain);
+        // 화이트 매트리스
+        const mW = Math.max(0.1, w - 0.06);
+        const mD = Math.max(0.1, d - 0.08);
+        const mTop = legH + frameH + matH;
+        this.addBox(grp, mW, matH, mD, 0, legH + frameH + matH / 2, fz * 0.02, matIvory);
+        // 호텔식 듀벳(이불 덮개) + 상단 접힘 폴드 + 포인트 블랭킷
+        const duvetMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, map: fabricBedTex || null, bumpMap: fabricBedTex || null, bumpScale: fabricBedTex ? 0.012 : 0, roughness: 0.78 });
+        const throwMat = new THREE.MeshStandardMaterial({ color: 0x9ca998, map: fabricBedTex || null, roughness: 0.82 });
+        const duvD = mD * 0.68;
+        this.addBox(grp, mW + 0.03, 0.06, duvD, 0, mTop + 0.015, fz * (mD / 2 - duvD / 2 + 0.02), duvetMat);
+        // 발치 쪽 세이지그린 침대 러너
+        this.addBox(grp, mW + 0.045, 0.072, 0.42, 0, mTop + 0.018, fz * (mD / 2 - 0.34), throwMat);
+        // 우드 헤드보드 + 쿠션 패널
+        const headZ = -fz * (d / 2 - 0.045);
+        const headH = h + 0.52;
+        this.addBox(grp, w + 0.04, headH, 0.07, 0, headH / 2, headZ, matMain);
+        const padMat = new THREE.MeshStandardMaterial({ color: 0xefe9df, map: fabricBedTex || null, roughness: 0.75 });
+        this.addBox(grp, w - 0.08, headH * 0.5, 0.045, 0, mTop + headH * 0.22, headZ + fz * 0.045, padMat);
+        // 베개 (싱글/슈퍼싱글 1개, 더블 이상 2개)
+        const pz = -fz * (d / 2 - 0.3);
         if (w <= 1.25) {
-          this.addBox(grp, Math.min(0.56, w * 0.56), 0.11, 0.3, 0, h + 0.01, pz, matWhite);
+          this.addBox(grp, Math.min(0.58, w * 0.56), 0.13, 0.34, 0, mTop + 0.065, pz, matWhite);
         } else {
-          this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, -w * 0.22, h + 0.01, pz, matWhite);
-          this.addBox(grp, Math.min(0.54, w * 0.34), 0.11, 0.3, w * 0.22, h + 0.01, pz, matWhite);
+          this.addBox(grp, Math.min(0.56, w * 0.35), 0.13, 0.34, -w * 0.22, mTop + 0.065, pz, matWhite);
+          this.addBox(grp, Math.min(0.56, w * 0.35), 0.13, 0.34, w * 0.22, mTop + 0.065, pz, matWhite);
         }
         break;
       }
