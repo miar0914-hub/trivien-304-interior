@@ -81,7 +81,7 @@ const FP_SPOTS = {
   sofa: { label: "📺 소파→TV", from: [308, 336], to: [315, 442] },
   kitchen: { label: "🍳 주방·다이닝", from: [425, 415], to: [595, 432] },
   master: { label: "🛏️ 안방", from: [368, 474], to: [270, 535] },
-  bath: { label: "🛁 공용욕실", from: [446, 286], to: [518, 255] }
+  bath: { label: "🛁 공용욕실", from: [462, 294], to: [494, 248] }
 };
 
 const CAMERA_PRESETS = {
@@ -2026,7 +2026,7 @@ class Trivien3DApp {
     if (len < 0.02) return;
 
     const highlight = isStructural && this.options.showStructural;
-    const map = texKey && wallH >= 0.4 ? this.getScaledTex(texKey, len / 1.8, Math.max(0.4, wallH / 2.3)) : null;
+    const map = texKey && wallH >= 0.2 ? this.getScaledTex(texKey, len / 1.8, Math.max(0.25, wallH / 2.3)) : null;
     const wallMat = new THREE.MeshStandardMaterial({
       color: map ? (highlight ? 0xf7f2eb : 0xffffff) : highlight ? 0xeae2d7 : color,
       map: map || null,
@@ -2450,7 +2450,38 @@ class Trivien3DApp {
 
     this.addWallSegment(g, 378, 237, 428, 237, wallH);
     this.addWallSegment(g, 428, 237, 526, 237, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
-    this.addWallSegment(g, 526, 237, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    // 공용욕실 동측벽(x=526): 전실(526~618, y=272~368)과 실제로 통하는 욕실 환기창(y=275~302, 높이 136~192cm)!
+    this.addWallSegment(g, 526, 237, 526, 275, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    const bwSill = Math.min(1.36, wallH);
+    this.addWallSegment(g, 526, 275, 526, 302, bwSill, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    if (wallH > 1.94) {
+      this.addWallSegment(g, 526, 275, 526, 302, wallH - 1.92, WALL_THICK, 0xf5f1ea, 1.92, false, "bathTile");
+    }
+    if (wallH >= 1.55) {
+      const bwTop = Math.min(1.92, wallH - 0.02);
+      const bwH = Math.max(0.18, bwTop - bwSill);
+      const bwCY = bwSill + bwH / 2;
+      const bwB = this.rectBounds(524, 275, 528, 302);
+      const bwFrameMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.4 });
+      const bwGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe6f0f5,
+        emissive: 0xfff5e4,
+        emissiveIntensity: 0.12,
+        transparent: true,
+        opacity: 0.48,
+        roughness: 0.35
+      });
+      const bwHandleMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.35, metalness: 0.5 });
+      // 4면 PVC 창틀 + 중앙 미닫이 창살 + 반투명 불투명유리 + 잠금 손잡이
+      this.addBox(g, WALL_THICK + 0.02, 0.04, bwB.d, bwB.cx, bwSill + 0.02, bwB.cz, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.02, 0.04, bwB.d, bwB.cx, bwTop - 0.02, bwB.cz, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.02, bwH, 0.04, bwB.cx, bwCY, bwB.cz - bwB.d / 2 + 0.02, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.02, bwH, 0.04, bwB.cx, bwCY, bwB.cz + bwB.d / 2 - 0.02, bwFrameMat, false, true);
+      this.addBox(g, 0.045, bwH - 0.06, 0.036, bwB.cx, bwCY, bwB.cz, bwFrameMat, false, false);
+      this.addBox(g, 0.02, bwH - 0.08, bwB.d - 0.08, bwB.cx, bwCY, bwB.cz, bwGlassMat, false, false);
+      this.addBox(g, 0.075, 0.09, 0.018, bwB.cx, bwCY - 0.02, bwB.cz + 0.03, bwHandleMat, false, false);
+    }
+    this.addWallSegment(g, 526, 302, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addWallSegment(g, 428, 237, 428, 272, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor, "공용욕실 문", "door-cbath");
     this.addWallSegment(g, 428, 302, 428, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
@@ -2538,32 +2569,87 @@ class Trivien3DApp {
     const mainSink = this.rectBounds(462, 242, 486, 260);
     addRealBasin(mainSink.cx, mainSink.cz, fzShell);
 
-    // 공용욕실 우드+거울 슬라이드 상부장 + 젠다이 모자이크 선반 + 샤워존 원형 거울 & 샤워바 (ref-bath-sit-shower.jpg!)
+    // 공용욕실 부티크 스파 풀 디테일 (ref-bath-sit-shower.jpg: 우드+밀크글라스 벽등 니치+슬라이드 거울장 + 모자이크 젠다이 + 어메니티 + 레인샤워기·샴푸니치·백라이트 원형거울!)
+    const amberGlassMat = new THREE.MeshStandardMaterial({ color: 0x7c4521, roughness: 0.18, metalness: 0.1 });
+    const towelCreamMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.88 });
+    const warmGlobeMat = new THREE.MeshBasicMaterial({ color: 0xfff6e0 });
+
     if (wallH >= 1.2) {
+      // 1) 연속 베이지 젠다이 선반 + 테라코타 모자이크 상판 + 스파 어메니티(핸드워시·양치컵·돌돌 만 수건)
       const zendai = this.rectBounds(431, 240, 490, 246);
-      this.addBox(g, zendai.w, 0.08, zendai.d, zendai.cx, 1.04, zendai.cz, matCeramic, false, true);
+      this.addBox(g, zendai.w, 0.1, zendai.d, zendai.cx, 1.03, zendai.cz, matCeramic, false, true);
       if (this.options.texturesOn && this.texLib?.bathMosaic) {
-        const zMos = this.getScaledTex("bathMosaic", 3, 0.4);
-        this.addBox(g, zendai.w, 0.02, zendai.d + 0.01, zendai.cx, 1.09, zendai.cz, new THREE.MeshStandardMaterial({ map: zMos, roughness: 0.4 }), false, false);
+        const zMos = this.getScaledTex("bathMosaic", 3.4, 0.4);
+        this.addBox(g, zendai.w + 0.008, 0.022, zendai.d + 0.012, zendai.cx, 1.09, zendai.cz, new THREE.MeshStandardMaterial({ map: zMos, roughness: 0.38 }), false, false);
       }
+      // 젠다이 위 핸드워시 펌프 보틀 · 세라믹 컵 · 롤 타월
+      const soap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.11, 14), amberGlassMat);
+      soap.position.set(this.wx(480), 1.155, this.wz(243));
+      g.add(soap);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.022, 0.08, 14), matCeramic);
+      cup.position.set(this.wx(473), 1.14, this.wz(243));
+      g.add(cup);
+      const roll1 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 14), towelCreamMat);
+      roll1.rotation.z = Math.PI / 2;
+      roll1.position.set(this.wx(444), 1.135, this.wz(243));
+      g.add(roll1);
+      // 벽부착 휴지걸이 + 크롬 수건걸이 & 걸린 수건
+      this.addBox(g, 0.12, 0.025, 0.07, this.wx(431), 0.68, this.wz(254), chromeMat, false, false);
+      this.addBox(g, 0.018, 0.018, 0.42, this.wx(431), 1.15, this.wz(268), chromeMat, false, false);
+      this.addBox(g, 0.032, 0.34, 0.28, this.wx(432), 0.99, this.wz(268), towelCreamMat, false, false);
+      // 바닥 거름망 배수구 (유가)
+      this.addBox(g, 0.11, 0.008, 0.11, this.wx(508), 0.002, this.wz(252), chromeMat, false, false);
+
+      // 2) 우드 + 밀크글라스 원형 벽등 오픈니치 + 프레임리스 슬라이드 거울장!
       if (wallH >= 1.85) {
-        const cabB = this.rectBounds(434, 241, 488, 247);
-        this.addBox(g, cabB.w * 0.34, 0.68, 0.16, cabB.cx - cabB.w * 0.33, 1.56, cabB.cz, bathWoodMat);
-        this.addBox(g, cabB.w * 0.64, 0.68, 0.16, cabB.cx + cabB.w * 0.18, 1.56, cabB.cz, matMirror);
-        this.addBox(g, cabB.w * 0.9, 0.02, 0.02, cabB.cx, 1.2, cabB.cz, matGlow, false, false);
+        const cabZ = this.wz(243);
+        // 좌측 우드 도어장
+        this.addBox(g, 0.34, 0.72, 0.18, this.wx(438), 1.62, cabZ, bathWoodMat);
+        // 중앙좌측: 따뜻한 우드 오픈니치 + 빛나는 밀크글라스 원형 구슬 벽등 (ref-bath-sit-shower.jpg 핵심 포인트!)
+        this.addBox(g, 0.26, 0.72, 0.025, this.wx(450), 1.62, this.wz(240), bathWoodMat, false, false);
+        this.addBox(g, 0.26, 0.025, 0.18, this.wx(450), 1.97, cabZ, bathWoodMat, false, false);
+        this.addBox(g, 0.26, 0.025, 0.18, this.wx(450), 1.27, cabZ, bathWoodMat, false, false);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.068, 20, 16), warmGlobeMat);
+        globe.position.set(this.wx(450), 1.72, this.wz(244));
+        g.add(globe);
+        // 우측: 프레임리스 슬라이드 거울장 2짝 + 하부 따뜻한 LED 간접등
+        this.addBox(g, 0.78, 0.72, 0.17, this.wx(472), 1.62, cabZ, matMirror);
+        this.addBox(g, 0.008, 0.72, 0.176, this.wx(472), 1.62, cabZ, new THREE.MeshStandardMaterial({ color: 0x6b6862 }), false, false);
+        this.addBox(g, 1.32, 0.02, 0.024, this.wx(460), 1.24, this.wz(242), matGlow, false, false);
       }
-      // 샤워존 브러시드 스테인리스 샤워바 & 원형 거울
-      const shX = this.wx(518);
+
+      // 3) 샤워존: 써모스탯 혼합수전 + 레인샤워기 + 핸드샤워기 + 매립 샴푸 선반 + 백라이트 원형 거울!
+      const shX = this.wx(520);
       const shZ = this.wz(254);
-      const shBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.min(1.1, wallH - 0.85), 10), chromeMat);
-      shBar.position.set(shX, Math.min(1.45, wallH - 0.45), shZ);
+      // 수전 바디 + 수직 슬라이드 바
+      this.addBox(g, 0.06, 0.045, 0.24, shX, 1.02, shZ, chromeMat, false, false);
+      const shBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, Math.min(1.12, wallH - 0.88), 10), chromeMat);
+      shBar.position.set(shX, Math.min(1.52, wallH - 0.42), shZ);
       g.add(shBar);
+      // 동측벽 매립 샴푸 선반 + 샴푸·바디워시 2병
+      this.addBox(g, 0.07, 0.02, 0.34, this.wx(522), 1.18, this.wz(268), matCeramic, false, false);
+      const shBot1 = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.14, 12), amberGlassMat);
+      shBot1.position.set(this.wx(521.5), 1.26, this.wz(265));
+      g.add(shBot1);
+      const shBot2 = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0x657d6a, roughness: 0.25 }));
+      shBot2.position.set(this.wx(521.5), 1.255, this.wz(270));
+      g.add(shBot2);
+
       if (wallH >= 1.75) {
-        const shHead = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.018, 20), chromeMat);
-        shHead.position.set(shX - 0.14, 1.96, shZ);
+        // 오버헤드 레인샤워 헤드 + 암
+        const shArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.26, 10), chromeMat);
+        shArm.rotation.z = Math.PI / 2;
+        shArm.position.set(shX - 0.12, 2.02, shZ);
+        g.add(shArm);
+        const shHead = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.018, 24), chromeMat);
+        shHead.position.set(shX - 0.24, 2.0, shZ);
         g.add(shHead);
-        // 원형 샤워 거울을 북측 타일벽(y=237)에 깔끔하게 밀착 부착 (공중 부양 방지!)
-        const rndMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 28), matMirror);
+        // 북측 타일벽 밀착 백라이트 원형 거울 (은은한 원형 간접등!)
+        const rndGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.01, 28), matGlow);
+        rndGlow.rotation.x = Math.PI / 2;
+        rndGlow.position.set(this.wx(508), 1.48, this.wz(240));
+        g.add(rndGlow);
+        const rndMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.022, 28), matMirror);
         rndMirror.rotation.x = Math.PI / 2;
         rndMirror.position.set(this.wx(508), 1.48, this.wz(241));
         g.add(rndMirror);
@@ -2785,9 +2871,14 @@ class Trivien3DApp {
     const entryLight = new THREE.PointLight(0xfff4e2, 0.55, 8);
     entryLight.position.set(this.wx(540), ceilH - 0.14, this.wz(335));
     g.add(entryLight);
-    const bathLight = new THREE.PointLight(0xfff8ee, 0.72, 6.5);
-    bathLight.position.set(this.wx(476), ceilH - 0.12, this.wz(272));
+    const bathLight = new THREE.PointLight(0xfff6e8, 0.95, 7.5);
+    bathLight.position.set(this.wx(478), ceilH - 0.12, this.wz(270));
     g.add(bathLight);
+    // 공용욕실 샤워벽 상단 따뜻한 호텔식 천장 간접등 라인 (ref-bath-sit-shower.jpg!)
+    this.addBox(g, 2.25, 0.02, 0.035, this.wx(477), ceilH - 0.02, this.wz(241), glowMat, false, false);
+    // 공용욕실 힘펠 스타일 매립 환풍기 디테일
+    this.addBox(g, 0.24, 0.014, 0.24, this.wx(476), ceilH - 0.008, this.wz(274), acVentMat, false, false);
+    this.addBox(g, 0.18, 0.016, 0.18, this.wx(476), ceilH - 0.01, this.wz(274), acSlotMat, false, false);
 
     this.scene.add(g);
     g.updateMatrixWorld(true);
