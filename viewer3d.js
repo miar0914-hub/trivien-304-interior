@@ -639,6 +639,7 @@ class Trivien3DApp {
       collisionOn: true, // 벽·가구 침범 방지 (반 이상 밀면 옆방 통과)
       doorsOpen: true, // 전체 문 열림/닫힘 상태
       furnDoorsOpen: false, // 붙박이장·신발장·냉장고·세탁기 문 전체 열림 상태
+      texturesOn: true, // 레퍼런스 기반 실사 PBR 텍스처(웜스톤 월패널·600각 타일·오크 마루·우드결·패브릭)
       showFlowCheck: false, // 문 회전반경 간섭 + 생활 동선 체크 오버레이
       snapStep: 0.05, // 0.01 | 0.05 | 0.10 | 0
       blueprintOpacity: 0, // 0 | 0.55 | 0.92
@@ -767,6 +768,7 @@ class Trivien3DApp {
     document.addEventListener("pointerlockchange", this._onPointerLockChange);
 
     this.setupLights();
+    this.initTextureLibrary();
     this.setupGround();
     this.setupBlueprintUnderlay();
     this.rebuildExterior();
@@ -1599,6 +1601,306 @@ class Trivien3DApp {
     g.updateMatrixWorld(true);
   }
 
+  // ============================================================
+  // 레퍼런스 기반 고해상도 PBR 텍스처 라이브러리 (웜스톤 월패널·600각 타일·오크 마루·우드결·패브릭·리브드 유리)
+  // ============================================================
+  initTextureLibrary() {
+    this.texLib = {};
+    const aniso = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+
+    const makeTex = (size, drawFn, repeatX = 1, repeatY = 1, isColor = true) => {
+      const cvs = document.createElement("canvas");
+      cvs.width = size;
+      cvs.height = size;
+      const ctx = cvs.getContext("2d");
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = aniso;
+      if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.userData = { shared: true };
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    // 결정적(시드) 노이즈 유틸
+    const hash = (x, y) => {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    };
+
+    // 1) 거실·복도 웜스톤 월패널 (ref-living-wall-1.jpg: 회벽 미장 클라우드 + 600mm 세로 음각 라인)
+    this.texLib.stoneWall = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#f2eee7";
+      ctx.fillRect(0, 0, S, S);
+      // 부드러운 석재 구름결 (라임스톤/스투코 질감)
+      for (let i = 0; i < 160; i++) {
+        const cx = hash(i, 1) * S;
+        const cy = hash(i, 2) * S;
+        const r = 28 + hash(i, 3) * 85;
+        const v = 224 + Math.round(hash(i, 4) * 24);
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        grad.addColorStop(0, `rgba(${v},${v - 3},${v - 8},0.16)`);
+        grad.addColorStop(1, "rgba(242,238,231,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+      // 미세 석재 입자
+      for (let i = 0; i < 2400; i++) {
+        const x = hash(i, 7) * S;
+        const y = hash(i, 8) * S;
+        const d = hash(i, 9) > 0.5 ? 250 : 214;
+        ctx.fillStyle = `rgba(${d},${d - 2},${d - 5},0.18)`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+      // 레퍼런스 시그니처: 세로 음각 라인 (패널 분할 + 3줄 슬림 포인트 라인)
+      const drawGroove = (gx, alpha = 0.28) => {
+        ctx.fillStyle = `rgba(115,105,94,${alpha})`;
+        ctx.fillRect(gx, 0, 2, S);
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.fillRect(gx + 2, 0, 1.5, S);
+      };
+      drawGroove(0, 0.26);
+      drawGroove(256, 0.22);
+      // 3줄 음각 포인트
+      drawGroove(380, 0.24);
+      drawGroove(392, 0.24);
+      drawGroove(404, 0.24);
+    }, 1, 1);
+
+    // 2) 거실·복도·주방 600각 아이보리 포세린 스톤 장판/타일 (ref-living-wall-1.jpg & ref-kitchen-1.jpg)
+    this.texLib.stoneFloor = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#ece7df";
+      ctx.fillRect(0, 0, S, S);
+      const cell = S / 2; // 2x2 타일 = 1.2m x 1.2m (타일 1장 600x600mm!)
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          const x0 = c * cell;
+          const y0 = r * cell;
+          const base = 232 + Math.round((hash(r * 3 + c, 11) - 0.5) * 8);
+          ctx.fillStyle = `rgb(${base},${base - 4},${base - 10})`;
+          ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          // 자연스러운 스톤 클라우드 베인
+          for (let k = 0; k < 28; k++) {
+            const px = x0 + hash(k + r * 31 + c * 7, 13) * cell;
+            const py = y0 + hash(k + r * 31 + c * 7, 17) * cell;
+            const rad = 18 + hash(k, 19) * 52;
+            const v = base + (hash(k, 23) > 0.5 ? 10 : -12);
+            const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+            g.addColorStop(0, `rgba(${v},${v - 3},${v - 7},0.16)`);
+            g.addColorStop(1, "rgba(235,230,222,0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          }
+        }
+      }
+      // 톤온톤 미세 줄눈 (메지)
+      ctx.strokeStyle = "rgba(155,146,135,0.42)";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i <= 2; i++) {
+        const p = i * cell;
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, S);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, p);
+        ctx.lineTo(S, p);
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    // 3) 침실 내추럴 오크 강마루 (120×1200mm 엇갈림 시공 원목결)
+    this.texLib.woodFloor = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#dfd0bb";
+      ctx.fillRect(0, 0, S, S);
+      const planks = 6;
+      const ph = S / planks;
+      for (let r = 0; r < planks; r++) {
+        const y0 = r * ph;
+        const tone = (hash(r, 31) - 0.5) * 16;
+        ctx.fillStyle = `rgb(${Math.round(224 + tone)},${Math.round(207 + tone * 0.9)},${Math.round(184 + tone * 0.8)})`;
+        ctx.fillRect(0, y0, S, ph);
+        // 결 라인 (나무 섬유결)
+        for (let s = 0; s < 36; s++) {
+          const sy = y0 + hash(r * 50 + s, 37) * ph;
+          const dark = hash(s, 41) > 0.4;
+          ctx.fillStyle = dark ? "rgba(150,122,90,0.13)" : "rgba(255,248,236,0.14)";
+          ctx.fillRect(0, sy, S, 1.2 + hash(s, 43) * 1.8);
+        }
+        // 가로 마루 틈새 + 엇갈림 세로 이음매
+        ctx.fillStyle = "rgba(118,95,70,0.38)";
+        ctx.fillRect(0, y0, S, 1.6);
+        const jointX = ((r % 3) * 170 + 64) % S;
+        ctx.fillRect(jointX, y0, 1.6, ph);
+      }
+    }, 1, 1);
+
+    // 4) 전실·발코니 그레이 600각 포세린 스톤 타일 (그레이 현관 레퍼런스!)
+    this.texLib.grayTile = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#989691";
+      ctx.fillRect(0, 0, S, S);
+      const cell = S / 2;
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          const x0 = c * cell;
+          const y0 = r * cell;
+          const base = 160 + Math.round((hash(r * 5 + c, 53) - 0.5) * 12);
+          ctx.fillStyle = `rgb(${base},${base - 1},${base - 4})`;
+          ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          for (let k = 0; k < 34; k++) {
+            const px = x0 + hash(k + r * 17 + c * 9, 59) * cell;
+            const py = y0 + hash(k + r * 17 + c * 9, 61) * cell;
+            const rad = 16 + hash(k, 67) * 56;
+            const v = base + (hash(k, 71) > 0.5 ? 16 : -18);
+            const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+            g.addColorStop(0, `rgba(${v},${v},${v - 2},0.22)`);
+            g.addColorStop(1, "rgba(155,153,148,0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          }
+        }
+      }
+      ctx.strokeStyle = "rgba(80,78,74,0.55)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= 2; i++) {
+        const p = i * cell;
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, S);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, p);
+        ctx.lineTo(S, p);
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    // 5) 욕실 베이지 600각 포세린 타일 (ref-bath-sit-shower.jpg!)
+    this.texLib.bathTile = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#d8ccb9";
+      ctx.fillRect(0, 0, S, S);
+      const cell = S / 2;
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          const x0 = c * cell;
+          const y0 = r * cell;
+          const base = 216 + Math.round((hash(r * 7 + c, 73) - 0.5) * 10);
+          ctx.fillStyle = `rgb(${base},${base - 11},${base - 26})`;
+          ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          for (let k = 0; k < 26; k++) {
+            const px = x0 + hash(k + r * 19 + c * 5, 79) * cell;
+            const py = y0 + hash(k + r * 19 + c * 5, 83) * cell;
+            const rad = 18 + hash(k, 89) * 48;
+            const v = base + (hash(k, 97) > 0.5 ? 12 : -14);
+            const g = ctx.createRadialGradient(px, py, 2, px, py, rad);
+            g.addColorStop(0, `rgba(${v},${v - 10},${v - 22},0.18)`);
+            g.addColorStop(1, "rgba(214,202,184,0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(x0 + 2, y0 + 2, cell - 4, cell - 4);
+          }
+        }
+      }
+      ctx.strokeStyle = "rgba(138,124,106,0.45)";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i <= 2; i++) {
+        const p = i * cell;
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, S);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, p);
+        ctx.lineTo(S, p);
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    // 6) 욕실 테라코타 모자이크 포인트 타일 (ref-bath-sit-shower.jpg 젠다이·벤치 상단!)
+    this.texLib.bathMosaic = makeTex(256, (ctx, S) => {
+      ctx.fillStyle = "#ece6dd";
+      ctx.fillRect(0, 0, S, S);
+      const n = 10;
+      const cell = S / n;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const v = hash(r * 13 + c, 101);
+          const rr = Math.round(135 + v * 34);
+          const gg = Math.round(62 + v * 18);
+          const bb = Math.round(52 + v * 14);
+          ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+          ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+        }
+      }
+    }, 1, 1);
+
+    // 7) 뉴트럴 세로 우드결 (color와 곱해져 오크·월넛·아이보리 우드 모두 리얼하게 표현! ref-kitchen-1.jpg)
+    this.texLib.woodGrain = makeTex(512, (ctx, S) => {
+      ctx.fillStyle = "#f2ece4";
+      ctx.fillRect(0, 0, S, S);
+      for (let x = 0; x < S; x += 2) {
+        const wave = Math.sin(x * 0.045) * 0.5 + Math.sin(x * 0.13 + 1.2) * 0.35 + (hash(x, 107) - 0.5) * 0.5;
+        const v = Math.round(234 + wave * 20);
+        ctx.fillStyle = `rgb(${v},${v - 2},${v - 5})`;
+        ctx.fillRect(x, 0, 2, S);
+      }
+      // 은은한 나이테 곡선 무늬
+      ctx.strokeStyle = "rgba(120,96,72,0.16)";
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 24; i++) {
+        const bx = hash(i, 113) * S;
+        ctx.beginPath();
+        for (let y = 0; y <= S; y += 16) {
+          const ox = bx + Math.sin(y * 0.018 + i) * 10;
+          if (y === 0) ctx.moveTo(ox, y);
+          else ctx.lineTo(ox, y);
+        }
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    // 8) 소파·침구 부클레/린넨 패브릭 직조 질감 (color와 자연스럽게 합성!)
+    this.texLib.fabricWeave = makeTex(256, (ctx, S) => {
+      ctx.fillStyle = "#efefef";
+      ctx.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y += 4) {
+        for (let x = 0; x < S; x += 4) {
+          const alt = ((x + y) / 4) % 2 === 0;
+          const n = Math.round((hash(x, y) - 0.5) * 18);
+          const v = (alt ? 242 : 226) + n;
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(x, y, 3, 3);
+        }
+      }
+    }, 4, 4);
+
+    // 9) 중문 패브릭/모루 리브드 유리 텍스처 (ref-hallway-overall.jpg!)
+    this.texLib.fabricGlass = makeTex(256, (ctx, S) => {
+      ctx.fillStyle = "#f7f4ee";
+      ctx.fillRect(0, 0, S, S);
+      for (let x = 0; x < S; x += 4) {
+        ctx.fillStyle = x % 8 === 0 ? "rgba(205,196,184,0.34)" : "rgba(255,255,255,0.45)";
+        ctx.fillRect(x, 0, 2, S);
+      }
+      for (let y = 0; y < S; y += 6) {
+        ctx.fillStyle = "rgba(195,188,178,0.16)";
+        ctx.fillRect(0, y, S, 1.5);
+      }
+    }, 2, 2);
+  }
+
+  // 공용 텍스처의 실측 비율(미터당 반복수) 클론 생성기 (GPU 이미지는 공유해 초경량!)
+  getScaledTex(key, repeatX = 1, repeatY = 1) {
+    if (!this.options.texturesOn || !this.texLib || !this.texLib[key]) return null;
+    const base = this.texLib[key];
+    const t = base.clone();
+    t.repeat.set(Math.max(0.25, repeatX), Math.max(0.25, repeatY));
+    t.needsUpdate = true;
+    return t;
+  }
+
   setupGround() {
     const g = new THREE.Group();
     this.studioGroundGroup = g;
@@ -1682,7 +1984,8 @@ class Trivien3DApp {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
         const disposeMat = (m) => {
-          if (m.map && m.map !== this.blueprintTex) m.map.dispose();
+          if (m.map && m.map !== this.blueprintTex && !m.map.userData?.shared) m.map.dispose();
+          if (m.bumpMap && !m.bumpMap.userData?.shared) m.bumpMap.dispose();
           m.dispose();
         };
         if (Array.isArray(obj.material)) obj.material.forEach(disposeMat);
@@ -1700,13 +2003,22 @@ class Trivien3DApp {
     return mesh;
   }
 
-  addFloorRect(parent, x1, y1, x2, y2, color, yTop = 0.0) {
+  addFloorRect(parent, x1, y1, x2, y2, color, yTop = 0.0, texKey = null) {
     const b = this.rectBounds(x1, y1, x2, y2);
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.03 });
+    const tileScale = texKey === "woodFloor" ? 1.45 : 1.2; // 600각 타일 2장 = 1.2m 기준!
+    const map = texKey ? this.getScaledTex(texKey, b.w / tileScale, b.d / tileScale) : null;
+    const mat = new THREE.MeshStandardMaterial({
+      color: map ? 0xffffff : color,
+      map: map || null,
+      bumpMap: map || null,
+      bumpScale: map ? 0.008 : 0,
+      roughness: texKey === "stoneFloor" || texKey === "bathTile" ? 0.56 : texKey === "woodFloor" ? 0.62 : 0.72,
+      metalness: 0.03
+    });
     return this.addBox(parent, b.w, 0.05, b.d, b.cx, yTop - 0.025, b.cz, mat, false, true);
   }
 
-  addWallSegment(parent, x1, y1, x2, y2, wallH, thickness = WALL_THICK, color = 0xf5f1ea, yBase = 0, isStructural = true) {
+  addWallSegment(parent, x1, y1, x2, y2, wallH, thickness = WALL_THICK, color = 0xf5f1ea, yBase = 0, isStructural = true, texKey = "stoneWall") {
     const ax = this.wx(x1);
     const az = this.wz(y1);
     const bx = this.wx(x2);
@@ -1717,9 +2029,13 @@ class Trivien3DApp {
     if (len < 0.02) return;
 
     const highlight = isStructural && this.options.showStructural;
+    const map = texKey && wallH >= 0.4 ? this.getScaledTex(texKey, len / 1.8, Math.max(0.4, wallH / 2.3)) : null;
     const wallMat = new THREE.MeshStandardMaterial({
-      color: highlight ? 0xeae2d7 : color,
-      roughness: 0.85,
+      color: map ? (highlight ? 0xf7f2eb : 0xffffff) : highlight ? 0xeae2d7 : color,
+      map: map || null,
+      bumpMap: map || null,
+      bumpScale: map ? 0.008 : 0,
+      roughness: texKey === "bathTile" ? 0.5 : 0.8,
       metalness: 0.02
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, wallH, thickness), wallMat);
@@ -2027,20 +2343,20 @@ class Trivien3DApp {
     const stair = this.rectBounds(618, 75, 735, 272);
     this.addBox(g, stair.w, 0.02, stair.d, stair.cx, -0.04, stair.cz, commonPadMat, false, true);
 
-    // 10개 실측 공간 바닥 (전실 그레이 타일은 원슬라이딩 중문선 x=526까지, 안쪽 복도는 마루!)
-    this.addFloorRect(g, 526, 272, 618, 368, 0xb2b0ab, 0.0);
-    this.addFloorRect(g, 502, 307, 526, 370, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 434, 310, 502, 370, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 187, 295, 434, 448, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 378, 240, 428, 295, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 387, 448, 450, 503, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 434, 370, 618, 486, 0xdfd7ca, 0.01);
-    this.addFloorRect(g, 207, 179, 378, 295, 0xd8cbb6, 0.01);
-    this.addFloorRect(g, 255, 448, 387, 592, 0xd8cbb6, 0.01);
-    this.addFloorRect(g, 450, 486, 618, 592, 0xd8cbb6, 0.01);
-    this.addFloorRect(g, 428, 237, 526, 307, 0xd3c7b8, -0.005);
-    this.addFloorRect(g, 391, 503, 450, 592, 0xd3c7b8, -0.005);
-    this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01);
+    // 10개 실측 공간 바닥 (레퍼런스 기반 600각 스톤 장판 · 그레이 현관 타일 · 오크 강마루 · 베이지 욕실 타일!)
+    this.addFloorRect(g, 526, 272, 618, 368, 0xb2b0ab, 0.0, "grayTile");
+    this.addFloorRect(g, 502, 307, 526, 370, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 434, 310, 502, 370, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 187, 295, 434, 448, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 378, 240, 428, 295, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 387, 448, 450, 503, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 434, 370, 618, 486, 0xdfd7ca, 0.01, "stoneFloor");
+    this.addFloorRect(g, 207, 179, 378, 295, 0xd8cbb6, 0.01, "woodFloor");
+    this.addFloorRect(g, 255, 448, 387, 592, 0xd8cbb6, 0.01, "woodFloor");
+    this.addFloorRect(g, 450, 486, 618, 592, 0xd8cbb6, 0.01, "woodFloor");
+    this.addFloorRect(g, 428, 237, 526, 307, 0xd3c7b8, -0.005, "bathTile");
+    this.addFloorRect(g, 391, 503, 450, 592, 0xd3c7b8, -0.005, "bathTile");
+    this.addFloorRect(g, 207, 448, 255, 592, 0xc9c6c0, -0.01, "grayTile");
 
     // 외벽 · 내력벽 · 5개 실측 출입문 (개별 이름·개폐·간섭체크 연동)
     this.addWindowWall(g, 207, 179, 378, 179, wallH, { panes: 3, sill: 0.48, railing: true, outX: 0, outPy: -1 });
@@ -2053,8 +2369,12 @@ class Trivien3DApp {
     this.addWindowWall(g, 187, 295, 187, 448, wallH, { panes: 3, sill: 0.28, railing: true, outX: -1, outPy: 0 });
     this.addWallSegment(g, 187, 295, 207, 295, wallH);
     this.addWallSegment(g, 187, 448, 207, 448, wallH);
+    const structColTex = this.getScaledTex("stoneWall", 0.5, 1.0);
     const structColMat = new THREE.MeshStandardMaterial({
-      color: this.options.showStructural ? 0xd9bfb2 : 0xe9e2d6,
+      color: this.options.showStructural ? (structColTex ? 0xebe0d7 : 0xd9bfb2) : structColTex ? 0xffffff : 0xe9e2d6,
+      map: structColTex || null,
+      bumpMap: structColTex || null,
+      bumpScale: structColTex ? 0.008 : 0,
       roughness: 0.68
     });
     const structCapMat = new THREE.MeshStandardMaterial({
@@ -2109,12 +2429,12 @@ class Trivien3DApp {
     this.addHingedDoor(g, 554, 272, 42, "h", { along: 1, intoY: 1 }, wallH, matDarkMetal, "현관 방화문", "door-front");
 
     this.addWallSegment(g, 378, 237, 428, 237, wallH);
-    this.addWallSegment(g, 428, 237, 526, 237, wallH);
-    this.addWallSegment(g, 526, 237, 526, 307, wallH);
-    this.addWallSegment(g, 428, 237, 428, 272, wallH);
+    this.addWallSegment(g, 428, 237, 526, 237, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    this.addWallSegment(g, 526, 237, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    this.addWallSegment(g, 428, 237, 428, 272, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addHingedDoor(g, 428, 272, 30, "v", { along: 1, intoX: 1 }, wallH, matRoomDoor, "공용욕실 문", "door-cbath");
-    this.addWallSegment(g, 428, 302, 428, 307, wallH);
-    this.addWallSegment(g, 428, 307, 526, 307, wallH);
+    this.addWallSegment(g, 428, 302, 428, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
+    this.addWallSegment(g, 428, 307, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
 
     // 복도↔주방 경계벽 + 벽면 거울
     this.addWallSegment(g, 434, 370, 618, 370, wallH);
@@ -2463,13 +2783,49 @@ class Trivien3DApp {
         metalness: 0.05
       });
     }
+
+    // 레퍼런스 기반 PBR 재질 자동 매핑 (사용자의 자유 HEX 색상 변경도 텍스처 위에서 그대로 유지!)
+    let tex = null;
+    let bumpScale = 0;
+    let tintHex = hex;
+    if (this.options.texturesOn && this.texLib) {
+      const k = item.kind || "";
+      const id = item.id || "";
+      const lbl = item.label || "";
+      const span = Math.max(item.w || 0.8, item.d || 0.8);
+      if (id === "it-bath-part" || id === "it-bath-bench" || /욕실/.test(lbl)) {
+        tex = this.getScaledTex("bathTile", span / 1.1, Math.max(0.5, (item.h || 1) / 1.1));
+        bumpScale = 0.01;
+        tintHex = "#FFFFFF";
+      } else if (id === "it-kb-floor" || /발코니.*바닥/.test(lbl)) {
+        tex = this.getScaledTex("grayTile", (item.w || 1) / 1.1, (item.d || 2.5) / 1.1);
+        bumpScale = 0.01;
+        tintHex = "#FFFFFF";
+      } else if (k === "sofa") {
+        tex = this.getScaledTex("fabricWeave", span * 2.2, 2.2);
+        bumpScale = 0.014;
+      } else if (["kitchen", "island", "dining_round", "dining_rect", "table_round", "desk", "bed", "cat_tower"].includes(k) || id === "it-bench") {
+        tex = this.getScaledTex("woodGrain", Math.max(1, span * 0.9), 1.2);
+        bumpScale = 0.01;
+      } else if (["tv_recess_wall", "wall", "floating_cab", "box"].includes(k) && !/보일러/.test(lbl)) {
+        tex = this.getScaledTex("stoneWall", Math.max(0.6, span / 1.7), Math.max(0.5, (item.h || 1.8) / 2.2));
+        bumpScale = 0.008;
+      }
+    }
+
+    const common = {
+      color: tintHex,
+      map: tex || null,
+      bumpMap: tex || null,
+      bumpScale: tex ? bumpScale : 0
+    };
     if (finish === "gloss") {
-      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.16, metalness: 0.24 });
+      return new THREE.MeshStandardMaterial({ ...common, roughness: 0.16, metalness: 0.24 });
     }
     if (finish === "satin") {
-      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.44, metalness: 0.1 });
+      return new THREE.MeshStandardMaterial({ ...common, roughness: 0.44, metalness: 0.08 });
     }
-    return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.03 });
+    return new THREE.MeshStandardMaterial({ ...common, roughness: 0.78, metalness: 0.03 });
   }
 
   buildItemMesh(item) {
@@ -2482,7 +2838,14 @@ class Trivien3DApp {
     const matDark = new THREE.MeshStandardMaterial({ color: 0x262523, roughness: 0.35, metalness: 0.4 });
     const matDarkOak = new THREE.MeshStandardMaterial({ color: 0x7a593d, roughness: 0.6 });
     const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
-    const matIvory = new THREE.MeshStandardMaterial({ color: 0xf4efe7, roughness: 0.55 });
+    const fabricBedTex = this.getScaledTex("fabricWeave", 3, 3);
+    const matIvory = new THREE.MeshStandardMaterial({
+      color: 0xf6f2ea,
+      map: fabricBedTex || null,
+      bumpMap: fabricBedTex || null,
+      bumpScale: fabricBedTex ? 0.01 : 0,
+      roughness: 0.65
+    });
     const matGlow = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
     const matGlass = new THREE.MeshPhysicalMaterial({ color: 0xf7f2ea, transparent: true, opacity: 0.54, roughness: 0.28 });
 
@@ -2923,12 +3286,16 @@ class Trivien3DApp {
           Math.abs((item.z || 0) - -1.16) < 0.35 &&
           Math.abs(((item.rotY || 0) % 180)) < 15;
 
+        const fabGlassTex = this.getScaledTex("fabricGlass", 1.5, 2.5);
         const matFabricGlass = new THREE.MeshPhysicalMaterial({
           color: 0xf6f2ea,
-          roughness: 0.42,
+          map: fabGlassTex || null,
+          bumpMap: fabGlassTex || null,
+          bumpScale: fabGlassTex ? 0.008 : 0,
+          roughness: 0.38,
           metalness: 0.02,
           transparent: true,
-          opacity: 0.64
+          opacity: 0.68
         });
 
         let fixedLen, doorLen, fixedZ, closedZ, openZ, railStartZ, railEndZ, trackX;
@@ -3033,7 +3400,11 @@ class Trivien3DApp {
           this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, null);
         } else {
           this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
-          if (item.finish !== "glass") {
+          if (item.id === "it-bath-part" && this.options.texturesOn && this.texLib?.bathMosaic) {
+            const mosTex = this.getScaledTex("bathMosaic", 0.5, Math.max(1, d * 2.2));
+            const mosMat = new THREE.MeshStandardMaterial({ map: mosTex, bumpMap: mosTex, bumpScale: 0.01, roughness: 0.4 });
+            this.addBox(grp, w + 0.012, 0.03, d + 0.012, 0, h + 0.015, 0, mosMat, false, false);
+          } else if (item.finish !== "glass") {
             const capCol = item.structural ? 0xc84b31 : 0xc9bfb1;
             const capMat = new THREE.MeshStandardMaterial({ color: capCol, roughness: 0.58 });
             this.addBox(grp, w + 0.01, item.structural ? 0.036 : 0.02, d + 0.01, 0, h + (item.structural ? 0.018 : 0.01), 0, capMat, false, false);
@@ -3056,6 +3427,11 @@ class Trivien3DApp {
           this.buildOpenableCabinet(grp, item, w, h, d, matMain, matDark, fz, null);
         } else {
           this.addBox(grp, w, h, d, 0, h / 2, 0, matMain, item.finish !== "glass", true);
+          if (item.id === "it-bath-bench" && this.options.texturesOn && this.texLib?.bathMosaic) {
+            const mosTex = this.getScaledTex("bathMosaic", Math.max(1, w * 2.5), Math.max(1, d * 2.5));
+            const mosMat = new THREE.MeshStandardMaterial({ map: mosTex, bumpMap: mosTex, bumpScale: 0.01, roughness: 0.4 });
+            this.addBox(grp, w + 0.008, 0.026, d + 0.008, 0, h + 0.013, 0, mosMat, false, true);
+          }
           if (item.structural) {
             const capMat = new THREE.MeshStandardMaterial({ color: 0xc84b31, roughness: 0.55 });
             this.addBox(grp, w + 0.01, 0.032, d + 0.01, 0, h + 0.016, 0, capMat, false, false);
@@ -4362,6 +4738,7 @@ class Trivien3DApp {
     const prevSeason = this.options.sunSeason;
     const prevBearing = this.options.livingBearing;
     const prevExt = this.options.showExterior;
+    const prevTex = this.options.texturesOn;
     Object.assign(this.options, partial);
 
     if (!this.mounted) return;
@@ -4449,7 +4826,7 @@ class Trivien3DApp {
       }
     }
 
-    if (prevFlip !== this.options.flippedV || prevWall !== this.options.wallMode || prevStruct !== this.options.showStructural) {
+    if (prevFlip !== this.options.flippedV || prevWall !== this.options.wallMode || prevStruct !== this.options.showStructural || prevTex !== this.options.texturesOn) {
       this.rebuildShell();
       this.rebuildEditableItems();
     }

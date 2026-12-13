@@ -2689,6 +2689,22 @@
     });
     $("#v3dFsExteriorBtn")?.addEventListener("click", () => $("#v3dExteriorBtn")?.click());
 
+    // 🎨 레퍼런스 기반 실사 PBR 질감 (웜스톤 월패널·600각 타일·오크 강마루·우드결·패브릭) ON/OFF
+    $("#v3dTextureBtn")?.addEventListener("click", () => {
+      if (!window.Trivien3DViewer) return;
+      const btn = $("#v3dTextureBtn");
+      const next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      $("#v3dFsTextureBtn")?.classList.toggle("active", next);
+      window.Trivien3DViewer.setOptions({ texturesOn: next });
+      showToast(
+        next
+          ? "🎨 실사 마감재 질감 ON (웜스톤 월패널 · 600각 타일 · 오크 마루 · 우드결 · 패브릭)"
+          : "📐 깔끔한 단색 CAD 모드로 전환했습니다."
+      );
+    });
+    $("#v3dFsTextureBtn")?.addEventListener("click", () => $("#v3dTextureBtn")?.click());
+
     // ☀️ 채광·시간대 조명 시뮬레이션
     $("#v3dLightSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-light]");
