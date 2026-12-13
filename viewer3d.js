@@ -2426,36 +2426,41 @@ class Trivien3DApp {
 
     this.addWallSegment(g, 378, 237, 428, 237, wallH);
     this.addWallSegment(g, 428, 237, 526, 237, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
-    // 공용욕실 동측벽(x=526): 전실(526~618, y=272~368)과 실제로 통하는 욕실 환기창(y=275~302, 높이 136~192cm)!
+    // 공용욕실 동측벽(x=526): 전실(526~618, y=272~368)과 실제로 통하는 욕실 환기창(y=275~302)!
+    // 조감도(cut=1.35m)에서도 선명하게 보이도록 하부 턱 84cm~131cm로 개구부 표현, 전체벽/1인칭(2.28m)에서는 실측 118~184cm!
     this.addWallSegment(g, 526, 237, 526, 275, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
-    const bwSill = Math.min(1.36, wallH);
-    this.addWallSegment(g, 526, 275, 526, 302, bwSill, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
-    if (wallH > 1.94) {
-      this.addWallSegment(g, 526, 275, 526, 302, wallH - 1.92, WALL_THICK, 0xf5f1ea, 1.92, false, "bathTile");
-    }
-    if (wallH >= 1.55) {
-      const bwTop = Math.min(1.92, wallH - 0.02);
-      const bwH = Math.max(0.18, bwTop - bwSill);
+    if (wallH >= 1.0) {
+      const isFullBathWall = wallH >= 1.95;
+      const bwSill = isFullBathWall ? 1.18 : 0.84;
+      const bwTop = isFullBathWall ? 1.84 : wallH - 0.03;
+      const bwH = Math.max(0.24, bwTop - bwSill);
       const bwCY = bwSill + bwH / 2;
+      // 창턱 하부 벽체 (빨간 상단캡 없이 깔끔하게 창틀 안착!)
+      this.addWallSegment(g, 526, 275, 526, 302, bwSill, WALL_THICK, 0xf5f1ea, 0, false, "bathTile");
+      if (isFullBathWall) {
+        this.addWallSegment(g, 526, 275, 526, 302, wallH - bwTop, WALL_THICK, 0xf5f1ea, bwTop, true, "bathTile");
+      }
       const bwB = this.rectBounds(524, 275, 528, 302);
-      const bwFrameMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.4 });
+      const bwFrameMat = new THREE.MeshStandardMaterial({ color: 0xf9f7f3, roughness: 0.36 });
       const bwGlassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xe6f0f5,
+        color: 0xd8ecf6,
         emissive: 0xfff5e4,
-        emissiveIntensity: 0.12,
+        emissiveIntensity: 0.16,
         transparent: true,
-        opacity: 0.48,
-        roughness: 0.35
+        opacity: 0.54,
+        roughness: 0.3
       });
       const bwHandleMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.35, metalness: 0.5 });
-      // 4면 PVC 창틀 + 중앙 미닫이 창살 + 반투명 불투명유리 + 잠금 손잡이
-      this.addBox(g, WALL_THICK + 0.02, 0.04, bwB.d, bwB.cx, bwSill + 0.02, bwB.cz, bwFrameMat, false, true);
-      this.addBox(g, WALL_THICK + 0.02, 0.04, bwB.d, bwB.cx, bwTop - 0.02, bwB.cz, bwFrameMat, false, true);
-      this.addBox(g, WALL_THICK + 0.02, bwH, 0.04, bwB.cx, bwCY, bwB.cz - bwB.d / 2 + 0.02, bwFrameMat, false, true);
-      this.addBox(g, WALL_THICK + 0.02, bwH, 0.04, bwB.cx, bwCY, bwB.cz + bwB.d / 2 - 0.02, bwFrameMat, false, true);
-      this.addBox(g, 0.045, bwH - 0.06, 0.036, bwB.cx, bwCY, bwB.cz, bwFrameMat, false, false);
-      this.addBox(g, 0.02, bwH - 0.08, bwB.d - 0.08, bwB.cx, bwCY, bwB.cz, bwGlassMat, false, false);
-      this.addBox(g, 0.075, 0.09, 0.018, bwB.cx, bwCY - 0.02, bwB.cz + 0.03, bwHandleMat, false, false);
+      // 4면 화이트 PVC 창틀 + 2짝 미닫이 창살 + 불투명 반투명유리 + 잠금 손잡이 (전실·욕실 양면에서 또렷하게!)
+      this.addBox(g, WALL_THICK + 0.028, 0.042, bwB.d, bwB.cx, bwSill + 0.021, bwB.cz, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.028, 0.042, bwB.d, bwB.cx, bwTop - 0.021, bwB.cz, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.028, bwH, 0.042, bwB.cx, bwCY, bwB.cz - bwB.d / 2 + 0.021, bwFrameMat, false, true);
+      this.addBox(g, WALL_THICK + 0.028, bwH, 0.042, bwB.cx, bwCY, bwB.cz + bwB.d / 2 - 0.021, bwFrameMat, false, true);
+      this.addBox(g, 0.052, bwH - 0.06, 0.038, bwB.cx, bwCY, bwB.cz, bwFrameMat, false, false);
+      this.addBox(g, 0.024, bwH - 0.08, bwB.d - 0.08, bwB.cx, bwCY, bwB.cz, bwGlassMat, false, false);
+      this.addBox(g, 0.085, 0.09, 0.02, bwB.cx, bwCY - 0.02, bwB.cz + 0.035, bwHandleMat, false, false);
+    } else {
+      this.addWallSegment(g, 526, 275, 526, 302, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     }
     this.addWallSegment(g, 526, 302, 526, 307, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
     this.addWallSegment(g, 428, 237, 428, 272, wallH, WALL_THICK, 0xf5f1ea, 0, true, "bathTile");
