@@ -2418,6 +2418,147 @@ button {
   min-width: 58px;
 }
 
+.v3d-fs-sun-shade {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.v3d-fs-sun-shade.direct {
+  background: rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+.v3d-fs-sun-shade.shaded {
+  background: rgba(96, 165, 250, 0.25);
+  color: #bfdbfe;
+  border: 1px solid rgba(147, 197, 253, 0.45);
+}
+
+.v3d-fs-sun-shade.back,
+.v3d-fs-sun-shade.night {
+  background: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
+/* 오늘의집 스타일 3층 일조량 타임라인 */
+.v3d-sun-timeline-wrap {
+  width: 100%;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px dashed #E5D5BE;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.v3d-sun-tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.v3d-sun-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.v3d-sun-badge.direct {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+}
+
+.v3d-sun-badge.shaded {
+  background: #DBEAFE;
+  color: #1E40AF;
+  border: 1px solid #60A5FA;
+}
+
+.v3d-sun-badge.back,
+.v3d-sun-badge.night {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.v3d-sun-summary {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.v3d-sun-tl-bar {
+  display: grid;
+  grid-template-columns: repeat(29, 1fr);
+  gap: 2px;
+  height: 16px;
+  width: 100%;
+}
+
+.v3d-sun-slot {
+  border: none;
+  padding: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.12s ease;
+}
+
+.v3d-sun-slot:hover {
+  transform: scaleY(1.22);
+}
+
+.v3d-sun-slot.direct {
+  background: #F59E0B;
+}
+
+.v3d-sun-slot.shaded {
+  background: #60A5FA;
+}
+
+.v3d-sun-slot.back {
+  background: #CBD5E1;
+}
+
+.v3d-sun-slot.night {
+  background: #475569;
+}
+
+.v3d-sun-slot.current {
+  outline: 2px solid #1C1917;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.v3d-sun-tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.v3d-sun-tl-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.v3d-sun-tl-legend .dot.direct { background: #F59E0B; }
+.v3d-sun-tl-legend .dot.shaded { background: #60A5FA; }
+.v3d-sun-tl-legend .dot.back { background: #CBD5E1; }
+
 /* Float CAD Inspector & Object List cleanly on top of Pure 3D Fullscreen */
 body.v3d-pure-fs #v3dInspector {
   position: fixed;

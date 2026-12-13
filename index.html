@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=53" />
+  <link rel="stylesheet" href="styles.css?v=54" />
   <script type="importmap">
   {
     "imports": {
@@ -202,6 +202,20 @@
               </datalist>
               <span id="v3dSunReadout" class="v3d-sun-readout">☀️ 14:30 · 고도 44° · 남서(225°)</span>
             </div>
+            <!-- 오늘의집 스타일 3층 거실 시간대별 일조량 · 인접동(좌 212동 / 우 211동) 그늘 타임라인 -->
+            <div id="v3dSunTimelineWrap" class="v3d-sun-timeline-wrap">
+              <div class="v3d-sun-tl-head">
+                <span id="v3dSunShadeBadge" class="v3d-sun-badge direct">☀️ 직사광선 유입 (정문 트임)</span>
+                <span id="v3dSunDailySummary" class="v3d-sun-summary">3층 거실 직사광선 계산 중...</span>
+              </div>
+              <div id="v3dSunTimelineBar" class="v3d-sun-tl-bar" title="막대를 클릭하면 해당 시각의 3층 채광·인접동 그림자로 바로 이동합니다"></div>
+              <div class="v3d-sun-tl-legend">
+                <span><i class="dot direct"></i>직사광선</span>
+                <span><i class="dot shaded"></i>좌(212동)·우(211동) 3층 그늘</span>
+                <span><i class="dot back"></i>후면(주방측)·야간</span>
+                <span style="margin-left:auto;">06시 → 13시 → 20시 (클릭 이동)</span>
+              </div>
+            </div>
           </div>
 
           <!-- 1인칭 사람 눈높이 워크스루 바 (2006 트리비앙 표준 천장고 228cm · 사이즈코리아 눈높이=키-11.5cm 기준) -->
@@ -317,6 +331,7 @@
               <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">▶ 재생</button>
               <input id="v3dFsSunSlider" class="v3d-fs-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" list="v3dSunTicks" aria-label="시간대별 채광 슬라이더" />
               <span id="v3dFsSunTime" class="v3d-fs-sun-time">☀️ 14:30</span>
+              <span id="v3dFsSunShade" class="v3d-fs-sun-shade direct">직사광선</span>
             </div>
             <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
               <button class="v3d-fs-pill" data-fs-eye="1.61" type="button" title="키 173cm (눈 161cm)">👨173</button>
@@ -697,9 +712,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=53"></script>
-  <script src="data-defaults.js?v=53"></script>
-  <script type="module" src="viewer3d.js?v=53"></script>
-  <script src="app.js?v=53"></script>
+  <script src="firebase-config.js?v=54"></script>
+  <script src="data-defaults.js?v=54"></script>
+  <script type="module" src="viewer3d.js?v=54"></script>
+  <script src="app.js?v=54"></script>
 </body>
 </html>

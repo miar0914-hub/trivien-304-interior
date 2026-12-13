@@ -2119,9 +2119,14 @@
               const fsSld = $("#v3dFsSunSlider");
               const fsTime = $("#v3dFsSunTime");
               const fsSeason = $("#v3dFsSeasonBtn");
+              const fsShade = $("#v3dFsSunShade");
+              const badge = $("#v3dSunShadeBadge");
+              const summary = $("#v3dSunDailySummary");
+              const tlBar = $("#v3dSunTimelineBar");
+
               if (sld && document.activeElement !== sld) sld.value = String(sun.hour);
               if (fsSld && document.activeElement !== fsSld) fsSld.value = String(sun.hour);
-              const icon = sun.isNight ? "🌙" : sun.isGolden ? "🌇" : "☀️";
+              const icon = sun.isNight ? "🌙" : sun.shadeStatus === "shaded" ? "🏢" : sun.isGolden ? "🌇" : "☀️";
               if (out) {
                 out.textContent = sun.isNight
                   ? `${icon} ${sun.timeLabel} · 야간(실내 무드등)`
@@ -2132,6 +2137,53 @@
               }
               if (fsSeason) {
                 fsSeason.textContent = sun.season === "summer" ? "☀️ 여름" : sun.season === "winter" ? "❄️ 겨울" : "🌸 봄·가을";
+              }
+              const st = sun.shadeStatus || "direct";
+              const stText =
+                st === "direct"
+                  ? "☀️ 직사광선 유입 (정문 트임)"
+                  : st === "shaded"
+                  ? `🏢 ${sun.shadeBlocker || "인접동"} 가림 (3층 그늘)`
+                  : st === "back"
+                  ? "🌤️ 후면 채광 (주방·동측)"
+                  : "🌙 야간";
+              if (badge) {
+                badge.className = `v3d-sun-badge ${st}`;
+                badge.textContent = stText;
+              }
+              if (fsShade) {
+                fsShade.className = `v3d-fs-sun-shade ${st}`;
+                fsShade.textContent =
+                  st === "direct"
+                    ? "직사광선"
+                    : st === "shaded"
+                    ? `${(sun.shadeBlocker || "인접동").split(" ")[0]} 그늘`
+                    : st === "back"
+                    ? "후면채광"
+                    : "야간";
+              }
+              if (sun.dailyProfile) {
+                const dp = sun.dailyProfile;
+                if (summary) {
+                  summary.textContent = `3층 거실 직사광선 약 ${dp.directHours.toFixed(1)}시간 (${dp.directWindow}) · 인접동 그늘 ${dp.shadedHours.toFixed(1)}시간`;
+                }
+                if (tlBar) {
+                  const key = `${dp.season}-${sun.livingBearing}`;
+                  if (tlBar.dataset.profileKey !== key) {
+                    tlBar.dataset.profileKey = key;
+                    tlBar.innerHTML = dp.slots
+                      .map((sl) => {
+                        const hh = String(Math.floor(sl.hour)).padStart(2, "0");
+                        const mm = sl.hour % 1 === 0 ? "00" : "30";
+                        return `<button type="button" class="v3d-sun-slot ${sl.status}" data-sun-hour="${sl.hour}" title="${hh}:${mm} · ${esc(sl.label)}"></button>`;
+                      })
+                      .join("");
+                  }
+                  const nearSlot = Math.round(sun.hour * 2) / 2;
+                  tlBar.querySelectorAll(".v3d-sun-slot").forEach((el) => {
+                    el.classList.toggle("current", Number(el.dataset.sunHour) === nearSlot);
+                  });
+                }
               }
             },
             onContextMenu: (ctx) => open3DContextMenu(ctx)
@@ -2575,6 +2627,13 @@
     $("#v3dSunSlider")?.addEventListener("input", (e) => {
       stopSunPlay();
       window.Trivien3DViewer?.setOptions({ sunHour: Number(e.target.value) });
+    });
+
+    $("#v3dSunTimelineBar")?.addEventListener("click", (e) => {
+      const slot = e.target.closest("[data-sun-hour]");
+      if (!slot || !window.Trivien3DViewer) return;
+      stopSunPlay();
+      window.Trivien3DViewer.setOptions({ sunHour: Number(slot.dataset.sunHour) });
     });
 
     $("#v3dFsSunSlider")?.addEventListener("input", (e) => {
