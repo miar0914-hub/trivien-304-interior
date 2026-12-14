@@ -2898,3 +2898,210 @@ body.v3d-pure-fs #v3dFlowBar {
   border: 1px solid rgba(0, 0, 0, 0.18);
   flex-shrink: 0;
 }
+
+/* ============================================================
+   v79: 모바일 전체화면 HUD 최소화/펼치기 + 30초 투어 자막 + 2초 스타일 전환 배너
+   ============================================================ */
+.v3d-stage-wrap.pure-fullscreen {
+  height: 100dvh !important;
+  z-index: 9999 !important;
+  touch-action: none;
+}
+.v3d-stage-wrap.pure-fullscreen canvas {
+  touch-action: none;
+}
+.v3d-pure-fs-hud {
+  flex-direction: column;
+  align-items: flex-start !important;
+  right: 12px !important;
+  max-width: calc(100vw - 24px);
+}
+.v3d-fs-topbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  background: rgba(24, 21, 18, 0.78);
+  backdrop-filter: blur(10px);
+  padding: 5px 7px;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+.v3d-fs-hud-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  pointer-events: none;
+}
+.v3d-fs-hud-body > * {
+  pointer-events: auto;
+}
+.v3d-fs-pill.hud-toggle {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 700;
+}
+.v3d-fs-pill.hud-toggle.active {
+  background: #d97706;
+  color: #fff;
+}
+@media (max-width: 820px) {
+  .v3d-pure-fs-hud {
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px !important;
+    max-width: calc(100vw - 16px);
+  }
+  .v3d-fs-topbar {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .v3d-fs-topbar .v3d-fs-pill {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .v3d-fs-hud-body {
+    max-height: 44dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: rgba(22, 19, 17, 0.86);
+    backdrop-filter: blur(12px);
+    padding: 8px;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    width: 100%;
+  }
+  .v3d-fs-hud-body .v3d-fs-group {
+    background: rgba(255, 255, 255, 0.08);
+    width: 100%;
+    padding: 5px;
+  }
+  .v3d-fs-hud-body .v3d-fs-pill {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  body.v3d-pure-fs .bottom-nav {
+    display: none !important;
+  }
+}
+
+/* 스타일 전환 2초 대형 페이드 배너 */
+.v3d-style-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -44%) scale(0.95);
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  text-align: center;
+  padding: 16px 26px;
+  border-radius: 18px;
+  background: rgba(22, 19, 16, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+  max-width: min(440px, calc(100% - 32px));
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.v3d-style-banner.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.v3d-style-banner-title {
+  font-size: clamp(18px, 3vw, 24px);
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+.v3d-style-banner-sub {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #e5ddd1;
+  line-height: 1.45;
+}
+
+/* 🎬 30초 시네마틱 자동 홈투어 하단 자막 바 */
+.v3d-tour-caption {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(520px, calc(100% - 24px));
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(20, 18, 16, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34);
+}
+.v3d-tour-cap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.v3d-tour-live {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.v3d-tour-room {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3d-tour-sec {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fcd34d;
+  font-variant-numeric: tabular-nums;
+}
+.v3d-tour-stop {
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v3d-tour-stop:hover {
+  background: #e11d48;
+}
+.v3d-tour-desc {
+  font-size: 12px;
+  color: #dfd7cb;
+  line-height: 1.4;
+}
+.v3d-tour-prog-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.v3d-tour-prog-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #f59e0b, #fde68a);
+  transition: width 0.15s linear;
+}

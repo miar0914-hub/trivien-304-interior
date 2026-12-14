@@ -2085,6 +2085,31 @@
           ensureLayout3DState();
           window.Trivien3DViewer.mount(host, labelLayer, {
             onSelect: (item) => render3DInspector(item),
+            onTourUpdate: (info) => {
+              const cap = $("#v3dTourCaption");
+              const tBtn = $("#v3dTourBtn");
+              const fsTBtn = $("#v3dFsTourBtn");
+              if (tBtn) {
+                tBtn.classList.toggle("active", !!info.active);
+                tBtn.textContent = info.active ? "⏹ 투어 중지" : "🎬 30초 투어";
+              }
+              if (fsTBtn) {
+                fsTBtn.classList.toggle("active", !!info.active);
+                fsTBtn.textContent = info.active ? "⏹ 중지" : "🎬 투어";
+              }
+              if (!cap) return;
+              cap.style.display = info.active ? "flex" : "none";
+              if (info.active) {
+                const rEl = $("#v3dTourRoom");
+                const dEl = $("#v3dTourDesc");
+                const sEl = $("#v3dTourSec");
+                const fEl = $("#v3dTourProgFill");
+                if (rEl) rEl.textContent = info.room || "";
+                if (dEl) dEl.textContent = info.desc || "";
+                if (sEl) sEl.textContent = `${info.secLeft || 0}s`;
+                if (fEl) fEl.style.width = `${Math.round((info.progress || 0) * 100)}%`;
+              }
+            },
             onChange: (nextItems, pushUndo) => {
               const draft = getActive3DDraft();
               if (!draft) return;
@@ -2518,7 +2543,21 @@
       btn.addEventListener("pointercancel", stopMove);
     });
 
-    // Pure 100% 3D Viewport Fullscreen toggle (입체 화면만 100% 전체화면)
+    // Pure 100% 3D Viewport Fullscreen toggle (모바일 자동 HUD 최소화 + 펼치기 토글!)
+    let v3dFsHudCollapsed = false;
+    function setFsHudCollapsed(collapsed) {
+      v3dFsHudCollapsed = !!collapsed;
+      const hud = $("#v3dPureFsHud");
+      const body = $("#v3dFsHudBody");
+      const tgl = $("#v3dFsHudToggleBtn");
+      if (hud) hud.classList.toggle("collapsed", v3dFsHudCollapsed);
+      if (body) body.style.display = v3dFsHudCollapsed ? "none" : "flex";
+      if (tgl) {
+        tgl.classList.toggle("active", !v3dFsHudCollapsed);
+        tgl.textContent = v3dFsHudCollapsed ? "☰ 메뉴 펼치기" : "▴ 메뉴 접기";
+      }
+    }
+
     function setPure3DFullscreen(on) {
       const stage = $("#v3dStageWrap");
       const hud = $("#v3dPureFsHud");
@@ -2529,8 +2568,29 @@
       if (hud) hud.style.display = on ? "flex" : "none";
       if (btn) btn.textContent = on ? "✕ 전체화면 닫기" : "⛶ 입체 전체화면";
       document.body.style.overflow = on ? "hidden" : "";
-      setTimeout(() => window.Trivien3DViewer?.resize(), 50);
+      // 모바일(<=820px)에서는 전체화면 진입 시 메뉴 자동 최소화 → 3D 화면 92%+ 탁 트이게!
+      if (on) setFsHudCollapsed(window.innerWidth <= 820);
+      setTimeout(() => window.Trivien3DViewer?.resize(), 60);
     }
+
+    $("#v3dFsHudToggleBtn")?.addEventListener("click", () => setFsHudCollapsed(!v3dFsHudCollapsed));
+
+    // 🎬 30초 시네마틱 자동 홈투어 버튼 (툴바 · 전체화면 · 하단 중지 버튼)
+    const toggle3DHomeTour = () => {
+      if (!window.Trivien3DViewer) return;
+      if (window.Trivien3DViewer.isTourActive?.()) {
+        window.Trivien3DViewer.stopTour(true);
+        showToast("⏹ 자동 홈투어를 종료했습니다.");
+      } else {
+        // 모바일 전체화면이라면 메뉴 자동 접어서 영화처럼 감상!
+        if ($("#v3dStageWrap")?.classList.contains("pure-fullscreen")) setFsHudCollapsed(true);
+        window.Trivien3DViewer.startTour(30);
+        showToast("🎬 30초 자동 홈투어 시작! (현관 → 복도 → 거실 → 주방 → 욕실 → 각 방)");
+      }
+    };
+    $("#v3dTourBtn")?.addEventListener("click", toggle3DHomeTour);
+    $("#v3dFsTourBtn")?.addEventListener("click", toggle3DHomeTour);
+    $("#v3dTourStopBtn")?.addEventListener("click", () => window.Trivien3DViewer?.stopTour(true));
 
     $("#v3dFullscreenBtn")?.addEventListener("click", () => {
       const isOn = $("#v3dStageWrap")?.classList.contains("pure-fullscreen");
@@ -2707,31 +2767,97 @@
     });
     $("#v3dFsTextureBtn")?.addEventListener("click", () => $("#v3dTextureBtn")?.click());
 
-    // 🪵 마감재 자재 테마 전환 (기본 웜스톤·그레이 ↔ 밤부하우스 우드앤화이트 조합!)
+    // 🪵 3가지 인테리어 스타일 실시간 전환 (기본 웜스톤 ↔ 밤부 우드&화이트 ↔ 모던 럭셔리) + 2초 대형 페이드 배너!
+    let v3dStyleBannerTimer = null;
+    let v3dCurrentTheme = "default";
+    const STYLE_THEME_META = {
+      default: {
+        shortBtn: "🪨 기본",
+        title: "🪨 기본 · 웜스톤 & 오크",
+        sub: "웜 스톤 세로 음각 월패널 · 600각 스톤 · 그레이 전실 · 오크 마루",
+        barHtml: ""
+      },
+      bamboo: {
+        shortBtn: "🪵 밤부",
+        title: "🪵 밤부 · 우드 & 화이트",
+        sub: "디아망 크림화이트 · 마뷸러스엘 900각 젠틀판타지 · 한솔 메종라이트오크 · 포그그레이",
+        barTitle: "🪵 밤부하우스 우드&화이트 자재 조합 적용 중",
+        barHtml: [
+          ["#F4F0E8", "도배: 디아망 내추럴 회벽 크림화이트"],
+          ["#DDD5C9", "바닥: 마뷸러스 엘 900각 젠틀판타지"],
+          ["#C2AC90", "주방·중문·가벽: 한솔 메종라이트오크"],
+          ["#CEB492", "침실우드: 한솔 조슈아라이트"],
+          ["#EFECE6", "방문·몰딩: 영림 PS170"],
+          ["#E1DDD6", "붙박이·수납: 한솔 포그그레이"],
+          ["#E6E0D5", "현관·홈바: 벨라세라믹 아이보리"],
+          ["#E6DED2", "식탁·벤치: 트래버틴 스톤"]
+        ]
+          .map(([c, t]) => `<span class="v3d-swatch-chip"><i style="background:${c};"></i>${t}</span>`)
+          .join("")
+      },
+      luxury: {
+        shortBtn: "🖤 럭셔리",
+        title: "🖤 모던 럭셔리 · 월넛 & 브라스",
+        sub: "아메리칸 딥 월넛 · 칼라카타 & 네로 마퀴나 대리석 · 브러시드 브라스(황동)",
+        barTitle: "🖤 모던 럭셔리 자재 조합 적용 중",
+        barHtml: [
+          ["#4D3626", "주방·가벽·중문: 아메리칸 딥 월넛"],
+          ["#ECE9E3", "바닥·욕실: 칼라카타 화이트 골드 마블"],
+          ["#2B2928", "아트월·식탁·현관: 네로 마퀴나 다크 마블"],
+          ["#CBA65B", "수전·식탁다리·포인트: 브러시드 브라스(황동)"],
+          ["#4A4642", "소파: 딥 차콜 벨벳 부클레"],
+          ["#5A5550", "수납장: 웜 스모크 매트 도장"]
+        ]
+          .map(([c, t]) => `<span class="v3d-swatch-chip"><i style="background:${c};"></i>${t}</span>`)
+          .join("")
+      }
+    };
+
+    const showStyleFadeBanner = (theme) => {
+      const meta = STYLE_THEME_META[theme] || STYLE_THEME_META.default;
+      const banner = $("#v3dStyleBanner");
+      const tEl = $("#v3dStyleBannerTitle");
+      const sEl = $("#v3dStyleBannerSub");
+      if (!banner) return;
+      if (tEl) tEl.textContent = meta.title;
+      if (sEl) sEl.textContent = meta.sub;
+      banner.classList.remove("show");
+      void banner.offsetWidth;
+      banner.classList.add("show");
+      if (v3dStyleBannerTimer) clearTimeout(v3dStyleBannerTimer);
+      v3dStyleBannerTimer = setTimeout(() => banner.classList.remove("show"), 2000);
+    };
+
     const applyV3dMaterialTheme = (theme) => {
       if (!window.Trivien3DViewer) return;
-      const isBamboo = theme === "bamboo";
+      v3dCurrentTheme = theme;
+      const meta = STYLE_THEME_META[theme] || STYLE_THEME_META.default;
       $$("#v3dThemeSeg .v3d-seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
       const fsBtn = $("#v3dFsThemeBtn");
       if (fsBtn) {
-        fsBtn.classList.toggle("active", isBamboo);
-        fsBtn.textContent = isBamboo ? "🪨 기본테마" : "🪵 밤부우드";
+        fsBtn.classList.toggle("active", theme !== "default");
+        fsBtn.textContent = meta.shortBtn;
       }
       const themeBar = $("#v3dThemeBar");
-      if (themeBar) themeBar.style.display = isBamboo ? "flex" : "none";
-      // 밤부 테마 선택 시 실사질감이 꺼져 있으면 자동 ON
-      if (isBamboo && !$("#v3dTextureBtn")?.classList.contains("active")) {
+      if (themeBar) {
+        if (meta.barHtml) {
+          const bt = $("#v3dThemeBarTitle");
+          const bs = $("#v3dThemeBarSwatches");
+          if (bt) bt.textContent = meta.barTitle;
+          if (bs) bs.innerHTML = meta.barHtml;
+          themeBar.style.display = "flex";
+        } else {
+          themeBar.style.display = "none";
+        }
+      }
+      if (theme !== "default" && !$("#v3dTextureBtn")?.classList.contains("active")) {
         $("#v3dTextureBtn")?.classList.add("active");
         $("#v3dFsTextureBtn")?.classList.add("active");
         window.Trivien3DViewer.setOptions({ texturesOn: true, materialTheme: theme });
       } else {
         window.Trivien3DViewer.setOptions({ materialTheme: theme });
       }
-      showToast(
-        isBamboo
-          ? "🪵 밤부하우스 자재 조합 적용! (디아망 크림화이트 · 마뷸러스엘 900각 · 메종라이트오크 · 포그그레이 · 트래버틴)"
-          : "🪨 기본 자재 테마(웜스톤 월패널 · 600각 · 그레이 전실 · 오크 마루)로 돌아왔습니다."
-      );
+      showStyleFadeBanner(theme);
     };
     $("#v3dThemeSeg")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-theme]");
@@ -2739,8 +2865,9 @@
       applyV3dMaterialTheme(btn.dataset.theme);
     });
     $("#v3dFsThemeBtn")?.addEventListener("click", () => {
-      const curBamboo = $("#v3dFsThemeBtn")?.classList.contains("active");
-      applyV3dMaterialTheme(curBamboo ? "default" : "bamboo");
+      const order = ["default", "bamboo", "luxury"];
+      const next = order[(order.indexOf(v3dCurrentTheme) + 1) % order.length];
+      applyV3dMaterialTheme(next);
     });
 
     // ☀️ 채광·시간대 조명 시뮬레이션
@@ -3527,7 +3654,9 @@
       }
 
       if (e.key === "Escape") {
-        if (window.Trivien3DViewer?.isFPLocked()) {
+        if (window.Trivien3DViewer?.isTourActive?.()) {
+          window.Trivien3DViewer.stopTour(true);
+        } else if (window.Trivien3DViewer?.isFPLocked()) {
           window.Trivien3DViewer.exitFPLock();
         } else if ($("#v3dStageWrap")?.classList.contains("pure-fullscreen")) {
           setPure3DFullscreen(false);

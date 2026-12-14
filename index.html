@@ -9,7 +9,7 @@
   <title>트리비앙 304호 인테리어 플래너</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css" />
-  <link rel="stylesheet" href="styles.css?v=78" />
+  <link rel="stylesheet" href="styles.css?v=79" />
   <script type="importmap">
   {
     "imports": {
@@ -155,11 +155,13 @@
               <button class="v3d-seg-btn" data-light="sunset" type="button">🌇 노을</button>
               <button class="v3d-seg-btn" data-light="night" type="button">🌙 저녁등</button>
             </div>
-            <div class="v3d-seg" id="v3dThemeSeg" title="마감재 컬러·텍스처 조합 비교 전환">
+            <div class="v3d-seg" id="v3dThemeSeg" title="3가지 인테리어 스타일·마감재 조합 실시간 전환">
               <button class="v3d-seg-btn active" data-theme="default" type="button">🪨 기본 (웜스톤)</button>
               <button class="v3d-seg-btn" data-theme="bamboo" type="button">🪵 밤부 (우드&amp;화이트)</button>
+              <button class="v3d-seg-btn" data-theme="luxury" type="button">🖤 모던 럭셔리</button>
             </div>
             <div class="v3d-mini-actions">
+              <button id="v3dTourBtn" class="layer-chip" type="button" title="현관부터 거실·주방·욕실·각 방까지 30초 시네마틱 자동 홈투어">🎬 30초 투어</button>
               <button id="v3dSunPanelBtn" class="layer-chip active" type="button" title="221동 304호 시간대·계절별 태양 채광 및 바깥 전망">☀️ 221동 채광·전망</button>
               <button id="v3dTextureBtn" class="layer-chip active" type="button" title="레퍼런스 기반 실사 마감재 질감 (웜스톤·600각타일·오크마루·우드결·패브릭)">🎨 실사질감</button>
               <button id="v3dAcBtn" class="layer-chip active" type="button" title="시스템에어컨 3대(거실·안방·침실2) + 단내림(212cm) 표시">❄️ 시에컨 3대</button>
@@ -176,10 +178,10 @@
             </div>
           </div>
 
-          <!-- 🪵 밤부하우스 우드앤화이트 자재 조합 팔레트 레전드 (밤부 테마 활성화 시 표시) -->
+          <!-- 🪵 밤부하우스 / 모던 럭셔리 자재 조합 팔레트 레전드 -->
           <div id="v3dThemeBar" class="v3d-theme-bar" style="display:none;">
-            <span class="v3d-theme-title">🪵 밤부하우스 우드&amp;화이트 자재 조합 적용 중</span>
-            <div class="v3d-swatch-list">
+            <span id="v3dThemeBarTitle" class="v3d-theme-title">🪵 밤부하우스 우드&amp;화이트 자재 조합 적용 중</span>
+            <div id="v3dThemeBarSwatches" class="v3d-swatch-list">
               <span class="v3d-swatch-chip"><i style="background:#F4F0E8;"></i>도배: 디아망 내추럴 회벽 크림화이트</span>
               <span class="v3d-swatch-chip"><i style="background:#DDD5C9;"></i>바닥: 마뷸러스 엘 900각 젠틀판타지</span>
               <span class="v3d-swatch-chip"><i style="background:#C2AC90;"></i>주방·중문·가벽: 한솔 메종라이트오크</span>
@@ -327,49 +329,71 @@
           <div id="v3dLabelLayer" class="v3d-label-layer"></div>
           <!-- 우측 하단 빠른 입체 전체화면 버튼 (일반 모드 표시) -->
           <button id="v3dStageExpandBtn" class="v3d-stage-expand-btn" type="button" title="입체 화면만 전체화면">⛶ 전체화면</button>
-          <!-- 입체 전용 100% 전체화면 상단 미니 HUD -->
+          <!-- 입체 전용 100% 전체화면 상단 미니 HUD (모바일 자동 최소화 / 펼치기 지원!) -->
           <div id="v3dPureFsHud" class="v3d-pure-fs-hud" style="display:none;">
-            <button id="v3dPureFsCloseBtn" class="v3d-fs-pill close" type="button">✕ 닫기 (ESC)</button>
-            <div class="v3d-fs-group" id="v3dFsModeBar">
-              <button class="v3d-fs-pill active" data-fs-mode="view" type="button">👀 조감도</button>
-              <button class="v3d-fs-pill" data-fs-mode="walk" type="button">🚶 사람시점</button>
-              <button class="v3d-fs-pill" data-fs-mode="edit" type="button">✏️ 편집</button>
-              <button class="v3d-fs-pill" data-fs-mode="measure" type="button">📏 실측</button>
+            <div class="v3d-fs-topbar">
+              <button id="v3dPureFsCloseBtn" class="v3d-fs-pill close" type="button">✕ 닫기</button>
+              <button id="v3dFsHudToggleBtn" class="v3d-fs-pill hud-toggle" type="button" title="상세 메뉴 펼치기 / 숨기기">☰ 메뉴</button>
+              <button id="v3dFsTourBtn" class="v3d-fs-pill" type="button" title="30초 자동 홈투어 시작/중지">🎬 투어</button>
+              <button id="v3dFsThemeBtn" class="v3d-fs-pill" type="button" title="3가지 스타일 순환 전환 (기본 → 밤부 → 럭셔리)">🪨 스타일</button>
             </div>
-            <div class="v3d-fs-group">
-              <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
-              <button id="v3dFsExteriorBtn" class="v3d-fs-pill active" type="button" title="221동 3층 바깥전망 ON/OFF">🌳 전망</button>
-              <button id="v3dFsTextureBtn" class="v3d-fs-pill active" type="button" title="레퍼런스 기반 실사 마감재 질감 ON/OFF">🎨 질감</button>
-              <button id="v3dFsThemeBtn" class="v3d-fs-pill" type="button" title="기본(웜스톤) ↔ 밤부하우스(우드&화이트) 자재 테마 전환">🪵 밤부우드</button>
-              <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
-              <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
-              <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
-              <button id="v3dFsNightBtn" class="v3d-fs-pill" type="button">🌙 저녁등</button>
-              <button id="v3dFsListBtn" class="v3d-fs-pill" type="button">📋 목록</button>
-              <button id="v3dFsUndoBtn" class="v3d-fs-pill" type="button">↩️</button>
-              <button id="v3dFsSaveBtn" class="v3d-fs-pill" type="button">💾 저장</button>
-              <button id="v3dFsCapBtn" class="v3d-fs-pill" type="button">📷 캡처</button>
+            <div id="v3dFsHudBody" class="v3d-fs-hud-body">
+              <div class="v3d-fs-group" id="v3dFsModeBar">
+                <button class="v3d-fs-pill active" data-fs-mode="view" type="button">👀 조감도</button>
+                <button class="v3d-fs-pill" data-fs-mode="walk" type="button">🚶 사람시점</button>
+                <button class="v3d-fs-pill" data-fs-mode="edit" type="button">✏️ 편집</button>
+                <button class="v3d-fs-pill" data-fs-mode="measure" type="button">📏 실측</button>
+              </div>
+              <div class="v3d-fs-group">
+                <button id="v3dFsCollisionBtn" class="v3d-fs-pill active" type="button" title="벽·가구 충돌방지">🛡️ 충돌</button>
+                <button id="v3dFsExteriorBtn" class="v3d-fs-pill active" type="button" title="221동 3층 바깥전망 ON/OFF">🌳 전망</button>
+                <button id="v3dFsTextureBtn" class="v3d-fs-pill active" type="button" title="레퍼런스 기반 실사 마감재 질감 ON/OFF">🎨 질감</button>
+                <button id="v3dFsDoorsBtn" class="v3d-fs-pill active" type="button" title="전체 문 열기/닫기">🚪 문열림</button>
+                <button id="v3dFsFlowBtn" class="v3d-fs-pill" type="button" title="문 간섭·동선체크">🧭 동선</button>
+                <button id="v3dFsOrthoBtn" class="v3d-fs-pill" type="button">📐 2D직교</button>
+                <button id="v3dFsNightBtn" class="v3d-fs-pill" type="button">🌙 저녁등</button>
+                <button id="v3dFsListBtn" class="v3d-fs-pill" type="button">📋 목록</button>
+                <button id="v3dFsUndoBtn" class="v3d-fs-pill" type="button">↩️</button>
+                <button id="v3dFsSaveBtn" class="v3d-fs-pill" type="button">💾 저장</button>
+                <button id="v3dFsCapBtn" class="v3d-fs-pill" type="button">📷 캡처</button>
+              </div>
+              <div class="v3d-fs-group v3d-fs-sun-group" title="221동 304호 시간대별 태양 채광 직접 조절">
+                <button id="v3dFsSeasonBtn" class="v3d-fs-pill" type="button" title="계절 전환 (봄·가을 / 여름 / 겨울)">🌸 봄·가을</button>
+                <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">▶ 재생</button>
+                <input id="v3dFsSunSlider" class="v3d-fs-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" list="v3dSunTicks" aria-label="시간대별 채광 슬라이더" />
+                <span id="v3dFsSunTime" class="v3d-fs-sun-time">☀️ 14:30</span>
+                <span id="v3dFsSunShade" class="v3d-fs-sun-shade direct">직사광선</span>
+              </div>
+              <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
+                <button class="v3d-fs-pill" data-fs-eye="1.61" type="button" title="키 173cm (눈 161cm)">👨173</button>
+                <button class="v3d-fs-pill" data-fs-eye="1.49" type="button" title="키 160cm (눈 149cm)">👩160</button>
+                <button class="v3d-fs-pill" data-fs-eye="1.10" type="button">앉음</button>
+                <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35</button>
+                <button id="v3dFsDropCeilBtn" class="v3d-fs-pill active" type="button" title="시스템에어컨 3대 + 단내림 212cm 체험">❄️시에컨3</button>
+                <button id="v3dFsFanBtn" class="v3d-fs-pill active" type="button" title="거실 실링팬 ON/OFF">🌀실링팬</button>
+                <button id="v3dFsFurnDoorsBtn" class="v3d-fs-pill" type="button" title="붙박이장·신발장·냉장고·워시콤보 문 전체 열기/닫기">🗄️가구문</button>
+                <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
+                <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
+                <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
+                <button class="v3d-fs-pill" data-fs-spot="bath" type="button">🛁욕실</button>
+              </div>
             </div>
-            <div class="v3d-fs-group v3d-fs-sun-group" title="221동 304호 시간대별 태양 채광 직접 조절">
-              <button id="v3dFsSeasonBtn" class="v3d-fs-pill" type="button" title="계절 전환 (봄·가을 / 여름 / 겨울)">🌸 봄·가을</button>
-              <button id="v3dFsSunPlayBtn" class="v3d-fs-pill" type="button" title="하루 태양 채광 자동 재생">▶ 재생</button>
-              <input id="v3dFsSunSlider" class="v3d-fs-sun-slider" type="range" min="6" max="21" step="0.25" value="14.5" list="v3dSunTicks" aria-label="시간대별 채광 슬라이더" />
-              <span id="v3dFsSunTime" class="v3d-fs-sun-time">☀️ 14:30</span>
-              <span id="v3dFsSunShade" class="v3d-fs-sun-shade direct">직사광선</span>
+          </div>
+          <!-- 스타일 전환 2초 대형 페이드 배너 -->
+          <div id="v3dStyleBanner" class="v3d-style-banner" aria-live="polite">
+            <div id="v3dStyleBannerTitle" class="v3d-style-banner-title">🪵 밤부 · 우드 &amp; 화이트</div>
+            <div id="v3dStyleBannerSub" class="v3d-style-banner-sub">디아망 크림화이트 · 900각 젠틀판타지 · 메종라이트오크</div>
+          </div>
+          <!-- 🎬 30초 자동 홈투어 하단 공간 자막 바 -->
+          <div id="v3dTourCaption" class="v3d-tour-caption" style="display:none;">
+            <div class="v3d-tour-cap-row">
+              <span class="v3d-tour-live">🎬 AUTO TOUR</span>
+              <strong id="v3dTourRoom" class="v3d-tour-room">① 전실 · 현관 입구</strong>
+              <span id="v3dTourSec" class="v3d-tour-sec">30s</span>
+              <button id="v3dTourStopBtn" class="v3d-tour-stop" type="button">⏹ 중지</button>
             </div>
-            <div id="v3dFsWalkSub" class="v3d-fs-group" style="display:none;">
-              <button class="v3d-fs-pill" data-fs-eye="1.61" type="button" title="키 173cm (눈 161cm)">👨173</button>
-              <button class="v3d-fs-pill" data-fs-eye="1.49" type="button" title="키 160cm (눈 149cm)">👩160</button>
-              <button class="v3d-fs-pill" data-fs-eye="1.10" type="button">앉음</button>
-              <button class="v3d-fs-pill" data-fs-eye="0.35" type="button">🐱35</button>
-              <button id="v3dFsDropCeilBtn" class="v3d-fs-pill active" type="button" title="시스템에어컨 3대 + 단내림 212cm 체험">❄️시에컨3</button>
-              <button id="v3dFsFanBtn" class="v3d-fs-pill active" type="button" title="거실 실링팬 ON/OFF">🌀실링팬</button>
-              <button id="v3dFsFurnDoorsBtn" class="v3d-fs-pill" type="button" title="붙박이장·신발장·냉장고·워시콤보 문 전체 열기/닫기">🗄️가구문</button>
-              <button class="v3d-fs-pill" data-fs-spot="entry" type="button">🚪현관</button>
-              <button class="v3d-fs-pill" data-fs-spot="living" type="button">🛋️거실</button>
-              <button class="v3d-fs-pill" data-fs-spot="kitchen" type="button">🍳주방</button>
-              <button class="v3d-fs-pill" data-fs-spot="bath" type="button">🛁욕실</button>
-            </div>
+            <div id="v3dTourDesc" class="v3d-tour-desc">현관 방화문 · 띄움 신발장 · 벤치 · 패브릭 원슬라이딩 중문</div>
+            <div class="v3d-tour-prog-track"><div id="v3dTourProgFill" class="v3d-tour-prog-fill"></div></div>
           </div>
           <div id="v3dEditHintPill" class="v3d-edit-hint" style="display:none;">✏️ 좌클릭 드래그 이동 · 🖱️ 우클릭: 이 위치에 바로 추가 / 회전 / 삭제</div>
           <div id="v3dWalkHintPill" class="v3d-edit-hint" style="display:none;">🎮 3D 화면 클릭 → FPS 자유시점 (마우스 회전 · WASD 이동 · E/클릭: 방문·붙박이·신발장·냉장고 문열기 · ESC 해제)</div>
@@ -736,9 +760,9 @@
   <!-- Firebase Compat SDK (Firestore 실시간 동기화용) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=78"></script>
-  <script src="data-defaults.js?v=78"></script>
-  <script type="module" src="viewer3d.js?v=78"></script>
-  <script src="app.js?v=78"></script>
+  <script src="firebase-config.js?v=79"></script>
+  <script src="data-defaults.js?v=79"></script>
+  <script type="module" src="viewer3d.js?v=79"></script>
+  <script src="app.js?v=79"></script>
 </body>
 </html>
